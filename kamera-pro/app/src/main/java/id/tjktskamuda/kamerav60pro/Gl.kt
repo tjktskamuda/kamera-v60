@@ -26,7 +26,7 @@ void main(){
 }"""
 
 /** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html). */
-private const val WARNA = """
+const val WARNA = """
 uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
 uniform vec3 uMix; uniform vec3 uHue[6]; uniform float uTime;
 vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -66,13 +66,13 @@ private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran;\n" + WARNA + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa;\n" + WARNA + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5;
   if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
-  o = vec4(c, 1.0);
+  o = vec4(c, uAlfa);
 }"""
 
 /** Konteks EGL sederhana untuk satu utas. */
@@ -121,15 +121,13 @@ class Egl {
 
 enum class Arah { LAYAR, PEREKAM, BITMAP }
 
-/** Program gambar dengan filter warna. [kamera] = sumber dari kamera, selain itu Bitmap. */
-class Pelukis(private val kamera: Boolean) {
+/** Program GPU yang menggambar satu kotak penuh. */
+open class Program(fragmen: String) {
     private val program = GLES30.glCreateProgram()
     private val lokasi = HashMap<String, Int>()
-    private val kotak = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
     init {
-        for ((jenis, sumber) in listOf(GLES30.GL_VERTEX_SHADER to VERTEX, GLES30.GL_FRAGMENT_SHADER to fragmen(kamera))) {
+        for ((jenis, sumber) in listOf(GLES30.GL_VERTEX_SHADER to VERTEX, GLES30.GL_FRAGMENT_SHADER to fragmen)) {
             val s = GLES30.glCreateShader(jenis)
             GLES30.glShaderSource(s, sumber)
             GLES30.glCompileShader(s)
@@ -145,40 +143,98 @@ class Pelukis(private val kamera: Boolean) {
         check(ok[0] == 1) { "Program gagal: ${GLES30.glGetProgramInfoLog(program)}" }
     }
 
-    private fun u(nama: String) = lokasi.getOrPut(nama) { GLES30.glGetUniformLocation(program, nama) }
+    fun u(nama: String) = lokasi.getOrPut(nama) { GLES30.glGetUniformLocation(program, nama) }
 
-    fun gambar(
-        tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float,
-    ) {
-        val target = if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D
+    fun mulai(lebar: Int, tinggi: Int, arah: Arah) {
         GLES30.glViewport(0, 0, lebar, tinggi)
         GLES30.glUseProgram(program)
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(target, tekstur)
-        GLES30.glUniform1i(u("uGambar"), 0)
         GLES30.glUniform1i(u("uArah"), arah.ordinal)
+    }
+
+    fun tekstur(unit: Int, id: Int, nama: String, target: Int = GLES30.GL_TEXTURE_2D) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+        GLES30.glBindTexture(target, id)
+        GLES30.glUniform1i(u(nama), unit)
+    }
+
+    fun filter(f: Filter, kuat: Float, waktu: Float) {
+        val k = if (f.id == "none") 0f else kuat
+        GLES30.glUniform1f(u("uLook"), k)
+        if (k <= 0f) return
+        GLES30.glUniform4fv(u("uL0"), 1, f.dasar, 0)
+        GLES30.glUniform4fv(u("uL1"), 1, f.nada, 0)
+        GLES30.glUniform4fv(u("uL2"), 1, f.bayangan, 0)
+        GLES30.glUniform4fv(u("uL3"), 1, f.sorotan, 0)
+        GLES30.glUniform4fv(u("uL4"), 1, f.efek, 0)
+        GLES30.glUniform3fv(u("uMix"), 1, f.campuran, 0)
+        GLES30.glUniform3fv(u("uHue"), 6, f.warna, 0)
+        GLES30.glUniform1f(u("uTime"), waktu)
+    }
+
+    fun ukuran(lebar: Int, tinggi: Int, arah: Arah) {
+        if (arah == Arah.PEREKAM) GLES30.glUniform2f(u("uUkuran"), tinggi.toFloat(), lebar.toFloat())
+        else GLES30.glUniform2f(u("uUkuran"), lebar.toFloat(), tinggi.toFloat())
+    }
+
+    fun lukis() {
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, KOTAK)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private companion object {
+        val KOTAK: java.nio.FloatBuffer = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
+    }
+}
+
+/** Menggambar sumber dengan filter warna. [kamera] = langsung dari kamera, selain itu tekstur biasa. */
+class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
+    fun gambar(
+        tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
+        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f,
+    ) {
+        mulai(lebar, tinggi, arah)
+        tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
         GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
         GLES30.glUniform1f(u("uCermin"), if (cermin) 1f else 0f)
-        if (arah == Arah.PEREKAM) GLES30.glUniform2f(u("uUkuran"), tinggi.toFloat(), lebar.toFloat())
-        else GLES30.glUniform2f(u("uUkuran"), lebar.toFloat(), tinggi.toFloat())
-        val k = if (filter.id == "none") 0f else kuat
-        GLES30.glUniform1f(u("uLook"), k)
-        if (k > 0f) {
-            GLES30.glUniform4fv(u("uL0"), 1, filter.dasar, 0)
-            GLES30.glUniform4fv(u("uL1"), 1, filter.nada, 0)
-            GLES30.glUniform4fv(u("uL2"), 1, filter.bayangan, 0)
-            GLES30.glUniform4fv(u("uL3"), 1, filter.sorotan, 0)
-            GLES30.glUniform4fv(u("uL4"), 1, filter.efek, 0)
-            GLES30.glUniform3fv(u("uMix"), 1, filter.campuran, 0)
-            GLES30.glUniform3fv(u("uHue"), 6, filter.warna, 0)
-            GLES30.glUniform1f(u("uTime"), waktu)
+        GLES30.glUniform1f(u("uAlfa"), alfa)
+        ukuran(lebar, tinggi, arah)
+        filter(filter, kuat, waktu)
+        if (alfa < 1f) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE)
         }
-        GLES30.glEnableVertexAttribArray(0)
-        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, kotak)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        lukis()
+        if (alfa < 1f) GLES30.glDisable(GLES30.GL_BLEND)
     }
+}
+
+/** Tekstur yang bisa digambari. Titik nolnya di kiri bawah gambar tegak. */
+class Kanvas(val lebar: Int, val tinggi: Int) {
+    private val fbo = IntArray(1)
+    private val id = IntArray(1)
+    val tekstur get() = id[0]
+
+    init {
+        GLES30.glGenTextures(1, id, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
+        aturTekstur(GLES30.GL_TEXTURE_2D)
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, lebar, tinggi)
+        GLES30.glGenFramebuffers(1, fbo, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, id[0], 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    inline fun gambari(aksi: () -> Unit) {
+        pasang()
+        aksi()
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    fun pasang() = GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
 }
 
 /** Kanvas di luar layar yang hasilnya dibaca menjadi Bitmap. */
@@ -196,6 +252,15 @@ class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
         val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) { "Kanvas ${lebar}x$tinggi ditolak GPU" }
+    }
+
+    /** Isi mentah RGBA, baris pertama = atas. [isi] dipakai ulang supaya tidak membebani memori. */
+    fun baca(isi: ByteBuffer, lukis: () -> Unit) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        lukis()
+        isi.position(0)
+        GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, isi)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
     fun ambil(lukis: () -> Unit): Bitmap {
@@ -231,7 +296,7 @@ fun teksturBitmap(b: Bitmap): Int {
     return t[0]
 }
 
-private fun aturTekstur(target: Int) {
+fun aturTekstur(target: Int) {
     GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
     GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
     GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)

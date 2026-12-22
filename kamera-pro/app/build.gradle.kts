@@ -14,7 +14,9 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = runNumber
-        versionName = "1.0.$runNumber"
+        versionName = "2.0.$runNumber"
+        // V60 memakai arm64. Uji emulator menimpanya lewat KAMERA_ABI.
+        ndk { abiFilters += (System.getenv("KAMERA_ABI") ?: "arm64-v8a") }
     }
 
     // Kunci yang sama dengan Kamera V60, ditulis GitHub Actions dari secret KAMERA_V60_KEYSTORE.
@@ -41,6 +43,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    androidResources { noCompress += "tflite" }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -48,5 +51,7 @@ android {
 }
 
 dependencies {
+    // Menjalankan model pengenal orang (assets/orang.tflite) untuk mode Sinematik, sepenuhnya di HP.
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
     testImplementation("junit:junit:4.13.2")
 }

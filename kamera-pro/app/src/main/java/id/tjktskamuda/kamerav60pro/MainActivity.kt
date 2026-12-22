@@ -47,7 +47,8 @@ import kotlin.math.roundToInt
 
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
-    private enum class Panel { TIDAK_ADA, FILTER, MANUAL }
+    private enum class Mode(val label: String) { FOTO("Foto"), VIDEO("Video"), SINEMATIK("Sinematik") }
+    private enum class Panel { TIDAK_ADA, FILTER, MANUAL, BUKAAN }
     private enum class Param(val nama: String) { EV("EV"), ISO("ISO"), RANA("Rana"), FOKUS("Fokus"), WB("WB") }
     private enum class Rasio(val label: String, val nilai: Float) { EMPAT_TIGA("4:3", 3f / 4), ENAM_BELAS("16:9", 9f / 16), SATU("1:1", 1f) }
 
@@ -57,6 +58,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val simpanan by lazy { getSharedPreferences("setelan", Context.MODE_PRIVATE) }
     private val galeri by lazy { Galeri(applicationContext) }
     private val suara by lazy { MediaActionSound() }
+    private val pengenal by lazy { PengenalOrang(applicationContext) }
     private lateinit var mesin: MesinGambar
     private lateinit var kamera: Kamera
     private var daftar: DaftarLensa? = null
@@ -65,7 +67,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private var tampil = false
     private var mintaIzin = false
-    private var video = false
+    private var mode = Mode.FOTO
+    private val video get() = mode != Mode.FOTO
+    private val sinema get() = mode == Mode.SINEMATIK
+    private var bukaan = 2.8f
+    private var rekaman: PilihanVideo? = null // ukuran video yang sedang direkam
+    private var tanpaOrang = 0
     private var depan = false
     private var peran = Peran.UTAMA
     private var zoom = 1f
@@ -82,6 +89,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var sudutHp = 0
     private var derajatHp = -1
     private var percobaan = 0
+    private var bingkaiLalu = -1
+    private var diamSejak = 0L
     private var konfig: Konfig? = null
 
     private var perekam: Perekam? = null
@@ -95,7 +104,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var bunyi get() = simpanan.getBoolean("bunyi", true); set(v) = simpan("bunyi", v)
     private var cermin get() = simpanan.getBoolean("cermin", false); set(v) = simpan("cermin", v)
     private var hevc get() = simpanan.getBoolean("hevc", false); set(v) = simpan("hevc", v)
-    private var mulus get() = simpanan.getBoolean("mulus", false); set(v) = simpan("mulus", v)
     private fun simpan(k: String, v: Boolean) = simpanan.edit().putBoolean(k, v).apply()
 
     // ---- Tampilan ----
@@ -116,8 +124,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private lateinit var barPanel: LinearLayout
     private lateinit var barBawah: LinearLayout
     private lateinit var barMode: LinearLayout
-    private lateinit var tFoto: TextView
-    private lateinit var tVideo: TextView
+    private lateinit var tMode: List<TextView>
+    private lateinit var petunjuk: TextView
     private lateinit var rana: TombolRana
     private lateinit var tGaleri: ImageView
     private lateinit var tBalik: TombolIkon
@@ -136,7 +144,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
-        mesin = MesinGambar { ui.post { gambarMasuk() } }
+        mesin = MesinGambar(pengenal) { ui.post { gambarMasuk() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, this)
         muatSetelan()
         bangun()
@@ -153,8 +161,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         rasio = Rasio.entries[simpanan.getInt("rasio", 0).coerceIn(0, 2)]
         pilihanVideo = PILIHAN_VIDEO[simpanan.getInt("video", 0).coerceIn(0, 2)]
         kilat = Kilat.entries[simpanan.getInt("kilat", 0).coerceIn(0, 2)]
+        bukaan = simpanan.getFloat("bukaan", 2.8f)
         mesin.filter = filter
         mesin.kuat = kuat
+        mesin.bukaan = bukaan
     }
 
     override fun onResume() {
@@ -164,6 +174,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (punyaIzin(Manifest.permission.CAMERA)) {
             layarIzin.visibility = View.GONE
             mulaiKamera()
+            ui.removeCallbacks(pengawas)
+            ui.post(pengawas)
         } else if (!mintaIzin) {
             mintaIzin = true
             layarIzin.visibility = View.VISIBLE
@@ -178,6 +190,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (merekam) berhentiRekam()
         ui.removeCallbacks(contohBerkala)
         ui.removeCallbacks(ulangKamera)
+        ui.removeCallbacks(pengawas)
         kamera.lepas()
         konfig = null
         tirai.animate().cancel()
@@ -190,7 +203,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         kerjaRekam.shutdown()
         kerja.shutdown()
         kamera.tutup()
-        ui.postDelayed({ mesin.tutup() }, 1200)
+        ui.postDelayed({ mesin.tutup(); pengenal.tutup() }, 1200)
     }
 
     private fun punyaIzin(i: String) = checkSelfPermission(i) == PackageManager.PERMISSION_GRANTED
@@ -226,7 +239,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun lensaKini(): Lensa? {
         val d = daftar ?: return null
         if (depan) return d.ambil(Peran.DEPAN)
-        if (mulus) d.gabungan?.let { return it }
         return d.ambil(peran) ?: d.ambil(Peran.UTAMA)
     }
 
@@ -237,26 +249,29 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun terapkan(ringan: Boolean = false) {
         val d = daftar ?: return
         if (!tampil) return
-        val gabung = mulus && d.gabungan != null
-        zoom = if (merekam) zoom.coerceIn(batasZoomRekam(peran)) else zoom.coerceIn(batasZoom(depan, d.tersedia(), gabung))
-        if (!merekam) peran = when {
-            depan -> Peran.DEPAN
-            gabung -> Peran.GABUNGAN
-            else -> peranUntukZoom(zoom, peran, d.tersedia())
-        }
+        zoom = zoom.coerceIn(batasZoom(depan, d.tersedia()))
+        peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, d.tersedia())
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
-        val v = if (video) (if (merekam) konfig?.video else cocokkanVideo(l.video, pilihanVideo)) else null
-        if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); video = false; terapkan(); return }
-        val k = Konfig(l, v)
+        // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else pilihanVideo) else null
+        if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
+        val k = Konfig(l, v, d.zoomDasar(l))
+        val sama = k == konfig
+        if (!sama) {
+            if (!k.menyatu(konfig)) tutupTirai()
+            bingkaiLalu = -1
+            diamSejak = SystemClock.elapsedRealtime()
+        }
+        mesin.modeSinema = sinema
         if (konfig?.lensa !== l) {
             sentuhan.hapusFokus()
             setelan = setelan.copy(fokus = null)
         }
-        val sama = k == konfig
         konfig = k
         setelan = setelan.copy(zoom = zoomLokal(l.peran, zoom, d.banding), senter = video && setelan.senter && l.adaKilat)
         kamera.atur(k, setelan)
+        mesin.tampilkan(k.zoomDasar * setelan.zoom, ringan)
         if (ringan && sama) {
             segarkanKeping()
             tManual.menyala = panel == Panel.MANUAL || manualAktif()
@@ -271,12 +286,32 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (panel == Panel.FILTER) ui.post(contohBerkala)
     }
 
+    /**
+     * Kamera bisa saja terbuka tanpa galat tetapi tidak pernah mengirim gambar, sehingga layar hitam terus.
+     * Pengawas ini mendeteksinya, lalu mencoba lagi atau pindah ke lensa utama.
+     */
+    private val pengawas = object : Runnable {
+        override fun run() {
+            if (!tampil) return
+            ui.postDelayed(this, 500)
+            if (sinema) periksaOrang()
+            val l = konfig?.lensa ?: return
+            val kini = SystemClock.elapsedRealtime()
+            val jumlah = mesin.bingkaiMasuk
+            if (jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
+            if (kini - diamSejak < 4000) return
+            Log.w("KameraPro", "Lensa ${l.id} diam")
+            kamera.lepas()
+            kameraGagal(l, "Kamera tidak mengirim gambar", l.peran == Peran.UTAMA || l.depan)
+        }
+    }
+
     private val ulangKamera = Runnable { if (tampil) terapkan() }
 
     override fun kameraGagal(lensa: Lensa, pesan: String, bisaDicobaLagi: Boolean) = diUi {
         if (!tampil) return@diUi
         konfig = null
-        if (bisaDicobaLagi && percobaan < 3) {
+        if (bisaDicobaLagi && percobaan < 4) {
             percobaan++
             ui.postDelayed(ulangKamera, 500L * percobaan)
             return@diUi
@@ -289,14 +324,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 beriPesan("Lensa ${lensa.peran.label}× tidak bisa dibuka. Memakai lensa utama.")
                 terapkan()
             }
-            Peran.GABUNGAN -> {
-                mulus = false
-                beriPesan("Zoom mulus tidak didukung, jadi dimatikan.")
-                terapkan()
+            else -> {
+                if (merekam) berhentiRekam()
+                beriPesan("$pesan. Tutup aplikasi lain, lalu buka lagi kamera ini.", 5000)
             }
-            else -> beriPesan("$pesan. Tutup aplikasi lain, lalu buka lagi kamera ini.", 5000)
         }
-        if (merekam && konfig?.lensa !== lensa) berhentiRekam()
     }
 
     private fun aturZoom(z: Float, ringan: Boolean = false) {
@@ -305,12 +337,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun pilihLensa(p: Peran) {
-        val d = daftar ?: return
-        if (merekam && !mulus) {
-            val l = d.ambil(p) ?: return
-            if (konfig?.video !in l.video) { beriPesan("Lensa ${p.label}× tidak mendukung ${konfig?.video?.label}."); return }
-            peran = p
-        }
         lepasFokus()
         aturZoom(p.dasar)
     }
@@ -319,14 +345,13 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun cubit(kali: Float) {
         val d = daftar ?: return
-        val b = if (merekam) batasZoomRekam(peran) else batasZoom(depan, d.tersedia(), mulus && d.gabungan != null)
-        aturZoom((zoom * kali).coerceIn(b), true)
+        aturZoom((zoom * kali).coerceIn(batasZoom(depan, d.tersedia())), true)
     }
 
     override fun cubitSelesai() = Unit
 
     override fun usap(maju: Boolean) {
-        if (!merekam && panel == Panel.TIDAK_ADA) gantiMode(maju)
+        if (panel == Panel.TIDAK_ADA) Mode.entries.getOrNull(mode.ordinal + if (maju) 1 else -1)?.let(::gantiMode)
     }
 
     override fun sentuh(x: Float, y: Float, kunci: Boolean) {
@@ -338,6 +363,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         kamera.fokusKe(sx, sy, kunci)
         ui.removeCallbacks(lepasOtomatis)
         if (!kunci) ui.postDelayed(lepasOtomatis, 5000)
+        if (sinema) {
+            // Ketuk orang: orang tajam. Ketuk tempat lain: fokus berpindah ke latar.
+            val keLatar = pengenal.diTitik(x, y) < 0.45f
+            mesin.fokusLatar = keLatar
+            sentuhan.terang(if (keLatar) "Fokus latar" else "Fokus orang")
+        }
     }
 
     private val lepasOtomatis = Runnable { lepasFokus() }
@@ -427,7 +458,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private fun mulaiMerekam() {
         val k = konfig ?: return
-        val p = k.video ?: return
+        val p = k.video?.let { v ->
+            // Mulai dari 0,6× tetap memakai resolusi pilihan, supaya pindah ke 1× atau 3× tidak turun mutu.
+            if (sinema || k.lensa.depan) v else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) } ?: v
+        } ?: return
         if (rana.sibuk) return
         rana.sibuk = true
         val adaSuara = punyaIzin(Manifest.permission.RECORD_AUDIO)
@@ -437,12 +471,13 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
         merekam = true
+        rekaman = p
         segarkan()
         kerjaRekam.execute {
             try {
                 val r = Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } }
                 r.mulai()
-                mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, k.lensa.depan && !pakaiCermin)
+                mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, k.lensa.depan && !pakaiCermin)
                 perekam = r
                 diUi {
                     rana.sibuk = false
@@ -455,6 +490,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 diUi {
                     rana.sibuk = false
                     merekam = false
+                    rekaman = null
                     beriPesan("Perekaman gagal dimulai. Coba resolusi lain.")
                     segarkan()
                 }
@@ -473,6 +509,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun berhentiRekam() {
         if (!merekam) return
         merekam = false
+        rekaman = null
         ui.removeCallbacks(detak)
         rana.sibuk = true
         kerjaRekam.execute {
@@ -494,22 +531,34 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     // ---- Tombol ----
 
-    private fun gantiMode(keVideo: Boolean) {
-        if (video == keVideo || merekam) return
+    private fun gantiMode(baru: Mode) {
+        if (mode == baru || merekam || rana.sibuk) return
         batalHitungan()
         lepasFokus()
-        tutupTirai()
-        video = keVideo
+        mode = baru
         setelan = setelan.copy(senter = false)
+        mesin.fokusLatar = false
+        if (sinema) { pengenal.ulang(); pengenal.siapkan() }
+        tanpaOrang = 0
+        if (panel == Panel.BUKAAN) bukaPanel(Panel.TIDAK_ADA)
         terapkan()
+    }
+
+    /** Sinematik butuh orang di gambar. Beri tahu kalau belum ada, karena latarnya tidak akan blur. */
+    private fun periksaOrang() {
+        val ada = (pengenal.hasil?.luas ?: 0f) > 0.012f
+        tanpaOrang = if (ada) 0 else tanpaOrang + 1
+        petunjuk.text = if (pengenal.gagal) "Pengenal orang tidak bisa dijalankan" else "Arahkan ke orang agar latarnya blur"
+        petunjuk.visibility = if (tanpaOrang >= 4 && panel == Panel.TIDAK_ADA) View.VISIBLE else View.GONE
     }
 
     private fun balikKamera() {
         if (merekam) return
         if (!depan && daftar?.ambil(Peran.DEPAN) == null) { beriPesan("Kamera depan tidak tersedia."); return }
         lepasFokus()
-        tutupTirai()
         depan = !depan
+        mesin.fokusLatar = false
+        if (sinema) pengenal.ulang()
         zoom = 1f
         peran = if (depan) Peran.DEPAN else Peran.UTAMA
         setelan = Setelan()
@@ -542,14 +591,14 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun gantiRasio() {
-        if (video) {
+        if (sinema) tukarPanel(Panel.BUKAAN)
+        else if (video) {
             val didukung = lensaKini()?.video.orEmpty()
             val pilihan = PILIHAN_VIDEO.filter { it in didukung }
             if (pilihan.size < 2) { beriPesan("Lensa ini hanya mendukung ${konfig?.video?.label}."); return }
             val i = pilihan.indexOf(konfig?.video)
             pilihanVideo = pilihan[(i + 1) % pilihan.size]
             simpanan.edit().putInt("video", PILIHAN_VIDEO.indexOf(pilihanVideo)).apply()
-            tutupTirai()
             terapkan()
         } else {
             rasio = Rasio.entries[(rasio.ordinal + 1) % 3]
@@ -699,14 +748,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         akar.addView(barPanel)
 
         // Bawah
-        tFoto = teks(14f).apply { text = "Foto"; setOnClickListener { gantiMode(false) } }
-        tVideo = teks(14f).apply { text = "Video"; setOnClickListener { gantiMode(true) } }
+        tMode = Mode.entries.map { m -> teks(14f).apply { text = m.label; gravity = Gravity.CENTER; setOnClickListener { gantiMode(m) } } }
         barMode = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            for (t in listOf(tFoto, tVideo)) {
-                t.gravity = Gravity.CENTER
-                addView(t, lp(dp(76), MATCH_PARENT))
-            }
+            for (t in tMode) addView(t, lp(dp(92), MATCH_PARENT))
         }
         rana = TombolRana(this).apply { setOnClickListener { tekanRana() } }
         tGaleri = ImageView(this).apply {
@@ -741,6 +786,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             visibility = View.GONE
         }
         akar.addView(lencanaRekam, flp(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        petunjuk = teks(13f).apply {
+            background = kotak(Warna.KEPING, 14)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            visibility = View.GONE
+        }
+        akar.addView(petunjuk, flp(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         angkaJeda = teks(110f).apply { gravity = Gravity.CENTER; visibility = View.GONE; setShadowLayer(dp(12f), 0f, 0f, 0x80000000.toInt()) }
         akar.addView(angkaJeda)
         pesan = teks(14f).apply {
@@ -853,6 +904,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (panelH > 0) taruh(barPanel, 0, dasarPanel - panelH, w, panelH)
         val kepingY = (if (panelH > 0) dasarPanel - panelH else lantai) - dp(60)
         taruh(barLensa, 0, kepingY, w, dp(52))
+        (petunjuk.layoutParams as FrameLayout.LayoutParams).let { p ->
+            if (p.topMargin != kepingY - dp(40)) petunjuk.layoutParams = p.apply { topMargin = kepingY - dp(40) }
+        }
         (lencanaRekam.layoutParams as FrameLayout.LayoutParams).topMargin.let { lama ->
             val baru = sisiAtas + dp(9)
             if (lama != baru) lencanaRekam.layoutParams = (lencanaRekam.layoutParams as FrameLayout.LayoutParams).apply { topMargin = baru }
@@ -883,10 +937,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tTimer.visibility = if (video) View.GONE else View.VISIBLE
         tTimer.menyala = jeda > 0
         tTimer.tanda = if (jeda > 0) jeda.toString() else null
-        tRasio.text = if (video) (k ?: pilihanVideo).label else rasio.label
-        tRasio.contentDescription = if (video) "Resolusi video ${tRasio.text}" else "Rasio foto ${tRasio.text}"
+        tRasio.text = if (sinema) "ƒ ${desimal(bukaan)}" else if (video) (k ?: pilihanVideo).label else rasio.label
+        tRasio.setTextColor(if (sinema && panel == Panel.BUKAAN) Warna.AMBER else Warna.PUTIH)
+        if (!sinema) petunjuk.visibility = View.GONE
+        tRasio.contentDescription = if (sinema) "Bukaan ${tRasio.text}, atur kekuatan blur" else if (video) "Resolusi video ${tRasio.text}" else "Rasio foto ${tRasio.text}"
         aturArahRasio()
-        tRasio.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
+        tRasio.visibility = if (merekam && !sinema) View.INVISIBLE else View.VISIBLE
         tSetelan.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         lencanaRekam.visibility = if (merekam) View.VISIBLE else View.GONE
 
@@ -897,7 +953,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         barMode.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         tGaleri.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         tBalik.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
-        for ((t, pilih) in listOf(tFoto to !video, tVideo to video)) {
+        for ((i, t) in tMode.withIndex()) {
+            val pilih = i == mode.ordinal
             t.setTextColor(if (pilih) Warna.AMBER else Warna.PUTIH)
             t.isSelected = pilih
         }
@@ -910,7 +967,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun bangunKeping() {
         keping.removeAllViews()
         val d = daftar ?: return
-        val isi = if (depan) emptyList() else if (mulus && d.gabungan != null) listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
+        val isi = if (depan) emptyList()
             else listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE).filter { it == Peran.UTAMA || it in d.tersedia() }
         keping.visibility = if (isi.isEmpty()) View.GONE else View.VISIBLE
         for (p in isi) {
@@ -927,16 +984,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun segarkanKeping() {
-        val aktif = when {
-            peran == Peran.GABUNGAN -> peranUntukZoom(zoom, Peran.UTAMA, setOf(Peran.ULTRA, Peran.TELE))
-            else -> peran
-        }
         for (i in 0 until keping.childCount) {
             val t = keping.getChildAt(i) as TextView
             val p = t.tag as Peran
-            t.text = if (p == aktif) labelZoom(zoom) else p.label
-            t.setTextColor(if (p == aktif) Color.BLACK else Warna.PUTIH)
-            if ((p == aktif) != (t.background != null)) t.background = if (p == aktif) kotak(Warna.PUTIH, 21) else null
+            t.text = if (p == peran) labelZoom(zoom) else p.label
+            t.setTextColor(if (p == peran) Color.BLACK else Warna.PUTIH)
+            if ((p == peran) != (t.background != null)) t.background = if (p == peran) kotak(Warna.PUTIH, 21) else null
         }
     }
 
@@ -953,6 +1006,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             Panel.TIDAK_ADA -> Unit
             Panel.FILTER -> { bangunFilter(); ui.post(contohBerkala) }
             Panel.MANUAL -> bangunManual()
+            Panel.BUKAAN -> bangunBukaan()
         }
         barPanel.visibility = if (p == Panel.TIDAK_ADA) View.GONE else View.VISIBLE
         segarkan()
@@ -1036,6 +1090,23 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tandai()
         val i = DAFTAR_FILTER.indexOf(filter)
         gulir.post { gulir.scrollTo(maxOf(0, dp(10) + i * dp(82) - (akar.width - dp(82)) / 2), 0) }
+    }
+
+    private fun bangunBukaan() {
+        val nilai = teks(16f, Warna.AMBER).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum"; setPadding(0, dp(12), 0, 0) }
+        val ket = teks(12f, Warna.REDUP, false).apply { text = "Angka kecil membuat latar lebih blur"; gravity = Gravity.CENTER; setPadding(0, dp(5), 0, 0) }
+        val geser = Penggaris(this).apply { contentDescription = "Bukaan" }
+        fun tulis() { nilai.text = "ƒ ${desimal(bukaan)}"; tRasio.text = nilai.text }
+        geser.atur(DAFTAR_BUKAAN.size, DAFTAR_BUKAAN.indexOf(bukaan).coerceAtLeast(0), 4, { "ƒ ${desimal(DAFTAR_BUKAAN[it])}" }) {
+            bukaan = DAFTAR_BUKAAN[it]
+            mesin.bukaan = bukaan
+            simpanan.edit().putFloat("bukaan", bukaan).apply()
+            tulis()
+        }
+        barPanel.addView(nilai, lp(MATCH_PARENT, WRAP_CONTENT))
+        barPanel.addView(ket, lp(MATCH_PARENT, WRAP_CONTENT))
+        barPanel.addView(geser, lp(MATCH_PARENT, dp(50)))
+        tulis()
     }
 
     private fun manualAktif() = setelan.iso != null || setelan.rana != null || setelan.fokus != null ||
@@ -1209,16 +1280,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         saklar("Bunyi rana", null, bunyi) { bunyi = it }
         saklar("Selfie seperti cermin", "Kalau mati, tulisan di selfie tetap terbaca benar.", cermin) { cermin = it }
         saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it }
-        if (daftar?.gabungan != null) saklar("Zoom mulus (uji coba)",
-            "Lensa diganti oleh sistem vivo saat dicubit, tanpa jeda. Matikan kalau gambar 0,6× atau 3× tampak pecah.", mulus) {
-            mulus = it
-            tutupTirai()
-            zoom = 1f
-            peran = if (depan) Peran.DEPAN else Peran.UTAMA
-            terapkan()
-            bangunKeping()
-        }
-
         isi.addView(teks(14f, Warna.REDUP).apply { text = "Lensa"; setPadding(0, dp(18), 0, dp(6)) })
         for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
             val l = daftar?.ambil(p)

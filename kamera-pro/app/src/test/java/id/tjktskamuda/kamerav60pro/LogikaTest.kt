@@ -27,8 +27,30 @@ class LogikaTest {
         assertEquals(1f, zoomLokal(Peran.TELE, 3f), 0.001f)
         assertEquals(1f, zoomLokal(Peran.TELE, 2.9f), 0.001f)
         assertEquals(10f, zoomLokal(Peran.TELE, 30f), 0.001f)
-        assertEquals(0.6f, zoomLokal(Peran.GABUNGAN, 0.6f), 0.001f)
-        assertTrue(zoomLokal(Peran.GABUNGAN, 3f) > 3.17f)
+    }
+
+    @Test fun zoomTampilHalus() {
+        var d = 1f
+        var langkah = 0
+        while (d != 3.17f && langkah < 200) { val l = d; d = dekati(d, 3.17f, 0.016f, 0.09f); assertTrue(d > l && d <= 3.17f); langkah++ }
+        assertTrue(langkah in 20..60) // sekitar 0,3 sampai 1 detik sampai benar-benar diam
+        assertEquals(1f, dekati(1f, 1f, 0.016f, 0.09f), 0f)
+        // Lensa utama pada tampilan 3,17x tinggal sepertiganya; telefoto penuh
+        assertEquals(0.315f, bagianTampil(1f, 3.17f), 0.001f)
+        assertEquals(1f, bagianTampil(3.17f, 3.17f), 0f)
+        assertEquals(1f, bagianTampil(3.17f, 1f), 0f)
+    }
+
+    @Test fun rekam4KTetapBisaPindahKeUltraWide() {
+        val ultra = listOf(PilihanVideo(1920, 1080, 30), PilihanVideo(1280, 720, 30))
+        assertEquals(ultra[0], cocokkanVideo(ultra, PILIHAN_VIDEO[0]))
+        assertEquals(ultra[0], cocokkanVideo(ultra, VIDEO_SINEMATIK))
+    }
+
+    @Test fun blurMengikutiBukaan() {
+        val r = DAFTAR_BUKAAN.map(::jariBlur)
+        assertTrue(r.zipWithNext().all { (a, b) -> a > b })
+        assertTrue(r.first() > 18f && r.last() < 1f)
     }
 
     @Test fun label() {

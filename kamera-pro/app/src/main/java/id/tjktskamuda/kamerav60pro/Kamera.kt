@@ -25,7 +25,10 @@ import kotlin.math.roundToInt
 enum class Kilat { MATI, OTOMATIS, NYALA }
 
 /** Susunan aliran kamera. Berubah berarti sesi kamera dibuat ulang. */
-data class Konfig(val lensa: Lensa, val video: PilihanVideo?)
+data class Konfig(val lensa: Lensa, val video: PilihanVideo?, val zoomDasar: Float) {
+    /** Dari susunan ini ke [lain] gambarnya bisa menyatu halus (sama-sama belakang, sama-sama foto atau video). */
+    fun menyatu(lain: Konfig?) = lain != null && !lensa.depan && !lain.lensa.depan && (video == null) == (lain.video == null)
+}
 
 /** Pengaturan yang bisa berubah kapan saja tanpa membuat ulang sesi. */
 data class Setelan(
@@ -56,6 +59,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     // Semua di bawah ini hanya disentuh dari utas kamera.
     private var tujuan: Konfig? = null
     private var aktif: Konfig? = null
+    private var sebelumnya: Konfig? = null
     private var perangkat: CameraDevice? = null
     private var idPerangkat: String? = null
     private var sesi: CameraCaptureSession? = null
@@ -81,7 +85,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     // ---- Dipanggil dari luar ----
 
-    fun lepas() = h.post { tujuan = null; proses() }
+    fun lepas() = h.post { tujuan = null; sebelumnya = null; proses() }
 
     /**
      * Terapkan susunan dan pengaturan. Bila lensanya berganti, pengaturan baru ditahan sampai lensa
@@ -132,9 +136,20 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         ulangi()
     }
 
-    fun ambilFoto(putaran: Int, kilat: Kilat) = h.post {
+    fun ambilFoto(putaran: Int, kilat: Kilat): Unit = ambilFoto(putaran, kilat, 0)
+
+    private fun ambilFoto(putaran: Int, kilat: Kilat, menunggu: Int) {
+        h.post { cobaFoto(putaran, kilat, menunggu) }
+    }
+
+    private fun cobaFoto(putaran: Int, kilat: Kilat, menunggu: Int) {
         val k = aktif
-        if (k == null || sesi == null || pembaca == null || sedangFoto) { dengar.fotoGagal(); return@post }
+        if ((k == null || sesi == null || !mesin.pajananSiap) && tujuan != null && menunggu < 15) {
+            // Lensa sedang berganti: tunggu sebentar, jangan gagalkan fotonya.
+            h.postDelayed({ cobaFoto(putaran, kilat, menunggu + 1) }, 100)
+            return
+        }
+        if (k == null || sesi == null || pembaca == null || sedangFoto) { dengar.fotoGagal(); return }
         sedangFoto = true
         val otomatis = setelan.iso == null && setelan.rana == null
         val pakaiKilat = k.lensa.adaKilat && otomatis && (kilat == Kilat.NYALA ||
@@ -232,7 +247,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         setelanBaru = null
         try {
             val ukuran = t.video?.let { Size(it.lebar, it.tinggi) } ?: t.lensa.pratinjau
-            val s = mesin.masukan(ukuran.width, ukuran.height)
+            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, t.menyatu(sebelumnya))
+            sebelumnya = t
             permukaan = s
             val keluaran = arrayListOf(OutputConfiguration(s))
             if (t.video == null) {
@@ -401,8 +417,17 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     // ---- Pemantauan ----
 
     private val pantau = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureStarted(x: CameraCaptureSession, r: CaptureRequest, waktu: Long, nomor: Long) {
+            mesin.catatZoom(waktu, r.get(CaptureRequest.CONTROL_ZOOM_RATIO) ?: 1f)
+        }
+
         override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, hasil: TotalCaptureResult) {
             statusAe = hasil.get(CaptureResult.CONTROL_AE_STATE) ?: 0
+            if (x === sesi && (statusAe == CaptureResult.CONTROL_AE_STATE_CONVERGED || statusAe == CaptureResult.CONTROL_AE_STATE_LOCKED ||
+                    statusAe == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED || hasil.get(CaptureResult.CONTROL_AE_MODE) == CaptureResult.CONTROL_AE_MODE_OFF)) mesin.pajananSiap = true
+            hasil.get(CaptureResult.SENSOR_TIMESTAMP)?.let { t ->
+                hasil.get(CaptureResult.CONTROL_ZOOM_RATIO)?.let { z -> mesin.catatZoom(t, z) }
+            }
             pantauan = Pantauan(
                 hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: pantauan.iso,
                 hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,

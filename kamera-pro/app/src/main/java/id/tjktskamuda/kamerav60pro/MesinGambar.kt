@@ -14,31 +14,60 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
- * Menerima gambar kamera di GPU, memberi filter, lalu mengirimnya ke layar dan ke perekam.
- * Karena perekam menerima gambar dari sini, lensa bisa diganti di tengah rekaman.
+ * Menerima gambar kamera di GPU, memberi filter dan efek Sinematik, lalu mengirimnya ke layar dan perekam.
+ *
+ * Pergantian lensa: Android menutup lensa lama sebelum membuka yang baru, jadi ada jeda tanpa gambar.
+ * Selama jeda itu gambar terakhir tetap di-zoom secara halus menuju lensa baru, lalu keduanya dilebur.
+ * Karena layar dan perekam sama-sama digambar dari sini, video ikut mendapat peralihan yang sama.
  */
-class MesinGambar(private val bingkaiPertama: () -> Unit) {
+class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertama: () -> Unit) {
     private val utas = HandlerThread("gambar", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
 
     private lateinit var egl: Egl
     private lateinit var pelukis: Pelukis
+    private var sinema: Sinematik? = null
 
-    private class Masukan(val tekstur: Int, val st: SurfaceTexture, val surface: Surface, val rasio: Float) {
+    private class Masukan(val tekstur: Int, val st: SurfaceTexture, val surface: Surface, val rasio: Float, val dasar: Float, val menyatu: Boolean) {
+        val matriks = FloatArray(16)
         var hidup = false
+        var zoom = 1f
+        var sejak = 0L
+        /** Zoom bingkai ini terhadap lensa utama. */
+        val besar get() = dasar * zoom
     }
-    private class Keluaran(val egl: EGLSurface, val lebar: Int, val tinggi: Int, val cermin: Boolean = false)
+    private class Keluaran(val egl: EGLSurface, val lebar: Int, val tinggi: Int, val cermin: Boolean = false, val fps: Int = 30)
 
-    private var baru: Masukan? = null
-    private var kini: Masukan? = null
+    private var baru: Masukan? = null  // menunggu bingkai pertama
+    private var calon: Masukan? = null // sudah hidup, sedang dilebur masuk
+    private var kini: Masukan? = null  // yang tampil
+    private var pudar = 0f
     private var layar: Keluaran? = null
     private var perekam: Keluaran? = null
-    private var waktuTerakhir = 0L
-    private val matriks = FloatArray(16)
     private var kanvasKecil: KanvasBitmap? = null
+
+    private var tampil = 1f
+    private var lukisLalu = 0L
+    private var kameraLalu = 0L
+    private var detakTerjadwal = false
+    private var waktuTerakhir = 0L
+    private var jamTerakhir = 0L
+
+    @Volatile private var tujuan = 1f
+    @Volatile private var tau = 0.09f
+
+    /** Pencahayaan lensa yang baru dibuka sudah stabil. */
+    @Volatile var pajananSiap = false
+
+    /** Jumlah bingkai yang sudah diterima, dipantau untuk mengetahui kamera yang diam. */
+    @Volatile var bingkaiMasuk = 0
+        private set
 
     @Volatile var filter: Filter = DAFTAR_FILTER[0]
     @Volatile var kuat = 1f
+    @Volatile var modeSinema = false
+    @Volatile var bukaan = 2.8f
+    @Volatile var fokusLatar = false
 
     init {
         h.post {
@@ -53,19 +82,62 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
         selesai.await(3, TimeUnit.SECONDS)
     }
 
+    // ---- Zoom ----
+
+    /** Zoom yang ingin dilihat, terhadap lensa utama. [jari] = mengikuti cubitan, selain itu beranimasi. */
+    fun tampilkan(zoom: Float, jari: Boolean) {
+        tujuan = zoom
+        tau = if (jari) 0.03f else 0.1f
+        h.post { jadwalkan() }
+    }
+
+    private val catatanWaktu = LongArray(48)
+    private val catatanZoom = FloatArray(48)
+    private var catatanKe = 0
+
+    /** Rasio zoom yang dipakai kamera untuk bingkai dengan stempel waktu tertentu. */
+    fun catatZoom(waktu: Long, zoom: Float) = synchronized(catatanWaktu) {
+        val ada = catatanWaktu.indexOf(waktu)
+        val i = if (ada >= 0) ada else { catatanKe = (catatanKe + 1) % catatanWaktu.size; catatanKe }
+        catatanWaktu[i] = waktu
+        catatanZoom[i] = zoom
+    }
+
+    private fun zoomBingkai(waktu: Long): Float? = synchronized(catatanWaktu) {
+        val beda = SystemClock.elapsedRealtimeNanos() - System.nanoTime()
+        for (t in longArrayOf(waktu, waktu + beda, waktu - beda)) {
+            var terbaik = -1
+            for (i in catatanWaktu.indices) if (abs(catatanWaktu[i] - t) < 3_000_000L &&
+                (terbaik < 0 || abs(catatanWaktu[i] - t) < abs(catatanWaktu[terbaik] - t))) terbaik = i
+            if (terbaik >= 0) return catatanZoom[terbaik]
+        }
+        // Stempel waktunya tidak cocok: pakai catatan terbaru daripada menebak.
+        if (catatanWaktu[catatanKe] != 0L) catatanZoom[catatanKe] else null
+    }
+
     // ---- Kamera ----
 
-    /** Permukaan baru untuk kamera. Gambar lama tetap tampil sampai bingkai pertama yang baru datang. */
-    fun masukan(lebar: Int, tinggi: Int): Surface {
+    /**
+     * Permukaan baru untuk kamera.
+     * @param dasar zoom lensa itu terhadap lensa utama
+     * @param menyatu lebur halus dari gambar yang sedang tampil
+     */
+    fun masukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean): Surface {
         var hasil: Surface? = null
         tunggu {
             baru?.let(::hapus)
+            // Lensa diganti lagi sebelum peleburan selesai: pertahankan yang paling terlihat.
+            calon?.let { c -> if (pudar > 0.5f) { kini?.let(::hapus); kini = c } else hapus(c) }
+            calon = null
+            pudar = 0f
+            pajananSiap = false
             val t = teksturKamera()
             val st = SurfaceTexture(t).apply { setDefaultBufferSize(lebar, tinggi) }
-            val m = Masukan(t, st, Surface(st), tinggi.toFloat() / lebar)
+            val m = Masukan(t, st, Surface(st), tinggi.toFloat() / lebar, dasar, menyatu)
             st.setOnFrameAvailableListener({ bingkai(m) }, h)
             baru = m
             hasil = m.surface
+            jadwalkan()
         }
         return checkNotNull(hasil)
     }
@@ -78,42 +150,116 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
     }
 
     private fun bingkai(m: Masukan) {
-        if (m !== baru && m !== kini) return
+        if (m !== baru && m !== kini && m !== calon) return
         egl.pakaiKosong()
         try { m.st.updateTexImage() } catch (e: RuntimeException) { return }
+        m.st.getTransformMatrix(m.matriks)
+        zoomBingkai(m.st.timestamp)?.let { m.zoom = it }
         if (m === baru) {
-            kini?.let(::hapus)
-            kini = m
             baru = null
+            m.sejak = SystemClock.elapsedRealtime()
+            if (kini == null || !m.menyatu) {
+                kini?.let(::hapus)
+                kini = m
+                tampil = tujuan
+            } else calon = m
         }
-        if (m !== kini) return
-        gambar(m)
+        kameraLalu = SystemClock.elapsedRealtime()
+        bingkaiMasuk++
+        lukis(m)
         if (!m.hidup) { m.hidup = true; bingkaiPertama() }
+        jadwalkan()
     }
 
-    private fun gambar(m: Masukan) {
-        m.st.getTransformMatrix(matriks)
+    // ---- Animasi di antara bingkai kamera ----
+
+    private fun perluDetak() = kini != null && (calon != null || baru?.menyatu == true || tampil != tujuan)
+
+    private fun jadwalkan() {
+        if (detakTerjadwal || !perluDetak()) return
+        detakTerjadwal = true
+        h.postDelayed({
+            detakTerjadwal = false
+            if (perluDetak()) { lukis(null); jadwalkan() }
+        }, 12)
+    }
+
+    private fun majukan(dt: Float) {
+        val a = kini ?: return
+        val b = calon
+        // Selama gambar lama masih terlihat, tampilan tidak bisa lebih lebar darinya.
+        val menahan = b != null || baru?.menyatu == true
+        tampil = dekati(tampil, if (menahan) maxOf(tujuan, a.besar) else tujuan, dt, tau)
+        if (b != null) {
+            val umur = SystemClock.elapsedRealtime() - b.sejak
+            val siap = (pajananSiap && umur > 60) || umur > 450
+            if (siap && tampil >= b.besar * 0.985f) pudar += dt / 0.18f
+            if (pudar >= 1f) {
+                hapus(a)
+                kini = b
+                calon = null
+                pudar = 0f
+            }
+        }
+    }
+
+    /** Gambar ke semua keluaran. [dari] = kamera yang baru mengirim bingkai, null bila hanya animasi. */
+    private fun lukis(dari: Masukan?) {
+        val jam = System.nanoTime()
+        val dt = if (lukisLalu == 0L) 0.016f else ((jam - lukisLalu) / 1e9f).coerceIn(0.001f, 0.1f)
+        lukisLalu = jam
+        egl.pakaiKosong()
+        majukan(dt)
+        val a = kini ?: return
+        val b = calon?.takeIf { pudar > 0f }
         val f = filter
         val k = kuat
         val w = (SystemClock.elapsedRealtime() % 9973) / 7.31f
+
+        val s = if (!modeSinema) null else sinema ?: try { Sinematik(pengenal).also { sinema = it } } catch (e: IllegalStateException) {
+            Log.e("KameraPro", "Sinematik", e); null
+        }
+        if (s != null) {
+            s.utama.gambari { sumber(a, b, Arah.LAYAR, s.utama.lebar, s.utama.tinggi, false, DAFTAR_FILTER[0], 0f, 0f) }
+            s.proses(dt, bukaan, fokusLatar, dari != null)
+        }
+        fun keluarkan(o: Keluaran, arah: Arah) {
+            if (s != null) s.gambar(arah, o.lebar, o.tinggi, o.cermin, f, k, w)
+            else sumber(a, b, arah, o.lebar, o.tinggi, o.cermin, f, k, w)
+        }
+
         perekam?.let { p ->
-            if (egl.pakai(p.egl)) {
-                pelukis.gambar(m.tekstur, matriks, Arah.PEREKAM, p.lebar, p.tinggi,
-                    potongan(m.rasio, p.tinggi.toFloat() / p.lebar), p.cermin, f, k, w)
-                val ns = maxOf(waktuPerekam(m.st.timestamp), waktuTerakhir + 1000)
-                waktuTerakhir = ns
-                egl.waktu(p.egl, ns)
-                egl.tampilkan(p.egl)
+            // Saat lensa berganti tidak ada bingkai kamera; animasi mengisinya supaya video tidak tersendat.
+            val mengisi = dari == null && SystemClock.elapsedRealtime() - kameraLalu > 60 && jam - jamTerakhir >= 1_000_000_000L / p.fps - 4_000_000L
+            if ((dari != null || mengisi) && egl.pakai(p.egl)) {
+                keluarkan(p, Arah.PEREKAM)
+                val calonWaktu = if (dari != null) waktuPerekam(dari.st.timestamp) else waktuTerakhir + (jam - jamTerakhir)
+                if (dari != null || waktuTerakhir > 0) {
+                    waktuTerakhir = maxOf(calonWaktu, waktuTerakhir + 1_000_000L)
+                    jamTerakhir = jam
+                    egl.waktu(p.egl, waktuTerakhir)
+                    egl.tampilkan(p.egl)
+                }
             }
         }
         layar?.let { l ->
             if (egl.pakai(l.egl)) {
-                pelukis.gambar(m.tekstur, matriks, Arah.LAYAR, l.lebar, l.tinggi,
-                    potongan(m.rasio, l.lebar.toFloat() / l.tinggi), false, f, k, w)
+                keluarkan(l, Arah.LAYAR)
                 egl.tampilkan(l.egl)
             }
         }
         egl.pakaiKosong()
+    }
+
+    private fun sumber(a: Masukan, b: Masukan?, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, f: Filter, k: Float, w: Float) {
+        val rasio = if (arah == Arah.PEREKAM) tinggi.toFloat() / lebar else lebar.toFloat() / tinggi
+        fun satu(m: Masukan, alfa: Float) {
+            val z = bagianTampil(m.besar, tampil)
+            val (pl, pt) = potongan(m.rasio, rasio)
+            pelukis.gambar(m.tekstur, m.matriks, arah, lebar, tinggi, pl * z to pt * z, cermin, f, k, w, alfa)
+        }
+        satu(a, 1f)
+        if (b != null) { val p = pudar.coerceIn(0f, 1f); satu(b, p * p * (3 - 2 * p)) }
     }
 
     /**
@@ -132,7 +278,7 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
         h.post {
             layar?.let { egl.hapus(it.egl) }
             layar = try { egl.permukaan(s)?.let { Keluaran(it, lebar, tinggi) } } catch (e: RuntimeException) { null }
-            kini?.takeIf { it.hidup }?.let(::gambar)
+            if (kini != null) lukis(null)
         }
     }
 
@@ -143,9 +289,10 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
 
     // ---- Perekam ----
 
-    fun pasangPerekam(s: Surface, lebar: Int, tinggi: Int, cermin: Boolean) = tunggu {
+    fun pasangPerekam(s: Surface, lebar: Int, tinggi: Int, fps: Int, cermin: Boolean) = tunggu {
         waktuTerakhir = 0
-        perekam = egl.permukaan(s)?.let { Keluaran(it, lebar, tinggi, cermin) }
+        jamTerakhir = 0
+        perekam = egl.permukaan(s)?.let { Keluaran(it, lebar, tinggi, cermin, fps) }
     }
 
     fun lepasPerekam() = tunggu {
@@ -158,13 +305,13 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
     /** Gambar kamera saat ini dengan setiap filter, untuk deretan pilihan. */
     fun contohFilter(selesai: (List<Bitmap>) -> Unit) {
         h.post {
-            val m = kini?.takeIf { it.hidup } ?: return@post
+            val m = kini ?: return@post
             egl.pakaiKosong()
-            m.st.getTransformMatrix(matriks)
             val kanvas = kanvasKecil ?: KanvasBitmap(CONTOH_L, CONTOH_T).also { kanvasKecil = it }
-            val potong = potongan(m.rasio, CONTOH_L.toFloat() / CONTOH_T)
+            val z = bagianTampil(m.besar, tampil)
+            val (pl, pt) = potongan(m.rasio, CONTOH_L.toFloat() / CONTOH_T)
             selesai(DAFTAR_FILTER.map { f ->
-                kanvas.ambil { pelukis.gambar(m.tekstur, matriks, Arah.BITMAP, CONTOH_L, CONTOH_T, potong, false, f, 1f, 0f) }
+                kanvas.ambil { pelukis.gambar(m.tekstur, m.matriks, Arah.BITMAP, CONTOH_L, CONTOH_T, pl * z to pt * z, false, f, 1f, 0f) }
             })
         }
     }
@@ -172,7 +319,7 @@ class MesinGambar(private val bingkaiPertama: () -> Unit) {
     fun tutup() {
         h.post {
             try {
-                listOfNotNull(baru, kini).forEach(::hapus)
+                listOfNotNull(baru, calon, kini).forEach(::hapus)
                 layar?.let { egl.hapus(it.egl) }
                 perekam?.let { egl.hapus(it.egl) }
                 egl.tutup()

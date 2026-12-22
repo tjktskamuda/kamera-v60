@@ -1,7 +1,9 @@
 package id.tjktskamuda.kamerav60pro
 
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -13,7 +15,6 @@ enum class Peran(val nama: String, val label: String, val dasar: Float) {
     UTAMA("Utama", "1", 1f),
     TELE("Telefoto", "3", 3f),
     DEPAN("Depan", "1", 1f),
-    GABUNGAN("Gabungan", "1", 1f),
 }
 
 private const val DIAGONAL_35MM = 43.27f
@@ -54,25 +55,28 @@ fun peranUntukZoom(z: Float, sekarang: Peran, tersedia: Set<Peran>): Peran {
 fun zoomLokal(peran: Peran, z: Float, banding: Float = 1.44f): Float = when (peran) {
     Peran.ULTRA -> if (z <= 1f) 1f + (z - 0.6f) / 0.4f * (banding - 1f) else z * banding
     Peran.TELE -> z / 3f
-    // Lensa telefoto V60 baru aktif di 3,17×, jadi angka 3× digeser sedikit.
-    Peran.GABUNGAN -> if (z >= 3f) z * 1.07f else z
     else -> z
-}.let { if (peran == Peran.GABUNGAN) it else it.coerceAtLeast(1f) }
+}.coerceAtLeast(1f)
 
-fun batasZoom(depan: Boolean, tersedia: Set<Peran>, gabungan: Boolean): ClosedFloatingPointRange<Float> = when {
-    depan -> 1f..5f
-    gabungan -> ZOOM_MIN..30f
-    else -> (if (Peran.ULTRA in tersedia) ZOOM_MIN else 1f)..(if (Peran.TELE in tersedia) 30f else 10f)
+fun batasZoom(depan: Boolean, tersedia: Set<Peran>): ClosedFloatingPointRange<Float> =
+    if (depan) 1f..5f
+    else (if (Peran.ULTRA in tersedia) ZOOM_MIN else 1f)..(if (Peran.TELE in tersedia) 30f else 10f)
+
+// ---- Pergantian lensa ----
+
+/** Dekati [tujuan] secara halus pada skala zoom (logaritmik), supaya kecepatannya terasa rata. */
+fun dekati(kini: Float, tujuan: Float, dt: Float, tau: Float): Float {
+    if (kini <= 0f || abs(ln(tujuan / kini)) < 0.0025f) return tujuan
+    return kini * (tujuan / kini).pow(1f - exp(-dt / tau))
 }
 
-/** Batas zoom saat merekam: tetap di lensa yang sama supaya video tidak tersendat. */
-fun batasZoomRekam(peran: Peran): ClosedFloatingPointRange<Float> = when (peran) {
-    Peran.ULTRA -> 0.6f..3f
-    Peran.TELE -> 3f..30f
-    Peran.GABUNGAN -> ZOOM_MIN..30f
-    Peran.DEPAN -> 1f..5f
-    Peran.UTAMA -> 1f..10f
-}
+/**
+ * Bagian gambar yang diambil (0..1) agar sebuah lensa tampak pada zoom [tampil].
+ * [lensa] adalah zoom bingkai lensa itu sendiri; lensa tidak bisa menampilkan yang lebih lebar darinya.
+ */
+fun bagianTampil(lensa: Float, tampil: Float): Float = (lensa / tampil).coerceIn(0.02f, 1f)
+
+fun desimal(v: Float): String = "${(v * 10).roundToInt() / 10},${(v * 10).roundToInt() % 10}"
 
 fun labelZoom(z: Float): String {
     val r = (z * 10).roundToInt()
@@ -138,6 +142,14 @@ fun cocokkanVideo(didukung: List<PilihanVideo>, minta: PilihanVideo): PilihanVid
     didukung.filter { it.lebar <= minta.lebar && it.fps <= minta.fps }
         .maxWithOrNull(compareBy({ it.lebar }, { it.fps }))
         ?: didukung.minByOrNull { it.lebar.toLong() * it.fps }
+
+/** Mode Sinematik memakai 1080p 30 fps, yang didukung semua lensa V60. */
+val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
+
+val DAFTAR_BUKAAN = listOf(1.4f, 1.8f, 2f, 2.2f, 2.8f, 3.2f, 4f, 4.5f, 5.6f, 6.3f, 8f, 11f, 16f)
+
+/** Jari-jari blur pada gambar kecil bersisi panjang 480 piksel. f/1,4 sangat kuat, f/16 hampir tajam. */
+fun jariBlur(bukaan: Float): Float = 28.8f * maxOf(0f, 1f / bukaan - 1f / 20f)
 
 fun lajuBit(p: PilihanVideo, hevc: Boolean): Int {
     val dasar = p.lebar.toLong() * p.tinggi * p.fps
