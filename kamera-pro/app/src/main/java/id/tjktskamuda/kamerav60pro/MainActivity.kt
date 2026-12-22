@@ -58,7 +58,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val simpanan by lazy { getSharedPreferences("setelan", Context.MODE_PRIVATE) }
     private val galeri by lazy { Galeri(applicationContext) }
     private val suara by lazy { MediaActionSound() }
-    private val pengenal by lazy { PengenalOrang(applicationContext) }
+    private val pengenal by lazy { Pengenal(applicationContext) }
     private lateinit var mesin: MesinGambar
     private lateinit var kamera: Kamera
     private var daftar: DaftarLensa? = null
@@ -72,7 +72,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val sinema get() = mode == Mode.SINEMATIK
     private var bukaan = 2.8f
     private var rekaman: PilihanVideo? = null // ukuran video yang sedang direkam
-    private var tanpaOrang = 0
+    private var belumSiap = 0
     private var depan = false
     private var peran = Peran.UTAMA
     private var zoom = 1f
@@ -294,11 +294,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         override fun run() {
             if (!tampil) return
             ui.postDelayed(this, 500)
-            if (sinema) periksaOrang()
+            if (sinema) periksaSinematik()
             val l = konfig?.lensa ?: return
             val kini = SystemClock.elapsedRealtime()
             val jumlah = mesin.bingkaiMasuk
-            if (jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
+            if (!mesin.menjawab() || jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
             if (kini - diamSejak < 4000) return
             Log.w("KameraPro", "Lensa ${l.id} diam")
             kamera.lepas()
@@ -364,14 +364,25 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         ui.removeCallbacks(lepasOtomatis)
         if (!kunci) ui.postDelayed(lepasOtomatis, 5000)
         if (sinema) {
-            // Ketuk orang: orang tajam. Ketuk tempat lain: fokus berpindah ke latar.
-            val keLatar = pengenal.diTitik(x, y) < 0.45f
-            mesin.fokusLatar = keLatar
-            sentuhan.terang(if (keLatar) "Fokus latar" else "Fokus orang")
+            // Ketuk apa saja: fokus berpindah ke sana dan mengikutinya. Ketuk objek yang sama lagi: kembali otomatis.
+            val f = pengenal.keadaan
+            val lagi = f.memilih && kotlin.math.hypot((x - f.x) * batas[2], (y - f.y) * batas[3]) < dp(40f)
+            if (lagi) { pengenal.otomatis(); lepasFokus(); beriPesan("Fokus otomatis", 1200) }
+            else { pengenal.pilih(x, y); sentuhan.terang("Mengikuti"); ui.removeCallbacks(ikutiFokus); ui.postDelayed(ikutiFokus, 350) }
         }
     }
 
     private val lepasOtomatis = Runnable { lepasFokus() }
+
+    /** Tanda fokus bergerak bersama objek yang diikuti. */
+    private val ikutiFokus = object : Runnable {
+        override fun run() {
+            val f = pengenal.keadaan
+            if (!sinema || !tampil || !f.memilih) { sentuhan.lacak(-1f, -1f); return }
+            sentuhan.lacak(f.x, f.y)
+            ui.postDelayed(this, 33)
+        }
+    }
 
     private fun lepasFokus() {
         ui.removeCallbacks(lepasOtomatis)
@@ -537,19 +548,17 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         lepasFokus()
         mode = baru
         setelan = setelan.copy(senter = false)
-        mesin.fokusLatar = false
+        sentuhan.lacak(-1f, -1f)
         if (sinema) { pengenal.ulang(); pengenal.siapkan() }
-        tanpaOrang = 0
+        belumSiap = 0
         if (panel == Panel.BUKAAN) bukaPanel(Panel.TIDAK_ADA)
         terapkan()
     }
 
-    /** Sinematik butuh orang di gambar. Beri tahu kalau belum ada, karena latarnya tidak akan blur. */
-    private fun periksaOrang() {
-        val ada = (pengenal.hasil?.luas ?: 0f) > 0.012f
-        tanpaOrang = if (ada) 0 else tanpaOrang + 1
-        petunjuk.text = if (pengenal.gagal) "Pengenal orang tidak bisa dijalankan" else "Arahkan ke orang agar latarnya blur"
-        petunjuk.visibility = if (tanpaOrang >= 4 && panel == Panel.TIDAK_ADA) View.VISIBLE else View.GONE
+    private fun periksaSinematik() {
+        belumSiap = if (pengenal.keadaan.siap) 0 else belumSiap + 1
+        petunjuk.text = if (pengenal.gagal || mesin.sinemaGagal) "Sinematik tidak bisa dijalankan di HP ini" else "Menyiapkan Sinematik…"
+        petunjuk.visibility = if (belumSiap >= 2) View.VISIBLE else View.GONE
     }
 
     private fun balikKamera() {
@@ -557,7 +566,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (!depan && daftar?.ambil(Peran.DEPAN) == null) { beriPesan("Kamera depan tidak tersedia."); return }
         lepasFokus()
         depan = !depan
-        mesin.fokusLatar = false
+        sentuhan.lacak(-1f, -1f)
         if (sinema) pengenal.ulang()
         zoom = 1f
         peran = if (depan) Peran.DEPAN else Peran.UTAMA
@@ -659,6 +668,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val baru = bulatkanSudut(derajatHp, sudutHp)
         if (baru == sudutHp) return
         sudutHp = baru
+        mesin.sudut = baru
         putarIkon()
     }
 
@@ -1293,7 +1303,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             })
         }
         isi.addView(teks(13f, Warna.REDUP, false).apply {
-            text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}"
+            text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}" +
+                if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else ""
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })

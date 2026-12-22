@@ -20,13 +20,23 @@ import kotlin.math.abs
  * Selama jeda itu gambar terakhir tetap di-zoom secara halus menuju lensa baru, lalu keduanya dilebur.
  * Karena layar dan perekam sama-sama digambar dari sini, video ikut mendapat peralihan yang sama.
  */
-class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertama: () -> Unit) {
+class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: () -> Unit) {
     private val utas = HandlerThread("gambar", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
 
     private lateinit var egl: Egl
     private lateinit var pelukis: Pelukis
     private var sinema: Sinematik? = null
+    /** GPU menolak efek Sinematik; gambar tetap tampil tanpa blur. */
+    @Volatile var sinemaGagal = false
+        private set
+    private var kerjaMs = 0f
+    private var kerjaIni = 0L
+    private var jedaMs = 0f
+    val catatan get() = "${if (jedaMs > 0) (1000 / jedaMs).toInt() else 0} bingkai/detik, gambar ${kerjaMs.toInt()} ms, mutu ${3 - (sinema?.mutu ?: 0)}/3"
+    private var antreWaktu = 0L
+    private var antreJam = 0L
+    private var prosesLalu = 0L
 
     private class Masukan(val tekstur: Int, val st: SurfaceTexture, val surface: Surface, val rasio: Float, val dasar: Float, val menyatu: Boolean) {
         val matriks = FloatArray(16)
@@ -67,7 +77,18 @@ class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertam
     @Volatile var kuat = 1f
     @Volatile var modeSinema = false
     @Volatile var bukaan = 2.8f
-    @Volatile var fokusLatar = false
+    /** Kemiringan HP, supaya model mengenali gambar dalam posisi tegak. */
+    @Volatile var sudut = 0
+
+    @Volatile private var dijawab = true
+
+    /** False selama utas GPU masih mengerjakan hal lain, sehingga belum tentu kameranya yang diam. */
+    fun menjawab(): Boolean {
+        if (!dijawab) return false
+        dijawab = false
+        h.post { dijawab = true }
+        return true
+    }
 
     init {
         h.post {
@@ -216,17 +237,8 @@ class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertam
         val k = kuat
         val w = (SystemClock.elapsedRealtime() % 9973) / 7.31f
 
-        val s = if (!modeSinema) null else sinema ?: try { Sinematik(pengenal).also { sinema = it } } catch (e: IllegalStateException) {
-            Log.e("KameraPro", "Sinematik", e); null
-        }
-        if (s != null) {
-            s.utama.gambari { sumber(a, b, Arah.LAYAR, s.utama.lebar, s.utama.tinggi, false, DAFTAR_FILTER[0], 0f, 0f) }
-            s.proses(dt, bukaan, fokusLatar, dari != null)
-        }
-        fun keluarkan(o: Keluaran, arah: Arah) {
-            if (s != null) s.gambar(arah, o.lebar, o.tinggi, o.cermin, f, k, w)
-            else sumber(a, b, arah, o.lebar, o.tinggi, o.cermin, f, k, w)
-        }
+        if (modeSinema) efek()?.let { s -> antrekan(s, a, b, dari, jam, dt); return } else sinema?.lupakan()
+        fun keluarkan(o: Keluaran, arah: Arah) = sumber(a, b, arah, o.lebar, o.tinggi, o.cermin, f, k, w)
 
         perekam?.let { p ->
             // Saat lensa berganti tidak ada bingkai kamera; animasi mengisinya supaya video tidak tersendat.
@@ -249,6 +261,68 @@ class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertam
             }
         }
         egl.pakaiKosong()
+    }
+
+    // ---- Sinematik ----
+
+    /** Null selama masih disiapkan; sementara itu gambar kamera tampil biasa. */
+    private fun efek(): Sinematik? = if (sinemaGagal) null else try {
+        (sinema ?: Sinematik().also { sinema = it }).takeIf { it.selangkah() }
+    } catch (e: IllegalStateException) {
+        Log.e("KameraPro", "Sinematik", e)
+        sinemaGagal = true
+        null
+    }
+
+    /** Kirim bingkai untuk dianalisis; ditampilkan di [tampilkanSinema] setelah peta fokusnya selesai. */
+    private fun antrekan(s: Sinematik, a: Masukan, b: Masukan?, dari: Masukan?, jam: Long, dt: Float) {
+        val mengisi = dari == null && SystemClock.elapsedRealtime() - kameraLalu > 60 && jam - antreJam >= 29_000_000L
+        if (dari == null && !mengisi) return
+        val slot = s.kosong() ?: return // HP kewalahan: lewati bingkai daripada blur meleset
+        slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, false, DAFTAR_FILTER[0], 0f, 0f) }
+        s.siapkan(slot)
+        slot.waktu = if (dari != null) waktuPerekam(dari.st.timestamp) else antreWaktu + (jam - antreJam)
+        val jeda = if (antreJam == 0L) dt else ((jam - antreJam) / 1e9f).coerceIn(0.005f, 0.1f)
+        antreWaktu = slot.waktu
+        antreJam = jam
+        slot.bebas = false
+        kerjaIni = System.nanoTime() - jam
+        pengenal.olah(slot.analisis, sudut, jeda) { h.post { tampilkanSinema(s, slot) } }
+    }
+
+    private fun tampilkanSinema(s: Sinematik, slot: Sinematik.Slot) {
+        slot.bebas = true
+        if (!modeSinema) return
+        egl.pakaiKosong()
+        val jam = System.nanoTime()
+        s.proses(slot, if (prosesLalu == 0L) 0.033f else ((jam - prosesLalu) / 1e9f).coerceIn(0.005f, 0.1f), bukaan)
+        if (prosesLalu != 0L) jedaMs += (((jam - prosesLalu) / 1e6f).coerceAtMost(1000f) - jedaMs) * 0.1f
+        prosesLalu = jam
+        perekam?.let { p ->
+            if (egl.pakai(p.egl)) {
+                gambarSinema(s, p, Arah.PEREKAM)
+                waktuTerakhir = maxOf(slot.waktu, waktuTerakhir + 1_000_000L)
+                jamTerakhir = jam
+                egl.waktu(p.egl, waktuTerakhir)
+                egl.tampilkan(p.egl)
+            }
+        }
+        layarSinema(s)
+        egl.pakaiKosong()
+        val ms = (System.nanoTime() - jam + kerjaIni) / 1e6f
+        kerjaMs += (ms - kerjaMs) * 0.1f
+        s.sesuaikan(ms)
+    }
+
+    private fun gambarSinema(s: Sinematik, o: Keluaran, arah: Arah) =
+        s.gambar(arah, o.lebar, o.tinggi, o.cermin, filter, kuat, (SystemClock.elapsedRealtime() % 9973) / 7.31f)
+
+    private fun layarSinema(s: Sinematik) {
+        val l = layar ?: return
+        if (egl.pakai(l.egl)) {
+            gambarSinema(s, l, Arah.LAYAR)
+            egl.tampilkan(l.egl)
+        }
     }
 
     private fun sumber(a: Masukan, b: Masukan?, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, f: Filter, k: Float, w: Float) {
@@ -278,7 +352,8 @@ class MesinGambar(private val pengenal: PengenalOrang, private val bingkaiPertam
         h.post {
             layar?.let { egl.hapus(it.egl) }
             layar = try { egl.permukaan(s)?.let { Keluaran(it, lebar, tinggi) } } catch (e: RuntimeException) { null }
-            if (kini != null) lukis(null)
+            val s = sinema
+            if (modeSinema && s?.terakhir != null) { layarSinema(s); egl.pakaiKosong() } else if (kini != null) lukis(null)
         }
     }
 

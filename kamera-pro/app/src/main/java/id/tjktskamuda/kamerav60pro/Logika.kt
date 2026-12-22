@@ -148,8 +148,8 @@ val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
 
 val DAFTAR_BUKAAN = listOf(1.4f, 1.8f, 2f, 2.2f, 2.8f, 3.2f, 4f, 4.5f, 5.6f, 6.3f, 8f, 11f, 16f)
 
-/** Jari-jari blur pada gambar kecil bersisi panjang 480 piksel. f/1,4 sangat kuat, f/16 hampir tajam. */
-fun jariBlur(bukaan: Float): Float = 28.8f * maxOf(0f, 1f / bukaan - 1f / 20f)
+/** Jari-jari blur terbesar pada gambar 360 x 640. f/1,4 sangat kuat, f/16 hampir tajam. */
+fun jariBlur(bukaan: Float): Float = minOf(22f, 38.4f * maxOf(0f, 1f / bukaan - 1f / 20f))
 
 fun lajuBit(p: PilihanVideo, hevc: Boolean): Int {
     val dasar = p.lebar.toLong() * p.tinggi * p.fps

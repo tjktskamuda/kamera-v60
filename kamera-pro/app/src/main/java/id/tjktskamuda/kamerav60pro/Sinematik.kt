@@ -1,276 +1,330 @@
 package id.tjktskamuda.kamerav60pro
 
-import android.content.Context
 import android.opengl.GLES30
-import android.os.Handler
-import android.os.HandlerThread
 import android.util.Log
-import org.tensorflow.lite.Interpreter
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.channels.FileChannel
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.sin
-import kotlin.math.sqrt
 
-/** Memisahkan orang dari latar di utas sendiri, supaya gambar kamera tidak pernah menunggu. */
-class PengenalOrang(private val ctx: Context) {
-    private val utas = HandlerThread("orang").apply { start() }
-    private val h = Handler(utas.looper)
-    private var alat: Interpreter? = null
-    private val masuk = ByteBuffer.allocateDirect(SISI * SISI * 3 * 4).order(ByteOrder.nativeOrder())
-    private val keluar = ByteBuffer.allocateDirect(SISI * SISI * 4).order(ByteOrder.nativeOrder())
-    private var halus: FloatArray? = null
+private const val KEPALA = "#version 300 es\nprecision highp float;\nprecision highp int;\nin vec2 vP;\n"
+private const val SATU = "out vec4 o;\n"
+private const val DUA = "layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;\n"
 
-    /** Gambar RGBA [SISI] x [SISI] yang akan dikenali. Hanya boleh diisi saat [bebas]. */
-    val gambar: ByteBuffer = ByteBuffer.allocateDirect(SISI * SISI * 4).order(ByteOrder.nativeOrder())
-
-    /** Keyakinan ada orang per titik (0..255), baris pertama = atas. */
-    class Topeng(val isi: ByteBuffer, val luas: Float)
-
-    @Volatile private var sibuk = false
-    @Volatile var gagal = false
-        private set
-    @Volatile var hasil: Topeng? = null
-        private set
-
-    fun siapkan() { h.post { buka() } }
-
-    private fun buka(): Interpreter? {
-        if (alat == null && !gagal) alat = try {
-            val model = ctx.assets.openFd("orang.tflite").use { f ->
-                f.createInputStream().channel.use { it.map(FileChannel.MapMode.READ_ONLY, f.startOffset, f.declaredLength) }
-            }
-            Interpreter(model, Interpreter.Options().setNumThreads(4))
-        } catch (e: Throwable) { // termasuk pustaka native yang tidak bisa dimuat
-            Log.e("KameraPro", "Pengenal orang", e)
-            gagal = true
-            null
-        }
-        return alat
-    }
-
-    val bebas get() = !sibuk && !gagal
-
-    fun kenali() {
-        sibuk = true
-        h.post {
-            try {
-                buka()?.let { a ->
-                    masuk.rewind()
-                    val f = masuk.asFloatBuffer()
-                    for (i in 0 until SISI * SISI) for (k in 0..2) f.put((gambar.get(i * 4 + k).toInt() and 255) / 255f)
-                    keluar.rewind()
-                    a.run(masuk, keluar)
-                    hasil = olah()
-                }
-            } catch (e: RuntimeException) {
-                Log.w("KameraPro", "Mengenali orang", e)
-            } finally {
-                sibuk = false
-            }
-        }
-    }
-
-    private fun olah(): Topeng {
-        keluar.rewind()
-        val f = keluar.asFloatBuffer()
-        val n = SISI * SISI
-        val lama = halus
-        val baru = lama ?: FloatArray(n).also { halus = it }
-        val isi = ByteBuffer.allocateDirect(n)
-        var ada = 0
-        for (i in 0 until n) {
-            val v = f.get(i).coerceIn(0f, 1f)
-            val x = if (lama == null) v else baru[i] * 0.35f + v * 0.65f // meredam kedip antar bingkai
-            baru[i] = x
-            isi.put(i, (x * 255).toInt().toByte())
-            if (x > 0.5f) ada++
-        }
-        return Topeng(isi, ada.toFloat() / n)
-    }
-
-    /** Lupakan hasil lama, dipakai saat mode dibuka lagi. */
-    fun ulang() { h.post { halus = null; hasil = null } }
-
-    /** Seberapa yakin ada orang di titik layar (0..1 dari kiri atas). */
-    fun diTitik(x: Float, y: Float): Float {
-        val t = hasil ?: return 0f
-        val px = (x * SISI).toInt().coerceIn(0, SISI - 1)
-        val py = (y * SISI).toInt().coerceIn(0, SISI - 1)
-        return (t.isi.get(py * SISI + px).toInt() and 255) / 255f
-    }
-
-    fun tutup() {
-        h.post { alat?.close(); alat = null }
-        utas.quitSafely()
-    }
-
-    companion object { const val SISI = 256 }
-}
-
-private const val KEPALA = "#version 300 es\nprecision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n"
-
-/** Perkecil gambar dan simpan topeng orang di kanal alfa. */
-private const val PERKECIL = KEPALA + """
-uniform sampler2D uGambar; uniform sampler2D uTopeng; uniform vec2 uLangkah; uniform float uAda;
+/** Gambar kecil + peta fokus (alfa), dan orang yang difokuskan. */
+private const val MASUK = KEPALA + DUA + """
+uniform sampler2D uGambar; uniform sampler2D uPeta;
 void main(){
-  vec3 c = texture(uGambar, vP + vec2(-uLangkah.x,-uLangkah.y)).rgb + texture(uGambar, vP + vec2(uLangkah.x,-uLangkah.y)).rgb
-         + texture(uGambar, vP + vec2(-uLangkah.x, uLangkah.y)).rgb + texture(uGambar, vP + uLangkah).rgb;
-  o = vec4(c*0.25, uAda > 0.5 ? texture(uTopeng, vec2(vP.x, 1.0 - vP.y)).r : 0.0);
+  vec2 k = texture(uPeta, vec2(vP.x, 1.0 - vP.y)).rg;
+  o0 = vec4(textureLod(uGambar, vP, 2.0).rgb, k.r);
+  o1 = vec4(k.g, 0.0, 0.0, 1.0);
 }"""
 
-/** Blur berbentuk cakram seperti bokeh lensa, berbobot topeng supaya tepi orang tidak meleber. */
-private const val BLUR = KEPALA + """
-uniform sampler2D uKecil; uniform vec2 uUkuranKecil; uniform float uJari; uniform float uDepan; uniform vec2 uTitik[64];
+/** Rentang peta di sekitar tiap titik: di mana tepinya, dan seberapa jauh pita rambut di luar kepala. */
+private const val RENTANG_X = KEPALA + DUA + """
+uniform sampler2D uA; uniform sampler2D uO;
 void main(){
-  // Lantai di dekat kamera dibuat sedikit lebih tajam daripada latar yang jauh
-  vec2 px = uJari * mix(1.0, 0.65, smoothstep(0.62, 1.0, 1.0 - vP.y)) / uUkuranKecil;
-  vec4 acc = vec4(0.0);
-  for (int i = 0; i < 64; i++) {
-    vec4 s = texture(uKecil, vP + uTitik[i]*px);
-    float w = mix(1.0 - s.a, s.a, uDepan);
-    w *= w;
-    vec3 lin = s.rgb*s.rgb;
-    w *= 1.0 + 5.0*smoothstep(0.45, 0.95, dot(lin, vec3(0.2126,0.7152,0.0722)));
-    acc += vec4(lin*w, w);
+  ivec2 p = ivec2(gl_FragCoord.xy); int maks = textureSize(uA, 0).x - 1;
+  vec4 r = vec4(1.0, 0.0, 1.0, 0.0); float od = 0.0;
+  for (int i = -4; i <= 4; i++) { float k = texelFetch(uA, ivec2(clamp(p.x + i, 0, maks), p.y), 0).a; r.x = min(r.x, k); r.y = max(r.y, k); }
+  r.zw = r.xy;
+  for (int i = -14; i <= 14; i += 2) {
+    ivec2 q = ivec2(clamp(p.x + i, 0, maks), p.y);
+    if (abs(i) > 4) { float k = texelFetch(uA, q, 0).a; r.z = min(r.z, k); r.w = max(r.w, k); }
+    if (abs(i) <= 12) od = max(od, texelFetch(uO, q, 0).r);
   }
-  o = vec4(acc.w > 1e-3 ? sqrt(acc.rgb/acc.w) : texture(uKecil, vP).rgb, 1.0);
+  o0 = r; o1 = vec4(od, 0.0, 0.0, 1.0);
+}"""
+private const val RENTANG_Y = KEPALA + DUA + """
+uniform sampler2D uA; uniform sampler2D uO; uniform sampler2D uOrang;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); int maks = textureSize(uA, 0).y - 1;
+  vec4 r = vec4(1.0, 0.0, 1.0, 0.0); float od = 0.0;
+  for (int i = -4; i <= 4; i++) { vec4 k = texelFetch(uA, ivec2(p.x, clamp(p.y + i, 0, maks)), 0); r.xz = min(r.xz, k.xz); r.yw = max(r.yw, k.yw); }
+  for (int i = -14; i <= 14; i += 2) {
+    ivec2 q = ivec2(p.x, clamp(p.y + i, 0, maks));
+    if (abs(i) > 4) { vec4 k = texelFetch(uA, q, 0); r.z = min(r.z, k.z); r.w = max(r.w, k.w); }
+    if (abs(i) <= 12) od = max(od, texelFetch(uO, q, 0).r);
+  }
+  // Daerah yang belum pasti: tepi peta, dan pita di luar orang tempat helai rambut berada
+  float pita = max(smoothstep(0.06, 0.175, r.y - r.x), smoothstep(0.3, 0.6, od) * (1.0 - smoothstep(0.4, 0.7, texelFetch(uOrang, p, 0).r)));
+  o0 = vec4(pita, od > 0.3 ? r.z : r.x, od > 0.3 ? r.w : r.y, od);
+  o1 = vec4(0.0);
 }"""
 
-/** Gabungkan bagian tajam dan blur; topeng dihaluskan mengikuti warna agar tepi rambut rapi. */
-private const val GABUNG = KEPALA + """
-uniform sampler2D uGambar; uniform sampler2D uKecil; uniform sampler2D uLatar; uniform sampler2D uOrang;
-uniform vec2 uUkuranKecil; uniform float uBlurLatar; uniform float uBlurOrang; uniform float uCermin; uniform vec2 uUkuran;
-""" + WARNA + """
-float topeng(vec2 s, vec3 c){
-  vec2 px = 1.0 / uUkuranKecil;
-  float ws = 0.0, ms = 0.0;
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec4 n = texture(uKecil, s + vec2(float(i), float(j))*px);
-    vec3 d = n.rgb - c;
-    float w = exp(-dot(d,d)*28.0) * ((i == 0 && j == 0) ? 1.6 : 1.0);
-    ws += w; ms += w*n.a;
+/**
+ * Di daerah yang belum pasti, tiap titik dinilai dari warnanya: lebih mirip objek yang sudah pasti tajam
+ * atau latar yang sudah pasti blur. Ini penapis terpandu berbobot; daerah belum pasti hampir tidak ikut menentukan.
+ */
+private const val STAT_X = KEPALA + """
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+uniform sampler2D uA; uniform sampler2D uPita;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); int maks = textureSize(uA, 0).x - 1;
+  vec4 a = vec4(0.0), b = vec4(0.0), c = vec4(0.0), d = vec4(0.0);
+  for (int i = -14; i <= 14; i += 2) {
+    ivec2 q = ivec2(clamp(p.x + i, 0, maks), p.y);
+    vec4 s = texelFetch(uA, q, 0); float w = 1.0 - 0.97*texelFetch(uPita, q, 0).r; vec3 I = s.rgb - 0.5;
+    a += w*vec4(I, s.a); b += w*vec4(I*s.a, 1.0); c += w*vec4(I.r*I, I.g*I.g); d += w*vec4(I.g*I.b, I.b*I.b, 0.0, 0.0);
   }
-  return ms / max(ws, 1e-4);
+  o0 = a/15.0; o1 = b/15.0; o2 = c/15.0; o3 = d/15.0;
+}"""
+private const val STAT_Y = KEPALA + SATU + """
+uniform sampler2D uS0; uniform sampler2D uS1; uniform sampler2D uS2; uniform sampler2D uS3; uniform sampler2D uPita;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); int maks = textureSize(uS0, 0).y - 1;
+  vec4 a = vec4(0.0), b = vec4(0.0), c = vec4(0.0), d = vec4(0.0);
+  for (int i = -14; i <= 14; i += 2) {
+    ivec2 q = ivec2(p.x, clamp(p.y + i, 0, maks));
+    a += texelFetch(uS0, q, 0); b += texelFetch(uS1, q, 0); c += texelFetch(uS2, q, 0); d += texelFetch(uS3, q, 0);
+  }
+  float n = max(b.a, 1e-4); a /= n; b /= n; c /= n; d /= n;
+  vec3 m = a.rgb; float mp = a.a; vec3 cov = b.rgb - m*mp;
+  // Rambut boleh mengikuti warna lebih ketat daripada tepi benda
+  float e = mix(2.0e-3, 6.0e-4, smoothstep(0.2, 0.5, texelFetch(uPita, p, 0).a));
+  float rr = c.r - m.r*m.r + e, rg = c.g - m.r*m.g, rb = c.b - m.r*m.b, gg = c.a - m.g*m.g + e, gb = d.r - m.g*m.b, bb = d.g - m.b*m.b + e;
+  float i00 = gg*bb - gb*gb, i01 = rb*gb - rg*bb, i02 = rg*gb - rb*gg, i11 = rr*bb - rb*rb, i12 = rb*rg - rr*gb, i22 = rr*gg - rg*rg;
+  float det = max(rr*i00 + rg*i01 + rb*i02, 1e-12);
+  vec3 k = vec3(dot(vec3(i00,i01,i02), cov), dot(vec3(i01,i11,i12), cov), dot(vec3(i02,i12,i22), cov))/det;
+  o = vec4(k, mp - dot(k, m));
+}"""
+private const val LEMBUT = KEPALA + DUA + """
+uniform sampler2D uAB; uniform sampler2D uPita;
+void main(){
+  vec2 px = 1.0/vec2(textureSize(uAB, 0)); vec4 a = vec4(0.0), b = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) a += texture(uAB, vP + vec2(i, j)*1.5*px);
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) b += texture(uPita, vP + vec2(i, j)*1.5*px);
+  o0 = a/9.0; b /= 25.0; o1 = vec4(clamp(b.r*2.0, 0.0, 1.0), b.gba);
+}"""
+
+/** Jarak dari bidang fokus untuk satu titik resolusi penuh: -1 jauh di belakang, 0 tajam, 1 jauh di depan. */
+private const val NILAI = """
+uniform sampler2D uA; uniform sampler2D uAB; uniform sampler2D uPita;
+float nilai(vec2 s, vec3 c){
+  vec4 ab = texture(uAB, s), t = texture(uPita, s);
+  float q = dot(ab.rgb, c - 0.5) + ab.a, r = max(t.b - t.g, 1.0e-3);
+  float k = mix(texture(uA, s).a, t.g + smoothstep(0.1, 0.9, (q - t.g)/r)*r, t.r);
+  return clamp((k - 0.50196)*2.0, -1.0, 1.0);
 }
-// Blur dihitung pada gambar kecil; rata-rata ini menghilangkan pola garis saat diperbesar
-vec3 lembut(sampler2D t, vec2 s){
-  vec2 px = 1.2 / uUkuranKecil;
-  return (texture(t, s).rgb*2.0 + texture(t, s + px).rgb + texture(t, s - px).rgb
-        + texture(t, s + vec2(px.x,-px.y)).rgb + texture(t, s + vec2(-px.x,px.y)).rgb) / 6.0;
-}
+"""
+private const val KASAR = KEPALA + SATU + "uniform sampler2D uGambar;\n" + NILAI + """
+void main(){
+  vec2 px = 0.25/vec2(360.0, 640.0); float k = 0.0; vec3 c = vec3(0.0);
+  for (int j = -1; j <= 1; j += 2) for (int i = -1; i <= 1; i += 2) { vec2 s = vP + vec2(i, j)*px; vec3 x = textureLod(uGambar, s, 0.6).rgb; c += x; k += nilai(s, x); }
+  o = vec4(c*0.25, k*0.125 + 0.5);
+}"""
+
+/** Objek blur di depan melebar ke luar siluetnya, seperti pada lensa sungguhan. */
+private const val DEKAT = KEPALA + SATU + """
+uniform sampler2D uA; uniform vec2 uArahGeser; uniform float uJari; uniform float uAwal;
+void main(){
+  vec2 px = uArahGeser/vec2(180.0, 320.0); float m = 0.0;
+  for (int i = -12; i <= 12; i++) { float f = 1.0 - abs(float(i))/(uJari + 1.0); if (f <= 0.0) continue;
+    vec4 t = texture(uA, vP + float(i)*px); m = max(m, (uAwal > 0.5 ? max(t.a - 0.505, 0.0)*2.0 : t.r)*f); }
+  o = vec4(m, 0.0, 0.0, 1.0);
+}"""
+
+/** Bokeh: tiap titik mengumpulkan tetangga yang lingkaran blurnya mencapai titik ini. Objek tajam tidak pernah ikut meleber. */
+private const val BOKEH = KEPALA + SATU + """
+uniform sampler2D uA; uniform sampler2D uDekat; uniform float uJari; uniform float uSampel;
+void main(){
+  vec2 px = 1.0/vec2(360.0, 640.0); vec4 t = texture(uA, vP);
+  if (abs(t.a - 0.5) < 0.015 && texture(uDekat, vP).r < 0.02) { o = vec4(t.rgb, 1.0); return; } // tetap tajam, tidak perlu dihitung
+  float pusat = (0.5 - t.a)*2.0*uJari, lebar = abs(pusat), R = uJari + 1.0, langkah = R*R/(2.0*uSampel), n = 1.0;
+  // Pola titik diputar berbeda pada tiap 2 x 2 piksel; RATA lalu meratakannya sehingga guratan hilang
+  ivec2 g = ivec2(gl_FragCoord.xy) & 1; float putar = float(g.x + 2*g.y), r = 0.5 + 0.2*putar;
+  vec2 arah = vec2(cos(putar*0.6), sin(putar*0.6)); const mat2 emas = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
+  vec3 j = t.rgb*t.rgb;
+  for (int i = 0; i < 400; i++) {
+    if (r >= R) break;
+    vec4 s = texture(uA, vP + arah*r*px);
+    float d = (0.5 - s.a)*2.0*uJari, l = abs(d);
+    if (d > pusat) l = min(l, lebar*2.0);
+    j += mix(j/n, s.rgb*s.rgb, smoothstep(r - 0.5, r + 0.5, l)); n += 1.0;
+    r += langkah/r; arah = emas*arah;
+  }
+  o = vec4(sqrt(j/n), 1.0);
+}"""
+private const val RATA = KEPALA + SATU + """
+uniform sampler2D uA;
+void main(){
+  vec2 px = 1.0/vec2(360.0, 640.0); vec3 c = texture(uA, vP).rgb*4.0;
+  c += (texture(uA, vP + vec2(px.x, 0.0)).rgb + texture(uA, vP - vec2(px.x, 0.0)).rgb + texture(uA, vP + vec2(0.0, px.y)).rgb + texture(uA, vP - vec2(0.0, px.y)).rgb)*2.0;
+  c += texture(uA, vP + px).rgb + texture(uA, vP - px).rgb + texture(uA, vP + vec2(px.x, -px.y)).rgb + texture(uA, vP + vec2(-px.x, px.y)).rgb;
+  o = vec4(c/16.0, 1.0);
+}"""
+private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
+    NILAI + WARNA + """
 void main(){
   vec2 s = vP;
   if (uCermin > 0.5) s.x = 1.0 - s.x;
-  vec3 tajam = texture(uGambar, s).rgb;
-  vec3 c = tajam;
-  if (uBlurLatar > 0.001 || uBlurOrang > 0.001) {
-    vec3 latar = mix(tajam, lembut(uLatar, s), uBlurLatar);
-    vec3 orang = mix(tajam, lembut(uOrang, s), uBlurOrang);
-    c = mix(latar, orang, smoothstep(0.3, 0.7, topeng(s, tajam)));
+  vec3 c = textureLod(uGambar, s, 0.0).rgb;
+  if (uAda > 0.001) {
+    float t = max(smoothstep(0.05, 0.32, abs(nilai(s, c))), smoothstep(0.05, 0.45, texture(uDekat, s).r))*uAda;
+    c = mix(c, texture(uBlur, s).rgb, t);
   }
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = vec4(c, 1.0);
 }"""
 
+private fun <T> malas(buat: () -> T) = lazy(LazyThreadSafetyMode.NONE, buat)
+
 /**
- * Efek Sinematik. Bekerja pada gambar yang sudah jadi (setelah zoom dan pergantian lensa),
- * jadi berlaku sama untuk semua lensa dan tidak terputus saat lensa berganti. Dipanggil dari utas GPU.
+ * Efek Sinematik di GPU. Bekerja pada gambar yang sudah jadi (setelah zoom dan pergantian lensa), jadi berlaku
+ * sama untuk semua lensa. Tiap bingkai ditahan sampai peta fokusnya sendiri selesai dihitung, sehingga blur
+ * tidak pernah tertinggal dari objek yang bergerak. Dipanggil dari utas GPU.
  */
-class Sinematik(private val pengenal: PengenalOrang) {
-    val utama = Kanvas(1080, 1920)
-    private val kecil = Kanvas(270, 480)
-    private val latar = Kanvas(270, 480)
-    private val orang = Kanvas(270, 480)
-    private val perkecil = Program(PERKECIL)
-    private val blur = Program(BLUR)
-    private val gabung = Program(GABUNG)
-    private val penyalin = Pelukis(false)
-    private val baca = KanvasBitmap(PengenalOrang.SISI, PengenalOrang.SISI)
+class Sinematik {
+    class Slot {
+        val gambar by malas { Kanvas(1080, 1920, tingkat = 5) }
+        val analisis = Pengenal.Bingkai()
+        var waktu = 0L
+        var bebas = true
+    }
+
+    private val slot = List(4) { Slot() }
+    var terakhir: Slot? = null
+        private set
+
+    private val penyalin by malas { Pelukis(false) }
+    private val baca by malas { KanvasBitmap(Inti.L, Inti.T) }
     private val identitas = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
-    private val teksturTopeng = IntArray(1)
-    private var topengTerpasang: PengenalOrang.Topeng? = null
-    private var geserFokus = 0f // 0 = orang tajam, 1 = latar tajam
-    private var kehadiran = 0f
+    private val peta = IntArray(1)
+    private val presisi = if (GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty().contains("GL_EXT_color_buffer_float")) GLES30.GL_RGBA32F else GLES30.GL_RGBA16F
+
+    private val kMasuk by malas { Kanvas(270, 480, 2) }
+    private val kRentangX by malas { Kanvas(270, 480, 2) }
+    private val kRentang by malas { Kanvas(270, 480, 2) }
+    private val kStat by malas { Kanvas(270, 480, 4, presisi) }
+    private val kAB by malas { Kanvas(270, 480, 1, GLES30.GL_RGBA16F) }
+    private val kLembut by malas { Kanvas(270, 480, listOf(GLES30.GL_RGBA16F, GLES30.GL_RGBA8)) }
+    private val kKasar by malas { Kanvas(360, 640) }
+    private val kDekatX by malas { Kanvas(180, 320) }
+    private val kDekat by malas { Kanvas(180, 320) }
+    private val kBokeh by malas { Kanvas(360, 640) }
+    private val kRata by malas { Kanvas(360, 640) }
+
+    private val pMasuk by malas { Program(MASUK) }
+    private val pRentangX by malas { Program(RENTANG_X) }
+    private val pRentangY by malas { Program(RENTANG_Y) }
+    private val pStatX by malas { Program(STAT_X) }
+    private val pStatY by malas { Program(STAT_Y) }
+    private val pLembut by malas { Program(LEMBUT) }
+    private val pKasar by malas { Program(KASAR) }
+    private val pDekat by malas { Program(DEKAT) }
+    private val pBokeh by malas { Program(BOKEH) }
+    private val pRata by malas { Program(RATA) }
+    private val pGabung by malas { Program(GABUNG) }
     private var jari = 0f
-    private var blurLatar = 0f
-    private var blurOrang = 0f
+
+    // Menyiapkan semuanya sekaligus membuat gambar kamera berhenti sesaat, jadi dicicil satu per bingkai.
+    private val persiapan = ArrayDeque<() -> Any>().apply {
+        slot.forEach { s -> add { s.gambar } }
+        addAll(listOf({ penyalin }, { baca }, { listOf(kMasuk, kRentangX, kRentang) }, { listOf(kStat, kAB, kLembut) }, { listOf(kKasar, kDekatX, kDekat, kBokeh, kRata) }))
+        addAll(listOf({ pMasuk }, { pRentangX }, { pRentangY }, { pStatX }, { pStatY }, { pLembut }, { pKasar }, { pDekat }, { pBokeh }, { pRata }, { pGabung }))
+    }
+
+    /** Kerjakan satu bagian persiapan; true bila sudah siap dipakai. */
+    fun selangkah(): Boolean {
+        val t = persiapan.removeFirstOrNull() ?: return true
+        t()
+        return false
+    }
 
     init {
-        GLES30.glGenTextures(1, teksturTopeng, 0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, teksturTopeng[0])
+        GLES30.glGenTextures(1, peta, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, peta[0])
         aturTekstur(GLES30.GL_TEXTURE_2D)
-        val titik = FloatArray(128)
-        for (i in 0 until 64) {
-            val r = sqrt((i + 0.5f) / 64f)
-            val a = i * 2.3999632f
-            titik[2 * i] = cos(a) * r
-            titik[2 * i + 1] = sin(a) * r
-        }
-        blur.mulai(kecil.lebar, kecil.tinggi, Arah.LAYAR)
-        GLES30.glUniform2fv(blur.u("uTitik"), 64, titik, 0)
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RG8, Inti.L, Inti.T)
+        val galat = GLES30.glGetError()
+        if (galat != 0) Log.w("KameraPro", "Menyiapkan Sinematik: GL $galat")
     }
 
-    fun proses(dt: Float, bukaan: Float, fokusLatar: Boolean, bingkaiBaru: Boolean) {
-        if (bingkaiBaru && pengenal.bebas) {
-            baca.baca(pengenal.gambar) {
-                penyalin.gambar(utama.tekstur, identitas, Arah.BITMAP, PengenalOrang.SISI, PengenalOrang.SISI, 1f to 1f, false, DAFTAR_FILTER[0], 0f, 0f)
-            }
-            pengenal.kenali()
-        }
-        val t = pengenal.hasil
-        if (t != null && t !== topengTerpasang) {
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, teksturTopeng[0])
-            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-            t.isi.position(0)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, PengenalOrang.SISI, PengenalOrang.SISI, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, t.isi)
-            topengTerpasang = t
-        }
-        fun e(tau: Float) = 1f - exp(-dt / tau)
-        geserFokus += ((if (fokusLatar) 1f else 0f) - geserFokus) * e(0.16f)
-        kehadiran += ((if ((t?.luas ?: 0f) > 0.012f) 1f else 0f) - kehadiran) * e(0.3f)
-        jari += (jariBlur(bukaan) - jari) * e(0.12f)
-        val jLatar = jari * (1 - geserFokus) * kehadiran
-        val jOrang = jari * geserFokus * kehadiran
-        blurLatar = ((jLatar - 0.35f) / 1.65f).coerceIn(0f, 1f)
-        blurOrang = ((jOrang - 0.35f) / 1.65f).coerceIn(0f, 1f)
+    /** 0 = terbaik. Dinaikkan bila GPU tidak sanggup mengejar 30 bingkai per detik. */
+    var mutu = 0
+    private var berat = 0
 
-        kecil.gambari {
-            perkecil.mulai(kecil.lebar, kecil.tinggi, Arah.LAYAR)
-            perkecil.tekstur(0, utama.tekstur, "uGambar")
-            perkecil.tekstur(1, teksturTopeng[0], "uTopeng")
-            GLES30.glUniform2f(perkecil.u("uLangkah"), 0.3f / kecil.lebar, 0.3f / kecil.tinggi)
-            GLES30.glUniform1f(perkecil.u("uAda"), if (topengTerpasang != null) 1f else 0f)
-            perkecil.lukis()
-        }
-        if (blurLatar > 0f) blurkan(latar, jLatar, 0f)
-        if (blurOrang > 0f) blurkan(orang, jOrang, 1f)
+    /** [ms] = lama GPU mengerjakan bingkai terakhir. */
+    fun sesuaikan(ms: Float) {
+        berat = if (ms > 27f) berat + 1 else maxOf(0, berat - 2)
+        if (berat > 40 && mutu < SAMPEL.lastIndex) { mutu++; berat = 0; Log.i("KameraPro", "Mutu blur diturunkan ke $mutu") }
     }
 
-    private fun blurkan(k: Kanvas, j: Float, depan: Float) = k.gambari {
-        blur.mulai(k.lebar, k.tinggi, Arah.LAYAR)
-        blur.tekstur(0, kecil.tekstur, "uKecil")
-        GLES30.glUniform2f(blur.u("uUkuranKecil"), kecil.lebar.toFloat(), kecil.tinggi.toFloat())
-        GLES30.glUniform1f(blur.u("uJari"), j)
-        GLES30.glUniform1f(blur.u("uDepan"), depan)
-        blur.lukis()
+    /** Dipanggil di luar mode Sinematik, supaya bingkai lama tidak muncul lagi nanti. */
+    fun lupakan() { terakhir = null; mutu = 0; berat = 0; jari = 0f }
+
+    /** Tempat untuk bingkai baru, atau null bila semua masih dianalisis. */
+    fun kosong(): Slot? = slot.firstOrNull { it.bebas && it !== terakhir }
+
+    fun siapkan(s: Slot) {
+        s.gambar.mip()
+        baca.baca(s.analisis.rgba) {
+            penyalin.gambar(s.gambar.tekstur, identitas, Arah.BITMAP, Inti.L, Inti.T, 1f to 1f, false, DAFTAR_FILTER[0], 0f, 0f)
+        }
     }
 
+    private inline fun lewat(p: Program, k: Kanvas, atur: Program.() -> Unit) {
+        k.gambari {
+            p.mulai(k.lebar, k.tinggi, Arah.LAYAR)
+            p.atur()
+            p.lukis()
+        }
+    }
+
+    fun proses(s: Slot, dt: Float, bukaan: Float) {
+        terakhir = s
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, peta[0])
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        s.analisis.peta.rewind()
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, Inti.L, Inti.T, GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, s.analisis.peta)
+        jari += (jariBlur(bukaan) - jari) * (1f - kotlin.math.exp(-dt / 0.12f))
+
+        lewat(pMasuk, kMasuk) { tekstur(0, s.gambar.tekstur, "uGambar"); tekstur(1, peta[0], "uPeta") }
+        lewat(pRentangX, kRentangX) { tekstur(0, kMasuk.tekstur, "uA"); tekstur(1, kMasuk[1], "uO") }
+        lewat(pRentangY, kRentang) { tekstur(0, kRentangX.tekstur, "uA"); tekstur(1, kRentangX[1], "uO"); tekstur(2, kMasuk[1], "uOrang") }
+        lewat(pStatX, kStat) { tekstur(0, kMasuk.tekstur, "uA"); tekstur(1, kRentang.tekstur, "uPita") }
+        lewat(pStatY, kAB) { for (i in 0..3) tekstur(i, kStat[i], "uS$i"); tekstur(4, kRentang.tekstur, "uPita") }
+        lewat(pLembut, kLembut) { tekstur(0, kAB.tekstur, "uAB"); tekstur(1, kRentang.tekstur, "uPita") }
+        lewat(pKasar, kKasar) { tekstur(0, s.gambar.tekstur, "uGambar"); nilai(this) }
+        lewat(pDekat, kDekatX) { dekat(this, kKasar.tekstur, 1f, 0f, 1f) }
+        lewat(pDekat, kDekat) { dekat(this, kDekatX.tekstur, 0f, 1f, 0f) }
+        lewat(pBokeh, kBokeh) {
+            tekstur(0, kKasar.tekstur, "uA")
+            tekstur(1, kDekat.tekstur, "uDekat")
+            GLES30.glUniform1f(u("uJari"), jari)
+            GLES30.glUniform1f(u("uSampel"), SAMPEL[mutu])
+        }
+        lewat(pRata, kRata) { tekstur(0, kBokeh.tekstur, "uA") }
+    }
+
+    private fun nilai(p: Program) {
+        p.tekstur(1, kMasuk.tekstur, "uA")
+        p.tekstur(2, kLembut.tekstur, "uAB")
+        p.tekstur(3, kLembut[1], "uPita")
+    }
+
+    private fun dekat(p: Program, dari: Int, x: Float, y: Float, awal: Float) {
+        p.tekstur(0, dari, "uA")
+        GLES30.glUniform2f(p.u("uArahGeser"), x, y)
+        GLES30.glUniform1f(p.u("uJari"), jari / 2)
+        GLES30.glUniform1f(p.u("uAwal"), awal)
+    }
+
+    /** Gambar bingkai yang terakhir di-[proses]. */
     fun gambar(arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float) {
-        gabung.mulai(lebar, tinggi, arah)
-        gabung.tekstur(0, utama.tekstur, "uGambar")
-        gabung.tekstur(1, kecil.tekstur, "uKecil")
-        gabung.tekstur(2, latar.tekstur, "uLatar")
-        gabung.tekstur(3, orang.tekstur, "uOrang")
-        GLES30.glUniform2f(gabung.u("uUkuranKecil"), kecil.lebar.toFloat(), kecil.tinggi.toFloat())
-        GLES30.glUniform1f(gabung.u("uBlurLatar"), blurLatar)
-        GLES30.glUniform1f(gabung.u("uBlurOrang"), blurOrang)
-        GLES30.glUniform1f(gabung.u("uCermin"), if (cermin) 1f else 0f)
-        gabung.ukuran(lebar, tinggi, arah)
-        gabung.filter(filter, kuat, waktu)
-        gabung.lukis()
+        val s = terakhir ?: return
+        pGabung.mulai(lebar, tinggi, arah)
+        pGabung.tekstur(0, s.gambar.tekstur, "uGambar")
+        nilai(pGabung)
+        pGabung.tekstur(4, kRata.tekstur, "uBlur")
+        pGabung.tekstur(5, kDekat.tekstur, "uDekat")
+        val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
+        GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
+        GLES30.glUniform1f(pGabung.u("uCermin"), if (cermin) 1f else 0f)
+        pGabung.ukuran(lebar, tinggi, arah)
+        pGabung.filter(filter, kuat, waktu)
+        pGabung.lukis()
+    }
+
+    private companion object {
+        /** Banyaknya titik yang dikumpulkan bokeh untuk tiap tingkat mutu. */
+        val SAMPEL = floatArrayOf(140f, 100f, 72f)
     }
 }

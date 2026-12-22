@@ -49,8 +49,8 @@ class LogikaTest {
 
     @Test fun blurMengikutiBukaan() {
         val r = DAFTAR_BUKAAN.map(::jariBlur)
-        assertTrue(r.zipWithNext().all { (a, b) -> a > b })
-        assertTrue(r.first() > 18f && r.last() < 1f)
+        assertTrue(r.zipWithNext().all { (a, b) -> a >= b })
+        assertTrue(r.first() == 22f && r.last() < 1f)
     }
 
     @Test fun label() {

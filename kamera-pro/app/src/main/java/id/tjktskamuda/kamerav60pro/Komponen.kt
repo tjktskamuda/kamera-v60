@@ -272,6 +272,16 @@ class LapisanSentuh(ctx: Context, private val dengar: Pendengar) : View(ctx) {
     private val cat = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val catHuruf = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TEBAL; textSize = ctx.huruf(13f); textAlign = Paint.Align.CENTER; setShadowLayer(ctx.dp(3f), 0f, 0f, 0xCC000000.toInt()) }
     val adaFokus get() = fx >= 0
+    private var lx = -1f
+    private var ly = -1f
+
+    /** Tanda untuk objek yang diikuti fokus Sinematik (0..1), atau negatif untuk menghapusnya. */
+    fun lacak(x: Float, y: Float) {
+        if (x == lx && y == ly) return
+        lx = x; ly = y
+        if (x >= 0 && adaFokus) { fx = -1f; terang = null }
+        invalidate()
+    }
 
     fun hapusFokus() { fx = -1f; terkunci = false; terang = null; invalidate() }
     fun hasilFokus(tepat: Boolean) { if (adaFokus) { warnaFokus = if (tepat) Warna.AMBER else Warna.REDUP; invalidate() } }
@@ -335,6 +345,20 @@ class LapisanSentuh(ctx: Context, private val dengar: Pendengar) : View(ctx) {
             for (i in 1..2) {
                 c.drawLine(width * i / 3f, 0f, width * i / 3f, height.toFloat(), cat)
                 c.drawLine(0f, height * i / 3f, width.toFloat(), height * i / 3f, cat)
+            }
+        }
+        if (lx >= 0 && !adaFokus) {
+            val s = context.dp(26f)
+            val p = context.dp(9f)
+            val x = lx * width
+            val y = ly * height
+            for ((warna, tebal) in listOf(0x66000000 to 3.4f, Warna.AMBER to 1.8f)) {
+                cat.color = warna
+                cat.strokeWidth = context.dp(tebal)
+                for (i in intArrayOf(-1, 1)) for (j in intArrayOf(-1, 1)) {
+                    c.drawLine(x + i * s, y + j * s, x + i * (s - p), y + j * s, cat)
+                    c.drawLine(x + i * s, y + j * s, x + i * s, y + j * (s - p), cat)
+                }
             }
         }
         if (!adaFokus) return

@@ -211,21 +211,34 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     }
 }
 
-/** Tekstur yang bisa digambari. Titik nolnya di kiri bawah gambar tegak. */
-class Kanvas(val lebar: Int, val tinggi: Int) {
+/** Satu atau beberapa tekstur yang bisa digambari sekaligus. Titik nolnya di kiri bawah gambar tegak. */
+class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tingkat: Int = 1) {
+    constructor(lebar: Int, tinggi: Int, jumlah: Int = 1, format: Int = GLES30.GL_RGBA8, tingkat: Int = 1) : this(lebar, tinggi, List(jumlah) { format }, tingkat)
+
     private val fbo = IntArray(1)
-    private val id = IntArray(1)
+    private val id = IntArray(format.size)
     val tekstur get() = id[0]
+    operator fun get(i: Int) = id[i]
 
     init {
-        GLES30.glGenTextures(1, id, 0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
-        aturTekstur(GLES30.GL_TEXTURE_2D)
-        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, lebar, tinggi)
+        GLES30.glGenTextures(id.size, id, 0)
         GLES30.glGenFramebuffers(1, fbo, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
-        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, id[0], 0)
+        format.forEachIndexed { i, f ->
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[i])
+            aturTekstur(GLES30.GL_TEXTURE_2D)
+            if (tingkat > 1) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            if (f == GLES30.GL_RGBA32F) { // tidak bisa dihaluskan; hanya dibaca per titik
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            }
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, tingkat, f, lebar, tinggi)
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0 + i, GLES30.GL_TEXTURE_2D, id[i], 0)
+        }
+        GLES30.glDrawBuffers(id.size, IntArray(id.size) { GLES30.GL_COLOR_ATTACHMENT0 + it }, 0)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) { "Kanvas ${lebar}x$tinggi $format ditolak GPU ($status)" }
     }
 
     inline fun gambari(aksi: () -> Unit) {
@@ -235,6 +248,13 @@ class Kanvas(val lebar: Int, val tinggi: Int) {
     }
 
     fun pasang() = GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+
+    /** Siapkan versi-versi kecil setelah selesai digambari. */
+    fun mip() {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+    }
 }
 
 /** Kanvas di luar layar yang hasilnya dibaca menjadi Bitmap. */

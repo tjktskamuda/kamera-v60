@@ -14,7 +14,7 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = runNumber
-        versionName = "2.0.$runNumber"
+        versionName = "3.0.$runNumber"
         // V60 memakai arm64. Uji emulator menimpanya lewat KAMERA_ABI.
         ndk { abiFilters += (System.getenv("KAMERA_ABI") ?: "arm64-v8a") }
     }
@@ -43,7 +43,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    androidResources { noCompress += "tflite" }
+    androidResources { noCompress += listOf("tflite", "onnx") }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -51,7 +53,9 @@ android {
 }
 
 dependencies {
-    // Menjalankan model pengenal orang (assets/orang.tflite) untuk mode Sinematik, sepenuhnya di HP.
+    // Menjalankan model pengenal orang (assets/orang.tflite). Semua model Sinematik berjalan di HP.
     implementation("com.google.ai.edge.litert:litert:1.4.0")
+    // Menjalankan model kedalaman (assets/kedalaman.onnx)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     testImplementation("junit:junit:4.13.2")
 }
