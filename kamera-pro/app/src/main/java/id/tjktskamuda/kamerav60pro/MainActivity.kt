@@ -145,7 +145,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal) { ui.post { gambarMasuk() } }
-        kamera = Kamera(getSystemService(CameraManager::class.java), mesin, this)
+        kamera = Kamera(getSystemService(CameraManager::class.java), mesin, object : BukuWarna {
+            override fun baca(kunci: String) = simpanan.getString(kunci, null)
+            override fun tulis(kunci: String, isi: String) = simpanan.edit().putString(kunci, isi).apply()
+        }, this)
         muatSetelan()
         bangun()
         window.insetsController?.apply {
@@ -452,6 +455,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun foto(jpeg: ByteArray) {
         val o = opsiFoto ?: return
+        if (!kamera.fotoBerkilat) o.koreksi = mesin.koreksiKini
         diUi { rana.sibuk = false }
         if (kerja.isShutdown) return
         kerja.execute {

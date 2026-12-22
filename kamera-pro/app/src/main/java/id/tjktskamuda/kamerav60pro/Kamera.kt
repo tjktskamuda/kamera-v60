@@ -20,6 +20,7 @@ import android.util.Range
 import android.util.Size
 import android.view.Surface
 import java.util.concurrent.Executor
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 enum class Kilat { MATI, OTOMATIS, NYALA }
@@ -51,7 +52,13 @@ interface PendengarKamera {
     fun fokusSelesai(tepat: Boolean)
 }
 
-class Kamera(private val manager: CameraManager, private val mesin: MesinGambar, private val dengar: PendengarKamera) {
+/** Ingatan koreksi warna tiap lensa, supaya sudah mendekati benar sebelum sempat diukur lagi. */
+interface BukuWarna {
+    fun baca(kunci: String): String?
+    fun tulis(kunci: String, isi: String)
+}
+
+class Kamera(private val manager: CameraManager, private val mesin: MesinGambar, private val buku: BukuWarna, private val dengar: PendengarKamera) {
     private val utas = HandlerThread("kamera", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
     private val eksekutor = Executor { h.post(it) }
@@ -83,6 +90,49 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     @Volatile var pantauan = Pantauan(100, 10_000_000L, null)
         private set
 
+    // Menyamakan warna antar lensa
+    private var gelapMasuk = 0f          // kegelapan adegan menurut lensa sebelumnya, menentukan catatan mana yang dipakai
+    private var dariUtama = false        // lensa ini dibandingkan langsung dengan lensa utama
+    private var bedaCahaya = 0f
+    private var menungguCocok = false
+    private var saatCocok: FloatArray? = null // {kegelapan, putih merah, putih biru} ketika koreksi diukur
+
+    /** Foto terakhir memakai lampu kilat, sehingga koreksi terang tidak berlaku. */
+    @Volatile var fotoBerkilat = false
+        private set
+
+    init { mesin.selesaiCocok = { lensa, hasil -> h.post { catatWarna(lensa, hasil) } } }
+
+    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna_${lensa}_${kotakCahaya(gelap) + geser}"
+    private fun catatan(lensa: String, gelap: Float): Koreksi? =
+        listOf(0, 1, -1).firstNotNullOfOrNull { Koreksi.baca(buku.baca(kunciWarna(lensa, gelap, it))) }
+
+    private fun pajananOtomatis() = setelan.iso == null && setelan.rana == null
+
+    private fun catatWarna(lensa: String, hasil: Koreksi) {
+        menungguCocok = false
+        saatCocok = null // diukur ulang pada bingkai berikutnya
+        if (!dariUtama || aktif?.lensa?.id != lensa || !pajananOtomatis() || kunci || titik != null || setelan.senter || setelan.ev != 0 ||
+            setelan.wb != CaptureRequest.CONTROL_AWB_MODE_AUTO) return // pengaturan khusus, jangan diingat
+        val kunci = kunciWarna(lensa, gelapMasuk)
+        buku.tulis(kunci, (Koreksi.baca(buku.baca(kunci))?.menuju(hasil, 0.6f) ?: hasil).tulis())
+    }
+
+    /** Koreksi yang diukur di dalam ruangan tidak cocok lagi di luar, jadi pengaruhnya dikurangi sesuai perubahan cahaya. */
+    private fun ikutiCahaya(hasil: TotalCaptureResult) {
+        val k = aktif ?: return
+        if (menungguCocok || k.lensa.depan || k.lensa.peran == Peran.UTAMA || !mesin.pajananSiap) return
+        val putih = hasil.get(CaptureResult.COLOR_CORRECTION_GAINS)
+        val hijau = putih?.let { (it.greenEven + it.greenOdd) / 2 }?.takeIf { it > 0f } ?: 1f
+        val kini = floatArrayOf(kegelapan(pantauan.iso, pantauan.rana),
+            ln((putih?.red ?: hijau).coerceAtLeast(0.01f) / hijau), ln((putih?.blue ?: hijau).coerceAtLeast(0.01f) / hijau))
+        val awal = saatCocok ?: kini.also { saatCocok = it }
+        val beda = if (pajananOtomatis()) kini[0] - awal[0] else 0f
+        bedaCahaya = beda
+        mesin.bobotTerang = bobotTerang(beda)
+        mesin.bobotRona = bobotRona(kini[1] - awal[1], kini[2] - awal[2])
+    }
+
     // ---- Dipanggil dari luar ----
 
     fun lepas() = h.post { tujuan = null; sebelumnya = null; proses() }
@@ -100,6 +150,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 proses()
                 if (aktif != k) return@post
             }
+            if (s.copy(zoom = setelan.zoom, fokus = setelan.fokus) != setelan) mesin.berhentiSamakan()
             setelan = s
             if (!terjadwal) {
                 terjadwal = true
@@ -114,6 +165,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val sisi = (minOf(l.sensor.width(), l.sensor.height()) * 0.16f).roundToInt()
         val kiri = (x * l.sensor.width() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.width() - sisi)
         val atas = (y * l.sensor.height() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.height() - sisi)
+        mesin.berhentiSamakan()
         titik = MeteringRectangle(kiri, atas, sisi, sisi, MeteringRectangle.METERING_WEIGHT_MAX - 1)
         kunci = false
         ulangi()
@@ -154,6 +206,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val otomatis = setelan.iso == null && setelan.rana == null
         val pakaiKilat = k.lensa.adaKilat && otomatis && (kilat == Kilat.NYALA ||
             kilat == Kilat.OTOMATIS && statusAe == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED)
+        fotoBerkilat = pakaiKilat
         if (pakaiKilat) ukurKilat { jepret(putaran, true) } else jepret(putaran, false)
     }
 
@@ -247,7 +300,19 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         setelanBaru = null
         try {
             val ukuran = t.video?.let { Size(it.lebar, it.tinggi) } ?: t.lensa.pratinjau
-            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, t.menyatu(sebelumnya))
+            val menyatu = t.menyatu(sebelumnya)
+            val patokan = t.lensa.peran == Peran.UTAMA
+            // Pajanan lensa lama menunjukkan seberapa gelap adegannya, dihitung menurut lensa utama
+            val lama = sebelumnya?.lensa
+            if (lama?.peran == Peran.UTAMA) { if (pajananOtomatis()) gelapMasuk = kegelapan(pantauan.iso, pantauan.rana) }
+            else if (lama?.depan == false) gelapMasuk += bedaCahaya
+            bedaCahaya = 0f
+            dariUtama = menyatu && lama?.peran == Peran.UTAMA
+            val ingat = if (patokan || t.lensa.depan) null else catatan(t.lensa.id, gelapMasuk)
+            menungguCocok = menyatu
+            saatCocok = null
+            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL)
+            if (menyatu) h.postDelayed({ if (aktif === t) menungguCocok = false }, 5000)
             sebelumnya = t
             permukaan = s
             val keluaran = arrayListOf(OutputConfiguration(s))
@@ -433,6 +498,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,
                 hasil.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
             )
+            if (x === sesi) ikutiCahaya(hasil)
             if (menungguFokus) when (hasil.get(CaptureResult.CONTROL_AF_STATE)) {
                 CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(true) }
                 CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(false) }

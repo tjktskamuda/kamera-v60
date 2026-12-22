@@ -9,9 +9,13 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * Menerima gambar kamera di GPU, memberi filter dan efek Sinematik, lalu mengirimnya ke layar dan perekam.
@@ -38,11 +42,15 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
     private var antreJam = 0L
     private var prosesLalu = 0L
 
-    private class Masukan(val tekstur: Int, val st: SurfaceTexture, val surface: Surface, val rasio: Float, val dasar: Float, val menyatu: Boolean) {
+    private class Masukan(val tekstur: Int, val st: SurfaceTexture, val surface: Surface, val rasio: Float, val dasar: Float, val menyatu: Boolean,
+                          val lensa: String, val patokan: Boolean, val awal: Koreksi) {
         val matriks = FloatArray(16)
         var hidup = false
         var zoom = 1f
         var sejak = 0L
+        /** Koreksi hasil pencocokan, dan yang sedang dipakai (menyusul perlahan). */
+        var cocok = awal
+        var koreksi = awal
         /** Zoom bingkai ini terhadap lensa utama. */
         val besar get() = dasar * zoom
     }
@@ -136,14 +144,115 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
         if (catatanWaktu[catatanKe] != 0L) catatanZoom[catatanKe] else null
     }
 
+    // ---- Menyamakan warna antar lensa ----
+
+    /** Seberapa berlaku koreksinya setelah cahaya berubah sejak diukur, diisi oleh [Kamera]. */
+    @Volatile var bobotTerang = 1f
+    @Volatile var bobotRona = 1f
+
+    /** Koreksi lensa yang sedang tampil, dipakai juga untuk foto. */
+    @Volatile var koreksiKini = Koreksi.NETRAL
+        private set
+
+    /** Dipanggil sekali setelah lensa baru selesai disamakan langsung dengan lensa utama. */
+    @Volatile var selesaiCocok: ((lensa: String, hasil: Koreksi) -> Unit)? = null
+
+    /** Gambar lensa lama yang ditiru, beserta zoom saat dibandingkan. */
+    private class Acuan(val zoom: Float, val untuk: Masukan, val dariPatokan: Boolean) {
+        @Volatile var gambar: Cuplikan? = null // dihitung di utas pencocok
+        var letak: Letak? = null
+        var berhasil = 0
+        var gagal = 0
+        var sibuk = false
+        /** Dua ukuran terakhir sepakat, artinya pajanan lensa baru sudah tenang. */
+        var tenang = false
+        var lalu: Koreksi? = null
+    }
+    private var acuan: Acuan? = null
+    private var kanvasCuplik: KanvasBitmap? = null
+    private val isiAcuan = bufferCuplik()
+    private val isiBaru = bufferCuplik()
+    private val pencocok = Executors.newSingleThreadExecutor()
+
+    init { pencocok.execute { repeat(3) { Cuplikan.dari(bufferCuplik()) }; PencocokWarna.pemanasan() } }
+
+    private fun bufferCuplik() = ByteBuffer.allocateDirect(Cuplikan.L * Cuplikan.T * Cuplikan.PETAK * Cuplikan.PETAK * 4).order(ByteOrder.nativeOrder())
+
+    /** Baca bagian tengah gambar yang tampak pada [zoom], tanpa filter dan tanpa koreksi. */
+    private fun cuplik(m: Masukan, zoom: Float, isi: ByteBuffer) {
+        val l = Cuplikan.L * Cuplikan.PETAK
+        val t = Cuplikan.T * Cuplikan.PETAK
+        val kanvas = kanvasCuplik ?: KanvasBitmap(l, t).also { kanvasCuplik = it }
+        val z = bagianTampil(m.besar, zoom)
+        val (pl, pt) = potongan(m.rasio, l.toFloat() / t)
+        kanvas.baca(isi) { pelukis.gambar(m.tekstur, m.matriks, Arah.BITMAP, l, t, pl * z to pt * z, false, DAFTAR_FILTER[0], 0f, 0f) }
+    }
+
+    private fun mulaiSamakan(lama: Masukan, m: Masukan) {
+        // Sedikit lebih sempit dari keduanya, supaya masih ada isi yang sama walau tangan bergerak
+        val a = Acuan(maxOf(lama.besar, m.besar) * 1.08f, m, lama.patokan)
+        cuplik(lama, a.zoom, isiAcuan)
+        val k = lama.koreksi
+        acuan = a
+        a.sibuk = true
+        hitung(a, { a.gambar = Cuplikan.dari(isiAcuan, k); null }) { a.sibuk = false }
+    }
+
+    private fun <R> hitung(a: Acuan, kerja: () -> R, terima: (R?) -> Unit) = pencocok.execute {
+        val hasil = try { kerja() } catch (e: RuntimeException) { Log.w("KameraPro", "Menyamakan warna", e); null }
+        h.post { if (acuan === a) terima(hasil) }
+    }
+
+    /** Selama dua detik pertama lensa baru terus disamakan, karena pajanan dan putihnya masih menyesuaikan diri. */
+    private fun samakan(m: Masukan) {
+        val a = acuan ?: return
+        if (a.untuk !== m) return
+        val umur = SystemClock.elapsedRealtime() - m.sejak
+        val cukup = if (m.patokan) { if (a.tenang) 350 else 900 } else if (a.tenang) 2000 else 4000
+        if (umur > cukup || m.besar > a.zoom * 1.02f || a.gagal >= 6) {
+            acuan = null
+            Log.i("KameraPro", "Menyamakan lensa ${m.lensa}: ${a.berhasil} berhasil, ${a.gagal} gagal, $umur ms, ${m.cocok}")
+            if (m.patokan) m.cocok = Koreksi.NETRAL
+            else if (a.dariPatokan && a.tenang && umur > 900) selesaiCocok?.invoke(m.lensa, m.cocok)
+            return
+        }
+        if (a.sibuk) return
+        a.sibuk = true
+        cuplik(m, a.zoom, isiBaru)
+        val letak = a.letak
+        hitung(a, { a.gambar?.let { PencocokWarna.cocokkan(it, Cuplikan.dari(isiBaru), letak) } }) { r ->
+            a.sibuk = false
+            if (r == null) { a.gagal++; a.letak = null; a.lalu = null; return@hitung }
+            a.gagal = 0
+            a.berhasil++
+            a.tenang = a.lalu?.selisih(r.koreksi)?.let { it < 0.05f } == true
+            a.lalu = r.koreksi
+            a.letak = r.letak.takeIf { r.pasti }
+            // Antara 0,6x dan 3x tanpa lewat lensa utama: condong ke catatan lama supaya selisih kecil tidak menumpuk
+            m.cocok = if (a.dariPatokan || m.patokan || !m.awal.berarti) r.koreksi else r.koreksi.menuju(m.awal, 0.4f)
+            if (pudar == 0f && m === calon) m.koreksi = m.cocok // belum terlihat, langsung pas
+        }
+    }
+
+    /** Pengguna mengatur terang atau warna sendiri; jangan dilawan. */
+    fun berhentiSamakan() { h.post { acuan?.untuk?.let { if (it.patokan) it.cocok = Koreksi.NETRAL }; acuan = null } }
+
+    private fun susulkan(m: Masukan, dt: Float) {
+        val sedang = acuan?.untuk === m
+        val ke = if (sedang) m.cocok else m.cocok.sebagian(bobotTerang, bobotRona)
+        m.koreksi = m.koreksi.menuju(ke, 1f - exp(-dt / if (sedang) 0.07f else 0.5f))
+    }
+
     // ---- Kamera ----
 
     /**
      * Permukaan baru untuk kamera.
      * @param dasar zoom lensa itu terhadap lensa utama
      * @param menyatu lebur halus dari gambar yang sedang tampil
+     * @param patokan lensa ini menjadi patokan warna bagi yang lain
+     * @param awal koreksi warna yang diingat dari pemakaian sebelumnya
      */
-    fun masukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean): Surface {
+    fun masukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean, lensa: String, patokan: Boolean, awal: Koreksi): Surface {
         var hasil: Surface? = null
         tunggu {
             baru?.let(::hapus)
@@ -152,9 +261,13 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
             calon = null
             pudar = 0f
             pajananSiap = false
+            acuan = null
+            bobotTerang = 1f
+            bobotRona = 1f
             val t = teksturKamera()
             val st = SurfaceTexture(t).apply { setDefaultBufferSize(lebar, tinggi) }
-            val m = Masukan(t, st, Surface(st), tinggi.toFloat() / lebar, dasar, menyatu)
+            val m = Masukan(t, st, Surface(st), tinggi.toFloat() / lebar, dasar, menyatu, lensa, patokan,
+                kini?.takeIf { !menyatu && it.lensa == lensa && !patokan }?.koreksi ?: awal) // lensa sama, hanya ganti mode
             st.setOnFrameAvailableListener({ bingkai(m) }, h)
             baru = m
             hasil = m.surface
@@ -183,8 +296,12 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
                 kini?.let(::hapus)
                 kini = m
                 tampil = tujuan
-            } else calon = m
+            } else {
+                calon = m
+                kini?.let { mulaiSamakan(it, m) }
+            }
         }
+        samakan(m)
         kameraLalu = SystemClock.elapsedRealtime()
         bingkaiMasuk++
         lukis(m)
@@ -213,7 +330,9 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
         tampil = dekati(tampil, if (menahan) maxOf(tujuan, a.besar) else tujuan, dt, tau)
         if (b != null) {
             val umur = SystemClock.elapsedRealtime() - b.sejak
-            val siap = (pajananSiap && umur > 60) || umur > 450
+            // Gambar baru baru boleh terlihat setelah pajanan dan warnanya pas
+            val warnaSiap = acuan?.let { it.untuk !== b || it.tenang || it.gagal >= 2 } ?: true
+            val siap = ((pajananSiap && umur > 60) || umur > 450) && (warnaSiap || umur > 900)
             if (siap && tampil >= b.besar * 0.985f) pudar += dt / 0.18f
             if (pudar >= 1f) {
                 hapus(a)
@@ -232,6 +351,9 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
         egl.pakaiKosong()
         majukan(dt)
         val a = kini ?: return
+        susulkan(a, dt)
+        calon?.let { susulkan(it, dt) }
+        koreksiKini = (calon ?: a).koreksi
         val b = calon?.takeIf { pudar > 0f }
         val f = filter
         val k = kuat
@@ -330,7 +452,7 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
         fun satu(m: Masukan, alfa: Float) {
             val z = bagianTampil(m.besar, tampil)
             val (pl, pt) = potongan(m.rasio, rasio)
-            pelukis.gambar(m.tekstur, m.matriks, arah, lebar, tinggi, pl * z to pt * z, cermin, f, k, w, alfa)
+            pelukis.gambar(m.tekstur, m.matriks, arah, lebar, tinggi, pl * z to pt * z, cermin, f, k, w, alfa, m.koreksi)
         }
         satu(a, 1f)
         if (b != null) { val p = pudar.coerceIn(0f, 1f); satu(b, p * p * (3 - 2 * p)) }
@@ -386,7 +508,7 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
             val z = bagianTampil(m.besar, tampil)
             val (pl, pt) = potongan(m.rasio, CONTOH_L.toFloat() / CONTOH_T)
             selesai(DAFTAR_FILTER.map { f ->
-                kanvas.ambil { pelukis.gambar(m.tekstur, m.matriks, Arah.BITMAP, CONTOH_L, CONTOH_T, pl * z to pt * z, false, f, 1f, 0f) }
+                kanvas.ambil { pelukis.gambar(m.tekstur, m.matriks, Arah.BITMAP, CONTOH_L, CONTOH_T, pl * z to pt * z, false, f, 1f, 0f, koreksi = m.koreksi) }
             })
         }
     }
@@ -403,6 +525,7 @@ class MesinGambar(private val pengenal: Pengenal, private val bingkaiPertama: ()
             }
         }
         utas.quitSafely()
+        pencocok.shutdown()
     }
 
     private companion object {

@@ -65,10 +65,13 @@ class Galeri(private val ctx: Context) {
     // ---- Foto ----
 
     /** @param rasio lebar/tinggi saat HP tegak; null berarti ukuran penuh 4:3. */
-    class OpsiFoto(val filter: Filter, val kuat: Float, val rasio: Float?, val cermin: Boolean, val mendatar: Boolean)
+    class OpsiFoto(val filter: Filter, val kuat: Float, val rasio: Float?, val cermin: Boolean, val mendatar: Boolean) {
+        /** Penyamaan warna antar lensa, sama dengan yang terlihat di layar. */
+        var koreksi = Koreksi.NETRAL
+    }
 
     fun simpanFoto(jpeg: ByteArray, o: OpsiFoto): Uri? {
-        val perluOlah = (o.filter.id != "none" && o.kuat > 0f) || o.rasio != null || o.cermin
+        val perluOlah = (o.filter.id != "none" && o.kuat > 0f) || o.rasio != null || o.cermin || o.koreksi.berarti
         val isi = if (perluOlah) {
             try { olah(jpeg, o) } catch (e: Exception) {
                 Log.w("KameraPro", "Foto disimpan tanpa filter", e); jpeg // lebih baik foto asli daripada hilang
@@ -111,7 +114,7 @@ class Galeri(private val ctx: Context) {
             mentah.recycle()
             val pelukis = Pelukis(false)
             KanvasBitmap(l, t).let { k ->
-                k.ambil { pelukis.gambar(tekstur, m, Arah.BITMAP, l, t, potong, o.cermin, o.filter, o.kuat, 0f) }.also {
+                k.ambil { pelukis.gambar(tekstur, m, Arah.BITMAP, l, t, potong, o.cermin, o.filter, o.kuat, 0f, koreksi = o.koreksi) }.also {
                     k.hapus()
                     GLES30.glDeleteTextures(1, intArrayOf(tekstur), 0)
                 }

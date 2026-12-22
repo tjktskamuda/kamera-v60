@@ -66,11 +66,13 @@ private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa;\n" + WARNA + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5;
   if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
+  // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
+  vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l));
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = vec4(c, uAlfa);
 }"""
@@ -192,7 +194,7 @@ open class Program(fragmen: String) {
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f,
+        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
@@ -200,6 +202,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
         GLES30.glUniform1f(u("uCermin"), if (cermin) 1f else 0f)
         GLES30.glUniform1f(u("uAlfa"), alfa)
+        GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)
         ukuran(lebar, tinggi, arah)
         filter(filter, kuat, waktu)
         if (alfa < 1f) {

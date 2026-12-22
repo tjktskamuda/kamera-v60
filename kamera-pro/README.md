@@ -17,6 +17,15 @@ ID 2 (kamera gabungan) sengaja tidak dipakai karena tidak mengirim gambar ke apl
 
 Android menutup lensa lama sebelum membuka yang baru. Selama jeda itu gambar terakhir di-zoom halus menuju lensa baru, lalu keduanya dilebur setelah pencahayaan lensa baru stabil. Peralihan yang sama masuk ke video, jadi lensa bisa diganti saat merekam. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
 
+## Warna antar lensa
+
+Ketiga lensa punya sensor dan pengolah gambar sendiri, sehingga terang dan ronanya berbeda. Saat lensa berganti, gambar terakhir lensa lama dibandingkan dengan gambar lensa baru pada bagian yang sama, lalu lensa baru disamakan. Patokannya lensa 1×.
+
+- Hitungannya ada di `Warna.kt`, diuji di `WarnaTest.kt`.
+- Hasilnya berlaku untuk pratinjau, video, Sinematik, dan foto, serta diingat per lensa dan tingkat cahaya.
+- Terangnya disamakan lewat hitungan, bukan dengan menaikkan pajanan sensor, karena cara itu memotong warna yang sudah terang.
+- Bila cahaya berubah jauh sejak diukur, pengaruhnya memudar sampai lensa diganti lagi.
+
 ## Sinematik
 
 Berjalan pada 1080p 30 fps di semua lensa, seluruhnya di HP.
