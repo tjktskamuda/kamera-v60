@@ -1,0 +1,193 @@
+package id.tjktskamuda.kamerav60pro
+
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/** Logika murni tanpa kelas Android, supaya bisa diuji otomatis. */
+
+/** [dasar] adalah angka zoom yang ditampilkan saat lensa ini dipakai tanpa zoom digital. */
+enum class Peran(val nama: String, val label: String, val dasar: Float) {
+    ULTRA("Ultra-wide", "0,6", 0.6f),
+    UTAMA("Utama", "1", 1f),
+    TELE("Telefoto", "3", 3f),
+    DEPAN("Depan", "1", 1f),
+    GABUNGAN("Gabungan", "1", 1f),
+}
+
+private const val DIAGONAL_35MM = 43.27f
+
+fun fokusSetara(fokusMm: Float?, lebarMm: Float?, tinggiMm: Float?): Float? {
+    if (fokusMm == null || lebarMm == null || tinggiMm == null) return null
+    val diagonal = hypot(lebarMm, tinggiMm)
+    if (fokusMm <= 0f || diagonal <= 0f) return null
+    return fokusMm * DIAGONAL_35MM / diagonal
+}
+
+fun peranBelakang(setara: Float?): Peran = when {
+    setara == null -> Peran.UTAMA
+    setara < 19.5f -> Peran.ULTRA
+    setara < 45f -> Peran.UTAMA
+    else -> Peran.TELE
+}
+
+// ---- Zoom ----
+
+const val ZOOM_MIN = 0.6f
+
+/** Lensa untuk angka zoom tertentu, dengan sedikit jeda di batas supaya tidak bolak-balik. */
+fun peranUntukZoom(z: Float, sekarang: Peran, tersedia: Set<Peran>): Peran {
+    val batasTele = if (sekarang == Peran.TELE) 2.85f else 3f
+    val batasUltra = if (sekarang == Peran.ULTRA) 1f else 0.97f
+    return when {
+        z >= batasTele && Peran.TELE in tersedia -> Peran.TELE
+        z < batasUltra && Peran.ULTRA in tersedia -> Peran.ULTRA
+        else -> Peran.UTAMA
+    }
+}
+
+/**
+ * Rasio zoom yang diminta ke lensa. [banding] = fokus lensa utama / fokus ultra-wide (V60: 23/16),
+ * dipakai supaya luas gambar ultra-wide di angka 1× pas dengan lensa utama.
+ */
+fun zoomLokal(peran: Peran, z: Float, banding: Float = 1.44f): Float = when (peran) {
+    Peran.ULTRA -> if (z <= 1f) 1f + (z - 0.6f) / 0.4f * (banding - 1f) else z * banding
+    Peran.TELE -> z / 3f
+    // Lensa telefoto V60 baru aktif di 3,17×, jadi angka 3× digeser sedikit.
+    Peran.GABUNGAN -> if (z >= 3f) z * 1.07f else z
+    else -> z
+}.let { if (peran == Peran.GABUNGAN) it else it.coerceAtLeast(1f) }
+
+fun batasZoom(depan: Boolean, tersedia: Set<Peran>, gabungan: Boolean): ClosedFloatingPointRange<Float> = when {
+    depan -> 1f..5f
+    gabungan -> ZOOM_MIN..30f
+    else -> (if (Peran.ULTRA in tersedia) ZOOM_MIN else 1f)..(if (Peran.TELE in tersedia) 30f else 10f)
+}
+
+/** Batas zoom saat merekam: tetap di lensa yang sama supaya video tidak tersendat. */
+fun batasZoomRekam(peran: Peran): ClosedFloatingPointRange<Float> = when (peran) {
+    Peran.ULTRA -> 0.6f..3f
+    Peran.TELE -> 3f..30f
+    Peran.GABUNGAN -> ZOOM_MIN..30f
+    Peran.DEPAN -> 1f..5f
+    Peran.UTAMA -> 1f..10f
+}
+
+fun labelZoom(z: Float): String {
+    val r = (z * 10).roundToInt()
+    return if (r % 10 == 0 || r >= 100) "${(z).roundToInt()}×" else "${r / 10},${r % 10}×"
+}
+
+// ---- Orientasi ----
+
+/** Sudut HP (searah jarum jam) dibulatkan ke 0/90/180/270, dengan jeda agar tidak goyah di 45°. */
+fun bulatkanSudut(derajat: Int, sekarang: Int): Int {
+    if (derajat < 0) return sekarang
+    val selisih = abs(((derajat - sekarang + 540) % 360) - 180)
+    return if (selisih < 55) sekarang else ((derajat + 45) / 90 * 90) % 360
+}
+
+/** Petunjuk putar untuk video yang direkam mendatar (gambar tegak diputar 90° ke kiri). */
+fun putarVideo(sudutHp: Int, cermin: Boolean, depan: Boolean): Int =
+    if (depan && !cermin) (90 - sudutHp + 360) % 360 else (90 + sudutHp) % 360
+
+/** Nilai JPEG_ORIENTATION sesuai dokumentasi Camera2. */
+fun putarFoto(sudutSensor: Int, sudutHp: Int, depan: Boolean): Int =
+    if (depan) (sudutSensor - sudutHp + 360) % 360 else (sudutSensor + sudutHp) % 360
+
+// ---- Potongan dan fokus ----
+
+/** Bagian aliran (lebar, tinggi; 0..1) yang tampil bila rasio lebar/tinggi keluaran berbeda. */
+fun potongan(rasioAliran: Float, rasioKeluaran: Float): Pair<Float, Float> =
+    if (rasioKeluaran < rasioAliran) rasioKeluaran / rasioAliran to 1f else 1f to rasioAliran / rasioKeluaran
+
+/**
+ * Titik sentuh (0..1, dari kiri atas pratinjau tegak) menjadi titik di sensor (0..1, mendatar).
+ * [rasioAliran] = tinggi/lebar aliran kamera, [rasioSensor] = tinggi/lebar sensor aktif.
+ */
+fun titikSensor(
+    x: Float, y: Float, sudutSensor: Int, depan: Boolean,
+    rasioAliran: Float, rasioKeluaran: Float, rasioSensor: Float,
+): Pair<Float, Float> {
+    val (pw, ph) = potongan(rasioAliran, rasioKeluaran)
+    var u = (x - 0.5f) * pw + 0.5f
+    val v = (y - 0.5f) * ph + 0.5f
+    if (depan) u = 1f - u // pratinjau depan tampil seperti cermin
+    val (sx, sy) = when (sudutSensor) {
+        270 -> 1f - v to u
+        180 -> 1f - u to 1f - v
+        0 -> u to v
+        else -> v to 1f - u
+    }
+    // Aliran 16:9 adalah potongan tengah dari sensor 4:3
+    val (kw, kh) = if (rasioAliran < rasioSensor) 1f to rasioAliran / rasioSensor else rasioSensor / rasioAliran to 1f
+    return ((sx - 0.5f) * kw + 0.5f).coerceIn(0f, 1f) to ((sy - 0.5f) * kh + 0.5f).coerceIn(0f, 1f)
+}
+
+// ---- Pilihan video ----
+
+data class PilihanVideo(val lebar: Int, val tinggi: Int, val fps: Int) {
+    val label: String get() = (if (lebar >= 3840) "4K" else "${tinggi}p") + " · $fps"
+}
+
+val PILIHAN_VIDEO = listOf(PilihanVideo(3840, 2160, 30), PilihanVideo(1920, 1080, 60), PilihanVideo(1920, 1080, 30))
+
+/** Pilihan terbaik yang didukung lensa dan tidak melebihi permintaan. */
+fun cocokkanVideo(didukung: List<PilihanVideo>, minta: PilihanVideo): PilihanVideo? =
+    didukung.filter { it.lebar <= minta.lebar && it.fps <= minta.fps }
+        .maxWithOrNull(compareBy({ it.lebar }, { it.fps }))
+        ?: didukung.minByOrNull { it.lebar.toLong() * it.fps }
+
+fun lajuBit(p: PilihanVideo, hevc: Boolean): Int {
+    val dasar = p.lebar.toLong() * p.tinggi * p.fps
+    val bitPerPiksel = if (p.lebar >= 3840) 0.2 else 0.29
+    return (dasar * bitPerPiksel * if (hevc) 0.65 else 1.0).toInt()
+}
+
+// ---- Kontrol manual ----
+
+fun daftarIso(min: Int, maks: Int): List<Int> =
+    listOf(50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800)
+        .filter { it in min..maks }.ifEmpty { listOf(min) }
+
+private val PEMBAGI = listOf(12000, 8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160, 125, 100, 80, 60, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4, 3, 2)
+private val DETIK = listOf(1, 2, 4, 8, 15, 30)
+
+/** Daftar kecepatan rana (nanodetik), dari cepat ke lambat. */
+fun daftarRana(minNs: Long, maksNs: Long): List<Long> =
+    (PEMBAGI.map { 1_000_000_000L / it } + DETIK.map { it * 1_000_000_000L }).filter { it in minNs..maksNs }.ifEmpty { listOf(minNs) }
+
+fun labelRana(ns: Long): String =
+    if (ns >= 950_000_000L) "${(ns / 1e9).roundToInt()} dtk"
+    else {
+        val n = 1e9 / ns
+        val dekat = PEMBAGI.minBy { abs(it - n) }
+        "1/${if (abs(dekat - n) / n < 0.04) dekat else n.roundToInt()}"
+    }
+
+fun labelEv(langkah: Int, besar: Float): String {
+    val v = ((langkah * besar) * 10).roundToInt()
+    val tanda = if (v > 0) "+" else if (v < 0) "−" else ""
+    return "$tanda${abs(v) / 10},${abs(v) % 10}"
+}
+
+/** 0 = tak hingga, 1 = terdekat. Dikuadratkan karena jarak dekat butuh gerak lebih halus. */
+fun fokusDariGeser(t: Float, dioptriMaks: Float): Float = t.toDouble().pow(2.0).toFloat() * dioptriMaks
+
+fun labelFokus(dioptri: Float): String = when {
+    dioptri < 0.05f -> "∞"
+    dioptri <= 1f -> "${((10 / dioptri).roundToInt() / 10f).toString().replace('.', ',')} m"
+    else -> "${(100 / dioptri).roundToInt()} cm"
+}
+
+/** Pratinjau dibatasi 1/15 detik supaya tetap lancar; ISO dinaikkan sebagai gantinya. */
+fun pajananPratinjau(ranaNs: Long, iso: Int, isoMaks: Int, batasNs: Long = 1_000_000_000L / 15): Pair<Long, Int> {
+    if (ranaNs <= batasNs) return ranaNs to iso
+    return batasNs to (iso.toDouble() * ranaNs / batasNs).coerceAtMost(isoMaks.toDouble()).toInt()
+}
+
+fun labelDurasi(ms: Long): String {
+    val d = ms / 1000
+    return if (d >= 3600) "%d:%02d:%02d".format(d / 3600, d / 60 % 60, d % 60) else "%02d:%02d".format(d / 60, d % 60)
+}

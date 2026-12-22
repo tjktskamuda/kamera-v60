@@ -1,0 +1,239 @@
+package id.tjktskamuda.kamerav60pro
+
+import android.graphics.Bitmap
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.opengl.GLES11Ext
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+private const val VERTEX = """#version 300 es
+in vec2 aPos; uniform int uArah; out vec2 vP;
+void main(){
+  vec2 b = aPos*0.5 + 0.5;
+  // vP: posisi pada gambar tegak, titik nol di kiri bawah
+  vP = uArah == 1 ? vec2(b.y, 1.0 - b.x)   // perekam: gambar tegak diputar 90 derajat ke kiri
+     : uArah == 2 ? vec2(b.x, 1.0 - b.y)   // dibaca ke Bitmap: baris pertama = atas
+     : b;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}"""
+
+/** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html). */
+private const val WARNA = """
+uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
+uniform vec3 uMix; uniform vec3 uHue[6]; uniform float uTime;
+vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); float e = 1.0e-10;
+  return vec3(abs(q.z + (q.w - q.y)/(6.0*d + e)), d/(q.x + e), q.x); }
+vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0))*6.0 - 3.0); return c.z*mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+vec3 applyLook(vec3 c, vec2 uv, vec2 px){
+  vec3 lin = c*c;
+  lin *= vec3(1.0 + uL1.x*0.12 + uL1.y*0.03, 1.0 - uL1.y*0.07, 1.0 - uL1.x*0.12 + uL1.y*0.03);
+  lin *= exp2(uL0.x);
+  vec3 o = sqrt(max(lin, vec3(0.0)));
+  vec3 hsv = rgb2hsv(clamp(o, 0.0, 1.0));
+  float h6 = hsv.x*6.0;
+  vec3 adj = vec3(0.0);
+  for (int i = 0; i < 6; i++) { float d = abs(h6 - float(i)); d = min(d, 6.0 - d); adj += uHue[i]*max(0.0, 1.0 - d); }
+  float cw = smoothstep(0.04, 0.3, hsv.y);
+  hsv.x = fract(hsv.x + adj.x*cw + 1.0);
+  hsv.y = clamp(hsv.y*(1.0 + adj.y*cw), 0.0, 1.0);
+  hsv.z = clamp(hsv.z + adj.z*cw*hsv.y, 0.0, 1.0);
+  o = hsv2rgb(hsv);
+  float L = dot(o, vec3(0.2126, 0.7152, 0.0722));
+  float s = max(o.r, max(o.g, o.b)) - min(o.r, min(o.g, o.b));
+  o = mix(vec3(L), o, uL0.z*(1.0 + uL0.w*(1.0 - s)));
+  vec3 x = clamp(o, 0.0, 1.0);
+  o = uL0.y >= 0.0 ? mix(x, x*x*(3.0 - 2.0*x), uL0.y) : 0.5 + (x - 0.5)*(1.0 + uL0.y);
+  if (uL4.x > 0.5) o = vec3(dot(clamp(o, 0.0, 1.0), uMix));
+  o = uL1.z + o*(uL1.w - uL1.z);
+  L = dot(o, vec3(0.2126, 0.7152, 0.0722));
+  o += uL2.rgb*uL2.a*(1.0 - L)*(1.0 - L) + uL3.rgb*uL3.a*L*L;
+  o *= 1.0 - uL4.z*smoothstep(0.3, 1.05, length(uv - 0.5)*1.4142);
+  o += (hash12(uv*px + uTime) - 0.5)*uL4.y*(1.0 - abs(L - 0.5)*1.2);
+  return clamp(o, 0.0, 1.0);
+}"""
+
+private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
+    (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
+    "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
+    "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran;\n" + WARNA + """
+void main(){
+  vec2 s = (vP - 0.5)*uPotong + 0.5;
+  if (uCermin > 0.5) s.x = 1.0 - s.x;
+  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
+  if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
+  o = vec4(c, 1.0);
+}"""
+
+/** Konteks EGL sederhana untuk satu utas. */
+class Egl {
+    private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+    private val config: EGLConfig
+    private val konteks: EGLContext
+    private val kosong: EGLSurface
+
+    init {
+        val versi = IntArray(2)
+        check(EGL14.eglInitialize(display, versi, 0, versi, 1)) { "EGL tidak bisa dimulai" }
+        val pilihan = arrayOfNulls<EGLConfig>(1)
+        val jumlah = IntArray(1)
+        EGL14.eglChooseConfig(display, intArrayOf(
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
+            EGLExt.EGL_RECORDABLE_ANDROID, 1, EGL14.EGL_NONE,
+        ), 0, pilihan, 0, 1, jumlah, 0)
+        config = checkNotNull(pilihan[0]) { "Konfigurasi EGL tidak ada" }
+        konteks = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+        kosong = EGL14.eglCreatePbufferSurface(display, config,
+            intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        pakai(kosong)
+    }
+
+    fun permukaan(s: Surface): EGLSurface? =
+        EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0)
+            .takeIf { it != null && it != EGL14.EGL_NO_SURFACE }
+
+    fun pakai(s: EGLSurface): Boolean = EGL14.eglMakeCurrent(display, s, s, konteks)
+    fun pakaiKosong() = pakai(kosong)
+    fun tampilkan(s: EGLSurface): Boolean = EGL14.eglSwapBuffers(display, s)
+    fun waktu(s: EGLSurface, ns: Long) { EGLExt.eglPresentationTimeANDROID(display, s, ns) }
+    fun hapus(s: EGLSurface) { pakaiKosong(); EGL14.eglDestroySurface(display, s) }
+
+    fun tutup() {
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        EGL14.eglDestroySurface(display, kosong)
+        EGL14.eglDestroyContext(display, konteks)
+        EGL14.eglReleaseThread()
+    }
+}
+
+enum class Arah { LAYAR, PEREKAM, BITMAP }
+
+/** Program gambar dengan filter warna. [kamera] = sumber dari kamera, selain itu Bitmap. */
+class Pelukis(private val kamera: Boolean) {
+    private val program = GLES30.glCreateProgram()
+    private val lokasi = HashMap<String, Int>()
+    private val kotak = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
+
+    init {
+        for ((jenis, sumber) in listOf(GLES30.GL_VERTEX_SHADER to VERTEX, GLES30.GL_FRAGMENT_SHADER to fragmen(kamera))) {
+            val s = GLES30.glCreateShader(jenis)
+            GLES30.glShaderSource(s, sumber)
+            GLES30.glCompileShader(s)
+            val ok = IntArray(1)
+            GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+            check(ok[0] == 1) { "Shader gagal: ${GLES30.glGetShaderInfoLog(s)}" }
+            GLES30.glAttachShader(program, s)
+        }
+        GLES30.glBindAttribLocation(program, 0, "aPos")
+        GLES30.glLinkProgram(program)
+        val ok = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, ok, 0)
+        check(ok[0] == 1) { "Program gagal: ${GLES30.glGetProgramInfoLog(program)}" }
+    }
+
+    private fun u(nama: String) = lokasi.getOrPut(nama) { GLES30.glGetUniformLocation(program, nama) }
+
+    fun gambar(
+        tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
+        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float,
+    ) {
+        val target = if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D
+        GLES30.glViewport(0, 0, lebar, tinggi)
+        GLES30.glUseProgram(program)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(target, tekstur)
+        GLES30.glUniform1i(u("uGambar"), 0)
+        GLES30.glUniform1i(u("uArah"), arah.ordinal)
+        GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
+        GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
+        GLES30.glUniform1f(u("uCermin"), if (cermin) 1f else 0f)
+        if (arah == Arah.PEREKAM) GLES30.glUniform2f(u("uUkuran"), tinggi.toFloat(), lebar.toFloat())
+        else GLES30.glUniform2f(u("uUkuran"), lebar.toFloat(), tinggi.toFloat())
+        val k = if (filter.id == "none") 0f else kuat
+        GLES30.glUniform1f(u("uLook"), k)
+        if (k > 0f) {
+            GLES30.glUniform4fv(u("uL0"), 1, filter.dasar, 0)
+            GLES30.glUniform4fv(u("uL1"), 1, filter.nada, 0)
+            GLES30.glUniform4fv(u("uL2"), 1, filter.bayangan, 0)
+            GLES30.glUniform4fv(u("uL3"), 1, filter.sorotan, 0)
+            GLES30.glUniform4fv(u("uL4"), 1, filter.efek, 0)
+            GLES30.glUniform3fv(u("uMix"), 1, filter.campuran, 0)
+            GLES30.glUniform3fv(u("uHue"), 6, filter.warna, 0)
+            GLES30.glUniform1f(u("uTime"), waktu)
+        }
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, kotak)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+}
+
+/** Kanvas di luar layar yang hasilnya dibaca menjadi Bitmap. */
+class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
+    private val fbo = IntArray(1)
+    private val tekstur = IntArray(1)
+
+    init {
+        GLES30.glGenTextures(1, tekstur, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tekstur[0])
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, lebar, tinggi)
+        GLES30.glGenFramebuffers(1, fbo, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tekstur[0], 0)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) { "Kanvas ${lebar}x$tinggi ditolak GPU" }
+    }
+
+    fun ambil(lukis: () -> Unit): Bitmap {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        lukis()
+        val isi = ByteBuffer.allocateDirect(lebar * tinggi * 4).order(ByteOrder.nativeOrder())
+        GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, isi)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        isi.position(0)
+        return Bitmap.createBitmap(lebar, tinggi, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(isi) }
+    }
+
+    fun hapus() {
+        GLES30.glDeleteFramebuffers(1, fbo, 0)
+        GLES30.glDeleteTextures(1, tekstur, 0)
+    }
+}
+
+fun teksturKamera(): Int {
+    val t = IntArray(1)
+    GLES30.glGenTextures(1, t, 0)
+    GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
+    aturTekstur(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
+    return t[0]
+}
+
+fun teksturBitmap(b: Bitmap): Int {
+    val t = IntArray(1)
+    GLES30.glGenTextures(1, t, 0)
+    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0])
+    aturTekstur(GLES30.GL_TEXTURE_2D)
+    GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, b, 0)
+    return t[0]
+}
+
+private fun aturTekstur(target: Int) {
+    GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+    GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+    GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+    GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+}

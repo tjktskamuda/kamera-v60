@@ -1,0 +1,434 @@
+package id.tjktskamuda.kamerav60pro
+
+import android.annotation.SuppressLint
+import android.graphics.ImageFormat
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
+import android.hardware.camera2.params.MeteringRectangle
+import android.hardware.camera2.params.OutputConfiguration
+import android.hardware.camera2.params.SessionConfiguration
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Log
+import android.util.Range
+import android.util.Size
+import android.view.Surface
+import java.util.concurrent.Executor
+import kotlin.math.roundToInt
+
+enum class Kilat { MATI, OTOMATIS, NYALA }
+
+/** Susunan aliran kamera. Berubah berarti sesi kamera dibuat ulang. */
+data class Konfig(val lensa: Lensa, val video: PilihanVideo?)
+
+/** Pengaturan yang bisa berubah kapan saja tanpa membuat ulang sesi. */
+data class Setelan(
+    val zoom: Float = 1f,
+    val ev: Int = 0,
+    val iso: Int? = null,
+    val rana: Long? = null,
+    val fokus: Float? = null,
+    val wb: Int = CaptureRequest.CONTROL_AWB_MODE_AUTO,
+    val senter: Boolean = false,
+)
+
+data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?)
+
+interface PendengarKamera {
+    fun kameraGagal(lensa: Lensa, pesan: String, bisaDicobaLagi: Boolean)
+    fun rana()
+    fun foto(jpeg: ByteArray)
+    fun fotoGagal()
+    fun fokusSelesai(tepat: Boolean)
+}
+
+class Kamera(private val manager: CameraManager, private val mesin: MesinGambar, private val dengar: PendengarKamera) {
+    private val utas = HandlerThread("kamera", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val h = Handler(utas.looper)
+    private val eksekutor = Executor { h.post(it) }
+
+    // Semua di bawah ini hanya disentuh dari utas kamera.
+    private var tujuan: Konfig? = null
+    private var aktif: Konfig? = null
+    private var perangkat: CameraDevice? = null
+    private var idPerangkat: String? = null
+    private var sesi: CameraCaptureSession? = null
+    private var sibuk = false
+    private var permukaan: Surface? = null
+    private var pembaca: ImageReader? = null
+    private var templat: CaptureRequest.Builder? = null
+
+    private var setelan = Setelan()
+    private var setelanBaru: Setelan? = null
+    private var titik: MeteringRectangle? = null
+    private var kunci = false
+    private var menungguFokus = false
+    private var terjadwal = false
+    private var sedangFoto = false
+    private var tahapKilat = 0
+    private var bingkaiKilat = 0
+    private var sesudahKilat: (() -> Unit)? = null
+    private var statusAe = 0
+
+    @Volatile var pantauan = Pantauan(100, 10_000_000L, null)
+        private set
+
+    // ---- Dipanggil dari luar ----
+
+    fun lepas() = h.post { tujuan = null; proses() }
+
+    /**
+     * Terapkan susunan dan pengaturan. Bila lensanya berganti, pengaturan baru ditahan sampai lensa
+     * itu siap, supaya zoom lensa lama tidak ikut melompat. Pembaruan beruntun (cubit zoom, geser
+     * penggaris) digabung supaya kamera tidak kewalahan.
+     */
+    fun atur(k: Konfig, s: Setelan) {
+        h.post {
+            if (k != aktif || k != tujuan) {
+                tujuan = k
+                setelanBaru = s
+                proses()
+                if (aktif != k) return@post
+            }
+            setelan = s
+            if (!terjadwal) {
+                terjadwal = true
+                h.postDelayed({ terjadwal = false; ulangi() }, 12)
+            }
+        }
+    }
+
+    fun fokusKe(x: Float, y: Float, kunciPajanan: Boolean) = h.post {
+        val l = aktif?.lensa ?: return@post
+        val s = sesi ?: return@post
+        val sisi = (minOf(l.sensor.width(), l.sensor.height()) * 0.16f).roundToInt()
+        val kiri = (x * l.sensor.width() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.width() - sisi)
+        val atas = (y * l.sensor.height() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.height() - sisi)
+        titik = MeteringRectangle(kiri, atas, sisi, sisi, MeteringRectangle.METERING_WEIGHT_MAX - 1)
+        kunci = false
+        ulangi()
+        if (l.bisaFokus && l.titikFokus > 0 && setelan.fokus == null) {
+            menungguFokus = true
+            coba {
+                val b = pembangun(CameraDevice.TEMPLATE_PREVIEW) ?: return@coba
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                s.capture(b.build(), pantau, h)
+            }
+        } else dengar.fokusSelesai(true)
+        if (kunciPajanan) h.postDelayed({ if (titik != null) { kunci = true; ulangi() } }, 900)
+    }
+
+    fun lepasFokus() = h.post {
+        if (titik == null) return@post
+        titik = null
+        kunci = false
+        menungguFokus = false
+        ulangi()
+    }
+
+    fun ambilFoto(putaran: Int, kilat: Kilat) = h.post {
+        val k = aktif
+        if (k == null || sesi == null || pembaca == null || sedangFoto) { dengar.fotoGagal(); return@post }
+        sedangFoto = true
+        val otomatis = setelan.iso == null && setelan.rana == null
+        val pakaiKilat = k.lensa.adaKilat && otomatis && (kilat == Kilat.NYALA ||
+            kilat == Kilat.OTOMATIS && statusAe == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED)
+        if (pakaiKilat) ukurKilat { jepret(putaran, true) } else jepret(putaran, false)
+    }
+
+    fun tutup() {
+        lepas()
+        h.postDelayed({ utas.quitSafely() }, 1500)
+    }
+
+    // ---- Mesin keadaan: buka, ganti, dan tutup kamera secara berurutan ----
+
+    private fun proses() {
+        if (sibuk) return
+        val t = tujuan
+        val p = perangkat
+        when {
+            t == null -> if (p != null) tutupPerangkat(p)
+            p != null && idPerangkat != t.lensa.id -> tutupPerangkat(p)
+            p == null -> buka(t)
+            aktif != t -> susun(p, t)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun buka(t: Konfig) {
+        sibuk = true
+        try {
+            manager.openCamera(t.lensa.id, eksekutor, object : CameraDevice.StateCallback() {
+                override fun onOpened(c: CameraDevice) {
+                    perangkat = c
+                    idPerangkat = t.lensa.id
+                    sibuk = false
+                    proses()
+                }
+                override fun onDisconnected(c: CameraDevice) = putus(c, "Kamera dipakai aplikasi lain", true)
+                override fun onError(c: CameraDevice, kode: Int) = putus(c,
+                    if (kode == ERROR_CAMERA_IN_USE || kode == ERROR_MAX_CAMERAS_IN_USE) "Kamera dipakai aplikasi lain" else "Lensa tidak merespons",
+                    kode != ERROR_CAMERA_DISABLED)
+                private fun putus(c: CameraDevice, pesan: String, ulang: Boolean) {
+                    bersihkan()
+                    perangkat = null
+                    idPerangkat = null
+                    sibuk = false
+                    c.close()
+                    tujuan = null
+                    dengar.kameraGagal(t.lensa, pesan, ulang)
+                }
+                override fun onClosed(c: CameraDevice) {
+                    if (perangkat === c) lupakan()
+                }
+            })
+        } catch (e: Exception) {
+            Log.w(TAG, "Membuka ${t.lensa.id}", e)
+            sibuk = false
+            tujuan = null
+            dengar.kameraGagal(t.lensa, "Lensa ditolak sistem", false)
+        }
+    }
+
+    private fun tutupPerangkat(c: CameraDevice) {
+        sibuk = true // selesai di onClosed
+        bersihkan()
+        c.close()
+        h.postDelayed({ if (perangkat === c) lupakan() }, 4000) // jaga-jaga bila onClosed tidak datang
+    }
+
+    private fun lupakan() {
+        perangkat = null
+        idPerangkat = null
+        sibuk = false
+        proses()
+    }
+
+    private fun bersihkan() {
+        sesi = null
+        aktif = null
+        templat = null
+        titik = null
+        kunci = false
+        menungguFokus = false
+        sesudahKilat = null
+        tahapKilat = 0
+        pembaca?.close()
+        pembaca = null
+        if (sedangFoto) { sedangFoto = false; dengar.fotoGagal() }
+    }
+
+    private fun susun(c: CameraDevice, t: Konfig) {
+        sibuk = true
+        bersihkan()
+        setelanBaru?.let { setelan = it }
+        setelanBaru = null
+        try {
+            val ukuran = t.video?.let { Size(it.lebar, it.tinggi) } ?: t.lensa.pratinjau
+            val s = mesin.masukan(ukuran.width, ukuran.height)
+            permukaan = s
+            val keluaran = arrayListOf(OutputConfiguration(s))
+            if (t.video == null) {
+                val r = ImageReader.newInstance(t.lensa.foto.width, t.lensa.foto.height, ImageFormat.JPEG, 2)
+                r.setOnImageAvailableListener({ terimaFoto(it) }, h)
+                pembaca = r
+                keluaran += OutputConfiguration(r.surface)
+            }
+            val awal = pembangun(if (t.video != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW, t, c)
+            val susunan = SessionConfiguration(SessionConfiguration.SESSION_REGULAR, keluaran, eksekutor,
+                object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(x: CameraCaptureSession) {
+                        sibuk = false
+                        if (perangkat !== c) return
+                        sesi = x
+                        aktif = t
+                        ulangi()
+                        proses()
+                    }
+                    override fun onConfigureFailed(x: CameraCaptureSession) {
+                        sibuk = false
+                        tujuan = null
+                        dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+                    }
+                })
+            awal?.let { susunan.sessionParameters = it.build() }
+            c.createCaptureSession(susunan)
+        } catch (e: Exception) {
+            Log.w(TAG, "Menyusun sesi ${t.lensa.id}", e)
+            sibuk = false
+            tujuan = null
+            dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+        }
+    }
+
+    // ---- Permintaan ----
+
+    private fun ulangi() {
+        val s = sesi ?: return
+        val k = aktif ?: return
+        coba {
+            val b = pembangun(if (k.video != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW) ?: return@coba
+            s.setRepeatingRequest(b.build(), pantau, h)
+        }
+    }
+
+    private fun pembangun(jenis: Int, k: Konfig? = aktif, c: CameraDevice? = perangkat): CaptureRequest.Builder? {
+        val konfig = k ?: return null
+        val b = c?.createCaptureRequest(jenis) ?: return null
+        val foto = jenis == CameraDevice.TEMPLATE_STILL_CAPTURE
+        if (foto) pembaca?.let { b.addTarget(it.surface) } else permukaan?.let { b.addTarget(it) }
+        isi(b, konfig, foto)
+        return b
+    }
+
+    private fun isi(b: CaptureRequest.Builder, k: Konfig, foto: Boolean) {
+        val l = k.lensa
+        val s = setelan
+        val daerah = titik?.let { arrayOf(it) }
+        b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+        b.set(CaptureRequest.CONTROL_ZOOM_RATIO, s.zoom.coerceIn(l.rentangZoom.lower, l.rentangZoom.upper))
+        if (l.adaOis) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
+        if (s.wb in l.modeWb) b.set(CaptureRequest.CONTROL_AWB_MODE, s.wb)
+
+        k.video?.let { v ->
+            val rentang = l.rentangFps.filter { it.upper == v.fps }.maxByOrNull { it.lower }
+            b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, rentang ?: Range(v.fps, v.fps))
+        }
+
+        // Pajanan
+        if (l.manual && (s.iso != null || s.rana != null)) {
+            val iso = (s.iso ?: pantauan.iso).coerceIn(l.rentangIso.lower, l.rentangIso.upper)
+            var rana = (s.rana ?: pantauan.rana).coerceIn(l.rentangRana.lower, l.rentangRana.upper)
+            var isoPakai = iso
+            if (k.video != null) rana = minOf(rana, 1_000_000_000L / k.video.fps)
+            else if (!foto) pajananPratinjau(rana, iso, l.rentangIso.upper).let { rana = it.first; isoPakai = it.second }
+            b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+            b.set(CaptureRequest.SENSOR_SENSITIVITY, isoPakai)
+            b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, rana)
+            b.set(CaptureRequest.SENSOR_FRAME_DURATION, maxOf(rana, 1_000_000_000L / (k.video?.fps ?: 30)))
+        } else {
+            b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, s.ev.coerceIn(l.rentangEv.lower, l.rentangEv.upper))
+            b.set(CaptureRequest.CONTROL_AE_LOCK, kunci)
+            if (daerah != null && l.titikPajanan > 0) b.set(CaptureRequest.CONTROL_AE_REGIONS, daerah)
+        }
+        b.set(CaptureRequest.FLASH_MODE, if (s.senter && l.adaKilat) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+
+        // Fokus
+        val f = s.fokus
+        if (f != null && l.dioptriMaks > 0f && l.manual) {
+            b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            b.set(CaptureRequest.LENS_FOCUS_DISTANCE, f.coerceIn(0f, l.dioptriMaks))
+        } else if (daerah != null && l.bisaFokus && l.titikFokus > 0) {
+            b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+            b.set(CaptureRequest.CONTROL_AF_REGIONS, daerah)
+        } else {
+            val terus = if (k.video != null) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+            if (terus in l.modeFokus) b.set(CaptureRequest.CONTROL_AF_MODE, terus)
+        }
+
+        if (foto) {
+            if (CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY in l.modeDerau) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+            if (CaptureRequest.EDGE_MODE_HIGH_QUALITY in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+        }
+    }
+
+    // ---- Foto ----
+
+    /** Kilat pengukur menyala dulu supaya pencahayaan foto pas. */
+    private fun ukurKilat(lanjut: () -> Unit) {
+        val s = sesi ?: return
+        tahapKilat = 1
+        bingkaiKilat = 0
+        sesudahKilat = lanjut
+        coba {
+            val b = pembangun(CameraDevice.TEMPLATE_PREVIEW) ?: return@coba
+            b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+            s.setRepeatingRequest(b.build(), pantau, h)
+            b.set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START)
+            s.capture(b.build(), pantau, h)
+        }
+        h.postDelayed({ if (sesudahKilat === lanjut) selesaiKilat() }, 2500)
+    }
+
+    private fun selesaiKilat() {
+        val lanjut = sesudahKilat ?: return
+        sesudahKilat = null
+        tahapKilat = 0
+        lanjut()
+    }
+
+    private fun jepret(putaran: Int, kilat: Boolean) {
+        val s = sesi
+        if (s == null) { sedangFoto = false; dengar.fotoGagal(); return }
+        val berhasil = coba {
+            val b = checkNotNull(pembangun(CameraDevice.TEMPLATE_STILL_CAPTURE))
+            if (kilat) {
+                b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+                b.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_SINGLE)
+            }
+            b.set(CaptureRequest.JPEG_ORIENTATION, putaran)
+            b.set(CaptureRequest.JPEG_QUALITY, 97.toByte())
+            s.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureStarted(x: CameraCaptureSession, r: CaptureRequest, t: Long, n: Long) = dengar.rana()
+                override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, hasil: TotalCaptureResult) {
+                    if (kilat) ulangi()
+                }
+                override fun onCaptureFailed(x: CameraCaptureSession, r: CaptureRequest, f: CaptureFailure) {
+                    if (kilat) ulangi()
+                    if (sedangFoto) { sedangFoto = false; dengar.fotoGagal() }
+                }
+            }, h)
+        }
+        if (!berhasil) { sedangFoto = false; dengar.fotoGagal() }
+    }
+
+    private fun terimaFoto(r: ImageReader) {
+        val g = try { r.acquireNextImage() } catch (_: IllegalStateException) { null } ?: return
+        val isi = g.planes[0].buffer.let { b -> ByteArray(b.remaining()).also { b.get(it) } }
+        g.close()
+        sedangFoto = false
+        dengar.foto(isi)
+    }
+
+    // ---- Pemantauan ----
+
+    private val pantau = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, hasil: TotalCaptureResult) {
+            statusAe = hasil.get(CaptureResult.CONTROL_AE_STATE) ?: 0
+            pantauan = Pantauan(
+                hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: pantauan.iso,
+                hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,
+                hasil.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
+            )
+            if (menungguFokus) when (hasil.get(CaptureResult.CONTROL_AF_STATE)) {
+                CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(true) }
+                CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(false) }
+            }
+            if (tahapKilat > 0) {
+                bingkaiKilat++
+                val mengukur = statusAe == CaptureResult.CONTROL_AE_STATE_PRECAPTURE
+                if (tahapKilat == 1 && (mengukur || bingkaiKilat > 6)) tahapKilat = 2
+                else if (tahapKilat == 2 && !mengukur) selesaiKilat()
+            }
+        }
+    }
+
+    private inline fun coba(aksi: () -> Unit): Boolean = try {
+        aksi()
+        true
+    } catch (e: Exception) {
+        // Sesi bisa tertutup tepat saat permintaan dikirim, misalnya ketika lensa berganti.
+        Log.w(TAG, "Permintaan kamera", e)
+        false
+    }
+
+    private companion object { const val TAG = "KameraPro" }
+}
