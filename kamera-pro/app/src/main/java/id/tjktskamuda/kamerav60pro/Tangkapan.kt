@@ -40,14 +40,18 @@ class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: I
  * Antrean gambar dari satu lensa. Berbeda dengan SurfaceTexture, beberapa gambar bisa ditahan sekaligus, sehingga
  * penstabil bisa menunda rekaman tanpa menyalin tiap bingkai 4K.
  */
-class Penampung(lebar: Int, tinggi: Int, private val maks: Int, h: Handler, masuk: () -> Unit) {
-    private val pembaca = ImageReader.newInstance(lebar, tinggi, ImageFormat.PRIVATE, maks, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
+class Penampung(lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, h: Handler, masuk: () -> Unit) {
+    // Ditandai juga untuk perekam, sebagian HP menjalankan kameranya dengan jalur video, bukan jalur pratinjau
+    private val pembaca = ImageReader.newInstance(lebar, tinggi, ImageFormat.PRIVATE, maks,
+        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or if (untukVideo) HardwareBuffer.USAGE_VIDEO_ENCODE else 0L)
         .apply { setOnImageAvailableListener({ masuk() }, h) }
     val surface: Surface get() = pembaca.surface
     private var berikut: Image? = null
     private var ditahan = 0
     private var selesai = false
 
+    /** Banyaknya gambar yang sedang dipegang aplikasi. */
+    val dipegang get() = ditahan + if (berikut != null) 1 else 0
     val penuh get() = ditahan + (if (berikut != null) 1 else 0) >= maks
 
     private fun terima(): Image? = if (penuh) null else try { pembaca.acquireNextImage() } catch (e: IllegalStateException) { null }

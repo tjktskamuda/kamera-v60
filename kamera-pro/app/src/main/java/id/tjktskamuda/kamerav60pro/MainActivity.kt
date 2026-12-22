@@ -3,6 +3,8 @@ package id.tjktskamuda.kamerav60pro
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,6 +17,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.media.MediaActionSound
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +29,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.OrientationEventListener
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -42,7 +46,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
@@ -205,6 +211,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun onPause() {
         tampil = false
+        ujian?.batal = true
         arahHp.disable()
         batalHitungan()
         if (merekam) berhentiRekam()
@@ -276,14 +283,17 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
         // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
         val st = stabilPakai
-        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo) else null
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { lajuResep(it, st) } else null
         if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
-        val aliran = if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
+        val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
+        val r = v?.let { resepUntuk(it, st) }
+        val aliran = if (langsung != null) Ukuran(1920, 1080) else if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
         val tahan = if (v == null || st == Stabil.MATI || sinema || tingkat(l, v, st) and 1 != 0) 0 else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
-        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan)
+        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, r?.guna ?: 0, r?.ringan == true, langsung)
+        hematkanLayar(r?.hemat == true)
         val sama = k == konfig
         if (!sama) {
-            if (!k.menyatu(konfig)) tutupTirai()
+            if (!k.menyatu(konfig) && kamera.susunanAktif != k) tutupTirai()
             bingkaiLalu = -1
             diamSejak = SystemClock.elapsedRealtime()
             lajuDari = mesin.bingkaiMasuk
@@ -319,9 +329,32 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     /** Ukuran video yang akan direkam. Mulai dari 0,6× tetap memakai pilihan pengguna, supaya pindah ke 1× atau 3× tidak turun mutu. */
     private fun videoHasil(l: Lensa, v: PilihanVideo): PilihanVideo =
         if (sinema || l.depan || stabilPakai == Stabil.HORIZON) v
-        else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) } ?: v
+        else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) }?.let { lajuResep(it, stabilPakai) } ?: v
 
-    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil) = if (tingkat(l, v, st) and 2 != 0) null else l.aliranStabil(v, st, sinema)
+    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {
+        val biasa = resepUntuk(v, st)?.let { !it.luas } ?: (tingkat(l, v, st) and 2 != 0)
+        return if (biasa) null else l.aliranStabil(v, st, sinema)
+    }
+
+    /** Cara yang dipilih oleh uji kelancaran untuk ukuran video ini, atau yang sedang diuji. */
+    private fun resepUntuk(v: PilihanVideo, st: Stabil): Resep? {
+        ujian?.let { return it.resep }
+        if (sinema || st != Stabil.STABIL) return null
+        return resep.getOrPut(kunciResep(v)) { Resep.baca(simpanan.getString(kunciResep(v), null)) }
+    }
+    private val resep = HashMap<String, Resep?>()
+    private fun kunciResep(v: PilihanVideo) = "resep_${v.lebar}" + if (v.fps > 30) "x${v.fps}" else ""
+    private fun lajuResep(v: PilihanVideo, st: Stabil) = resepUntuk(v, st)?.fps?.let { v.copy(fps = it) } ?: v
+
+    private var layarHemat = 0L
+    /** Pratinjau yang lebih kecil dan layar 60 Hz meringankan GPU dan memori selama merekam. */
+    private fun hematkanLayar(ya: Boolean) {
+        val baru = if (ya) (batas[2].toLong() shl 32) or batas[3].toLong() else 0L
+        if (baru == layarHemat) return
+        layarHemat = baru
+        if (ya) layar.holder.setFixedSize((batas[2] * 0.6f).roundToInt(), (batas[3] * 0.6f).roundToInt()) else layar.holder.setSizeFromLayout()
+        window.attributes = window.attributes.apply { preferredRefreshRate = if (ya) 60f else 0f }
+    }
 
     private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.fps}/${if (sinema) "s" else st.ordinal}"
     private fun tingkat(l: Lensa, v: PilihanVideo, st: Stabil): Int {
@@ -330,8 +363,16 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     override fun aliranDitolak(lensa: Lensa) = diUi {
+        ujian?.let { it.ditolak = "ditolak kamera"; return@diUi }
         val k = konfig
         val v = k?.video
+        if (v != null && resepUntuk(v, k.stabil) != null) { // hasil uji tidak berlaku lagi
+            resep[kunciResep(v)] = null
+            simpanan.edit().remove(kunciResep(v)).apply()
+            konfig = null
+            if (tampil) terapkan()
+            return@diUi
+        }
         if (k != null && v != null && k.lensa === lensa) {
             val lama = tingkat(lensa, v, k.stabil)
             val baru = if (sinema) 2 else minOf(3, lama + 1)
@@ -355,10 +396,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     /** Setelah merekam: bila banyak bingkai hilang, rekaman berikutnya memakai susunan yang lebih ringan. */
     private fun nilaiRekaman(k: Konfig?, h: MesinGambar.HasilRekam?) {
         // Kunci horizon tidak diringankan: tanpa aliran 4:3 gambarnya menjadi terlalu sempit
-        if (k?.aliran == null || h == null || sinema || k.stabil != Stabil.STABIL) return
+        if (k == null || h == null || sinema || k.stabil != Stabil.STABIL) return
         if (h.bingkai + h.hilang < 60 || h.hilang < 0.04f * (h.bingkai + h.hilang)) return
-        ringankan(k, true)
-        beriPesan("HP kewalahan, sebagian gambar video tadi hilang. Rekaman berikutnya dibuat lebih ringan.", 4000)
+        if (k.video?.let { resepUntuk(it, k.stabil) } != null) return // sudah memakai cara terbaik menurut uji
+        if (k.aliran != null) ringankan(k, true)
+        beriPesan("Sebagian gambar video tadi hilang. Jalankan Uji kelancaran di Pengaturan supaya aplikasi mencari cara yang paling lancar.", 5000)
     }
 
     private fun gambarMasuk() {
@@ -400,7 +442,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun periksaLaju(l: Lensa, jumlah: Int, kini: Long): Boolean {
         val k = konfig
         val fps = k?.video?.fps
-        if (k?.aliran == null || fps == null || merekam || rana.sibuk || jumlah < lajuDari || kamera.pantauan.rana > 1_100_000_000L / fps || mesin.gpuSibuk) {
+        if (k?.aliran == null || fps == null || resepUntuk(k.video, k.stabil) != null || merekam || rana.sibuk || jumlah < lajuDari || kamera.pantauan.rana > 1_100_000_000L / fps || mesin.gpuSibuk) {
             lajuDari = jumlah; lajuSejak = kini
             return false
         }
@@ -423,6 +465,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val ulangKamera = Runnable { if (tampil) terapkan() }
 
     override fun kameraGagal(lensa: Lensa, pesan: String, bisaDicobaLagi: Boolean) = diUi {
+        ujian?.let { it.ditolak = pesan.lowercase(); return@diUi }
         if (!tampil) return@diUi
         konfig = null
         if (bisaDicobaLagi && percobaan < 4) {
@@ -759,6 +802,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     @Deprecated("Tombol kembali menutup panel lebih dulu")
     override fun onBackPressed() {
         when {
+            ujian != null -> ujian?.batal = true
             lembar.visibility == View.VISIBLE -> lembar.visibility = View.GONE
             merekam -> berhentiRekam()
             panel != Panel.TIDAK_ADA -> bukaPanel(Panel.TIDAK_ADA)
@@ -939,7 +983,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         lembar = FrameLayout(this).apply {
             setBackgroundColor(0x99000000.toInt())
             visibility = View.GONE
-            setOnClickListener { visibility = View.GONE }
+            setOnClickListener { if (ujian == null) visibility = View.GONE }
         }
         akar.addView(lembar, flp(MATCH_PARENT, MATCH_PARENT))
 
@@ -1017,6 +1061,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         }
         val x = (w - l) / 2
         batas[0] = x; batas[1] = y; batas[2] = l; batas[3] = t
+        if (layarHemat != 0L) hematkanLayar(true) // ikut bentuk pratinjau yang baru
         for (v in listOf(layar, tirai, sentuhan, angkaJeda)) taruh(v, x, y, l, t)
         taruh(barAtas, 0, sisiAtas, w, barH)
         taruh(barBawah, 0, h - bawahH, w, bawahH)
@@ -1448,6 +1493,20 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         saklar("Bunyi rana", null, bunyi) { bunyi = it }
         saklar("Selfie seperti cermin", "Kalau mati, tulisan di selfie tetap terbaca benar.", cermin) { cermin = it }
         saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it }
+        if (video && !sinema) daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) }?.let { v ->
+            isi.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                addView(teks(16f, Warna.AMBER, false).apply { text = "Uji kelancaran ${v.label}" })
+                addView(teks(13f, Warna.REDUP, false).apply {
+                    text = "Sekitar dua menit. Aplikasi mencoba beberapa cara merekam, lalu memakai yang paling lancar di HP ini." +
+                        (simpanan.getString(kunciResep(v), null)?.let { Resep.baca(it) }?.let { " Yang dipakai sekarang: ${it.nama}." } ?: "")
+                    setLineSpacing(0f, 1.2f); setPadding(0, dp(4), 0, 0)
+                })
+                contentDescription = "Uji kelancaran"
+                setOnClickListener { mulaiUji() }
+            })
+        }
         isi.addView(teks(14f, Warna.REDUP).apply { text = "Lensa"; setPadding(0, dp(18), 0, dp(6)) })
         for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
             val l = daftar?.ambil(p)
@@ -1464,11 +1523,15 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}" +
                 (if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else "") +
                 (konfig?.let { k -> mesin.catatanStabil(k.lensa.id)?.let { "\n$it, aliran ${k.aliran?.let { a -> "${a.lebar} x ${a.tinggi}" } ?: "biasa"}" } } ?: "") +
-                (if (video) mesin.hasilRekam?.let { "\nRekaman terakhir: ${it.bingkai} gambar, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%${if (it.langsung) ", langsung" else ""}" } ?: "" else "")
+                (if (video) mesin.hasilRekam?.let { "\nRekaman terakhir: ${it.bingkai} gambar, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%${if (it.langsung) ", langsung" else ""}, ${it.rinci}" } ?: "" else "")
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })
 
+        isiLembar(isi)
+    }
+
+    private fun isiLembar(isi: View) {
         lembar.removeAllViews()
         lembar.addView(ScrollView(this).apply {
             background = GradientDrawable().apply { setColor(Warna.LEMBAR); val r = dp(22f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
@@ -1477,6 +1540,192 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             addView(isi)
         }, flp(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { topMargin = sisiAtas + dp(40) })
         lembar.visibility = View.VISIBLE
+    }
+
+    // ---- Uji kelancaran video ----
+
+    /** Satu kali uji. Selama berjalan, [resep] menggantikan susunan yang biasa dan tombol lain tidak bekerja. */
+    private class Ujian(val lensa: Lensa, val ukuran: PilihanVideo) {
+        @Volatile var resep: Resep? = null
+        @Volatile var permukaan: Surface? = null
+        @Volatile var ditolak: String? = null
+        @Volatile var batal = false
+    }
+    @Volatile private var ujian: Ujian? = null
+
+    private fun mulaiUji() {
+        val l = daftar?.ambil(Peran.UTAMA)
+        val v = l?.let { cocokkanVideo(it.video, pilihanVideo) }
+        if (l == null || v == null || merekam || rana.sibuk || ujian != null) return
+        if (!gerak.ada) { beriPesan("HP ini tidak punya giroskop, jadi penstabilnya tidak bisa diuji."); return }
+        val semula = Triple(stabil, peran, zoom)
+        val u = Ujian(l, v)
+        lepasFokus()
+        bukaPanel(Panel.TIDAK_ADA)
+        rana.sibuk = true
+        depan = false; peran = Peran.UTAMA; zoom = 1f
+        ujian = u
+        val jumlah = RESEP_UJI.size + 2
+        kemajuanUji(v, 0, jumlah)
+        kerjaRekam.execute {
+            val hasil = ArrayList<HasilUji>()
+            fun satu(r: Resep) {
+                if (u.batal) return
+                diUi { kemajuanUji(v, hasil.size + 1, maxOf(jumlah, hasil.size + 1)) }
+                val h = try { jalankanUji(u, r) } catch (e: Exception) { Log.w("KameraPro", "Uji ${r.nama}", e); HasilUji(r, 0f, 1f, gagal = "gagal, ${e.message}") }
+                Log.i("KameraPro", "Uji ${h.baris()}")
+                hasil += h
+            }
+            RESEP_UJI.forEach(::satu)
+            resepTerbaik(hasil)?.let { resepLanjutan(it, hevc, l.bisa24).forEach(::satu) }
+            val cahaya = kamera.pantauan
+            diUi {
+                ujian = null
+                mesin.beban = Beban.REKAM
+                rana.sibuk = false
+                stabil = semula.first; peran = semula.second; zoom = semula.third
+                konfig = null
+                if (u.batal) { lembar.visibility = View.GONE; if (tampil) { terapkan(); beriPesan("Uji dibatalkan.") } }
+                else selesaiUji(v, hasil, cahaya)
+            }
+        }
+    }
+
+    private fun diUiTunggu(aksi: () -> Unit) {
+        val selesai = CountDownLatch(1)
+        ui.post { try { if (!isDestroyed) aksi() } finally { selesai.countDown() } }
+        selesai.await(5, TimeUnit.SECONDS)
+    }
+
+    /** Tidur sebentar-sebentar supaya pembatalan segera terasa. False bila dibatalkan atau waktunya habis. */
+    private fun tungguUji(u: Ujian, ms: Long, sampai: () -> Boolean = { false }): Boolean {
+        val akhir = SystemClock.elapsedRealtime() + ms
+        while (!u.batal && SystemClock.elapsedRealtime() < akhir) { if (sampai()) return true; Thread.sleep(40) }
+        return false
+    }
+
+    /** Pasang susunan untuk [r] dan tunggu sampai gambarnya mengalir. Mengembalikan alasan bila gagal. */
+    private fun pasangUji(u: Ujian, r: Resep, permukaan: Surface?): String? {
+        u.ditolak = null
+        var k: Konfig? = null
+        diUiTunggu {
+            u.resep = r
+            u.permukaan = permukaan
+            stabil = if (r.stabil && permukaan == null) Stabil.STABIL else Stabil.MATI
+            mesin.beban = r.beban
+            konfig = null
+            terapkan()
+            k = konfig
+        }
+        val minta = k ?: return "tidak bisa dipasang"
+        var dari = -1
+        val jalan = tungguUji(u, 7000) {
+            if (u.ditolak != null) return@tungguUji true
+            if (kamera.susunanAktif == minta) { if (dari < 0) dari = mesin.bingkaiMasuk else if (mesin.bingkaiMasuk > dari + 12) return@tungguUji true }
+            false
+        }
+        u.ditolak?.let { return it }
+        if (!jalan) return "kamera tidak mengirim gambar"
+        tungguUji(u, 700) // pajanan dan fokus menetap dulu
+        return null
+    }
+
+    private fun jalankanUji(u: Ujian, r: Resep): HasilUji {
+        if (r.guna == 2 && !u.lensa.gunaRekam) return HasilUji(r, 0f, 1f, gagal = "tidak didukung lensa")
+        val v = r.fps?.let { u.ukuran.copy(fps = it) } ?: u.ukuran
+        fun rekam() = Perekam(applicationContext, galeri, v, r.hevc ?: hevc, false, 90) { }
+        fun gagal(s: String) = HasilUji(r, 0f, 1f, gagal = s)
+        fun susunan() = kamera.susunanAktif?.let { k -> (k.aliran ?: v.let { Ukuran(it.lebar, it.tinggi) }).let { "${it.lebar}x${it.tinggi}" } } ?: ""
+        var p: Perekam? = null
+        try {
+            if (r.beban == Beban.LANGSUNG) {
+                p = rekam()
+                p.mulai()
+                pasangUji(u, r, p.permukaan)?.let { return gagal(it) }
+                tungguUji(u, 4000)
+                // Kamera dilepas dari perekam dulu, baru perekamnya ditutup
+                pasangUji(u, Resep(luas = false, beban = Beban.LAYAR), null)
+                val w = p.selesaiUji(applicationContext)
+                p = null
+                val (laju, hilang) = w?.let { nilaiWaktu(it, v.fps) } ?: return gagal("tidak ada gambar yang terekam")
+                return HasilUji(r, laju, hilang)
+            }
+            pasangUji(u, r, null)?.let { return gagal(it) }
+            val aliran = susunan()
+            kamera.gagalTangkap = 0
+            kamera.gambarHilang = 0
+            fun dariKamera() = ", kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}"
+            if (r.beban != Beban.REKAM) {
+                mesin.mulaiHitung(v.fps)
+                tungguUji(u, 3500)
+                val h = mesin.selesaiHitung() ?: return gagal("tidak ada gambar")
+                val semua = h.bingkai + h.hilang
+                return HasilUji(r, v.fps * h.bingkai.toFloat() / semua, h.hilang.toFloat() / semua, "$aliran, ${h.rinci}${dariKamera()}")
+            }
+            p = rekam()
+            p.mulai()
+            mesin.pasangPerekam(p.permukaan, v.lebar, v.tinggi, v.fps, false)
+            tungguUji(u, 5000)
+            mesin.lepasPerekam()
+            val h = mesin.hasilRekam
+            val w = p.selesaiUji(applicationContext)
+            p = null
+            val (laju, hilang) = w?.let { nilaiWaktu(it, v.fps) } ?: return gagal("tidak ada gambar yang terekam")
+            return HasilUji(r, laju, hilang, "$aliran, ${h?.rinci}${dariKamera()}")
+        } finally {
+            if (p != null) { mesin.lepasPerekam(); p.batal() }
+        }
+    }
+
+    private fun kemajuanUji(v: PilihanVideo, ke: Int, dari: Int) {
+        val isi = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(24) + sisiBawah) }
+        isi.addView(teks(20f).apply { text = "Uji kelancaran ${v.label}" })
+        isi.addView(teks(15f, Warna.PUTIH, false).apply { text = if (ke == 0) "Menyiapkan…" else "Cara $ke dari $dari"; setPadding(0, dp(16), 0, 0) })
+        isi.addView(teks(13f, Warna.REDUP, false).apply {
+            text = "Biarkan aplikasi terbuka dan arahkan kamera ke mana saja. Layar akan berkedip setiap berganti cara. Rekaman ujinya langsung dibuang."
+            setLineSpacing(0f, 1.25f); setPadding(0, dp(10), 0, dp(18))
+        })
+        isi.addView(tombolLembar("Batal") { ujian?.batal = true })
+        isiLembar(isi)
+    }
+
+    private fun tombolLembar(nama: String, aksi: () -> Unit) = teks(15f, Color.BLACK).apply {
+        text = nama
+        gravity = Gravity.CENTER
+        background = kotak(Warna.PUTIH, 24)
+        setPadding(dp(20), dp(13), dp(20), dp(13))
+        setOnClickListener { aksi() }
+    }
+
+    private fun selesaiUji(v: PilihanVideo, hasil: List<HasilUji>, cahaya: Pantauan) {
+        val pilihan = resepTerbaik(hasil)
+        val perekamnya = if (hevc) "H.265" else "H.264"
+        val lain = hasil.firstOrNull { it.gagal == null && it.resep.hevc != null }
+        val catatan = ArrayList<String>()
+        if (pilihan != null) {
+            resep[kunciResep(v)] = pilihan.resep
+            simpanan.edit().putString(kunciResep(v), pilihan.resep.tulis()).apply()
+            catatan += "Yang dipakai mulai sekarang: ${pilihan.resep.nama}. " + (pilihan.hilang * 100).roundToInt().let { if (it == 0) "Tidak ada gambar yang hilang." else "Masih $it% gambar yang hilang." }
+            // Perekam yang lain jauh lebih lancar: ganti sakelarnya, dan katakan
+            if (lain != null && lain.hilang < pilihan.hilang - 0.02f) {
+                hevc = lain.resep.hevc == true
+                catatan += "Sakelar Video H.265 ${if (hevc) "dinyalakan" else "dimatikan"} karena rekamannya lebih lancar (${(lain.hilang * 100).roundToInt()}% hilang)."
+            }
+        } else catatan += "Tidak ada cara yang berhasil diuji. Susunannya tidak diubah."
+        val laporan = "Uji kelancaran ${v.label}\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $perekamnya, ISO ${cahaya.iso}, ${cahaya.rana / 1_000_000} ms\n" +
+            hasil.mapIndexed { i, h -> "${i + 1}. ${h.baris()}" }.joinToString("\n") + "\n" + catatan.joinToString(" ")
+        Log.i("KameraPro", laporan)
+        terapkan()
+        val isi = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(20) + sisiBawah) }
+        isi.addView(teks(20f).apply { text = "Uji selesai" })
+        isi.addView(teks(15f, Warna.PUTIH, false).apply { text = catatan.joinToString(" "); setLineSpacing(0f, 1.25f); setPadding(0, dp(12), 0, dp(14)) })
+        isi.addView(tombolLembar("Salin hasil") {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Uji kelancaran", laporan))
+            beriPesan("Hasil uji disalin.")
+        })
+        isi.addView(teks(12f, Warna.REDUP, false).apply { text = laporan; setLineSpacing(0f, 1.3f); setPadding(0, dp(16), 0, dp(16)) })
+        isi.addView(tombolLembar("Tutup") { lembar.visibility = View.GONE })
+        isiLembar(isi)
     }
 
     // ---- Lain-lain ----

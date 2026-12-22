@@ -164,4 +164,43 @@ class LogikaTest {
         val (u, v) = matriksSensor(90, false, 0.1f, 0f, 0.8f, 0.9f).titik(0f, 1f)
         assertEquals(0.1f, u, 1e-5f); assertEquals(0.9f, v, 1e-5f)
     }
+
+    @Test fun resepDisimpanDanDibaca() {
+        for (r in RESEP_UJI) assertEquals(r.copy(stabil = true, beban = Beban.REKAM), Resep.baca(r.tulis()))
+        assertEquals(null, Resep.baca(null)); assertEquals(null, Resep.baca("1;9;0;0;0")); assertEquals(null, Resep.baca("rusak"))
+    }
+
+    @Test fun memilihYangPalingLancar() {
+        fun h(r: Resep, hilang: Float, gagal: String? = null) = HasilUji(r, 30f, hilang, gagal = gagal)
+        val sempit = Resep(false); val video = Resep(false, 1); val luas = Resep(true, 1)
+        assertEquals(video, resepTerbaik(listOf(h(sempit, 0.18f), h(video, 0.01f), h(luas, 0.09f)))!!.resep)
+        // Sama-sama lancar: yang gambarnya lebih luas menang
+        assertEquals(luas, resepTerbaik(listOf(h(video, 0f), h(luas, 0.004f)))!!.resep)
+        // Uji pembanding dan yang gagal tidak boleh terpilih
+        assertEquals(sempit, resepTerbaik(listOf(h(sempit, 0.2f), h(sempit.copy(stabil = false), 0f), h(sempit.copy(beban = Beban.LANGSUNG), 0f), h(video, 0f, "ditolak kamera")))!!.resep)
+        assertEquals(null, resepTerbaik(listOf(h(sempit, 0f, "ditolak kamera"))))
+        // 24 per detik dan olah ringan hanya dicoba bila masih tersendat, dan hanya menang bila memang jauh lebih lancar
+        assertEquals(2, resepLanjutan(h(video, 0.02f), false, true).size)
+        assertEquals(24, resepLanjutan(h(video, 0.2f), false, true).last().fps)
+        val pelan = video.copy(fps = 24)
+        assertEquals(pelan, resepTerbaik(listOf(h(video, 0.18f), h(pelan, 0f)))!!.resep)
+        assertEquals(video, resepTerbaik(listOf(h(video, 0.02f), h(pelan, 0f)))!!.resep)
+        assertEquals(pelan, Resep.baca(pelan.tulis()))
+    }
+
+    @Test fun duaPuluhEmpatMemakaiUkuranTigaPuluh() {
+        val k4 = PilihanVideo(3840, 2160, 30); val hd = PilihanVideo(1920, 1080, 30)
+        assertEquals(k4.copy(fps = 24), cocokkanVideo(listOf(k4, hd), k4.copy(fps = 24)))
+        assertEquals(hd.copy(fps = 24), cocokkanVideo(listOf(hd), k4.copy(fps = 24)))
+        assertEquals(k4, cocokkanVideo(listOf(k4, hd), k4))
+    }
+
+    @Test fun menghitungGambarHilangDariBerkas() {
+        val semua = LongArray(91) { it * 1_000_000L / 30 }
+        val (laju, hilang) = nilaiWaktu(semua, 30)!!
+        assertEquals(30f, laju, 0.01f); assertEquals(0f, hilang, 0f)
+        val (l2, h2) = nilaiWaktu(semua.filterIndexed { i, _ -> i % 5 != 3 }.toLongArray(), 30)!!
+        assertEquals(24f, l2, 0.4f); assertEquals(0.2f, h2, 0.01f)
+        assertEquals(null, nilaiWaktu(LongArray(3), 30))
+    }
 }

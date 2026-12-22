@@ -7,6 +7,7 @@ import android.hardware.camera2.CameraCharacteristics as CC
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.media.MediaRecorder
+import android.os.Build
 import android.util.Range
 import android.util.Size
 import kotlin.math.abs
@@ -62,6 +63,11 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     }
     /** Jam kamera sama dengan jam sensor gerak. */
     val jamNyata = c[CC.SENSOR_INFO_TIMESTAMP_SOURCE] == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+
+    val bisa24 = rentangFps.any { it.lower == 24 && it.upper == 24 }
+
+    /** Lensa mengenal kegunaan aliran "merekam video". */
+    val gunaRekam = Build.VERSION.SDK_INT >= 33 && c[CC.SCALER_AVAILABLE_STREAM_USE_CASES]?.contains(CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()) == true
 
     val adaKilat = c[CC.FLASH_INFO_AVAILABLE] == true
     val adaOis = c[CC.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION]?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true

@@ -381,6 +381,44 @@ class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
     }
 }
 
+/** Mengukur lama kerja GPU. Diam saja bila GPU tidak mendukungnya. */
+class PengukurGpu {
+    private val bisa = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
+    private val id = IntArray(12).also { if (bisa) GLES30.glGenQueries(it.size, it, 0) }
+    private val jenis = IntArray(id.size) { -1 }
+    private val jumlah = FloatArray(2)
+    private val banyak = IntArray(2)
+
+    /** Rata-rata milidetik, null bila belum terukur. */
+    fun rata(j: Int): Float? = if (banyak[j] == 0) null else jumlah[j] / banyak[j]
+
+    fun ulang() { jumlah.fill(0f); banyak.fill(0) }
+
+    inline fun ukur(j: Int, aksi: () -> Unit) { val i = mulai(j); aksi(); selesai(i) }
+
+    fun mulai(j: Int): Int {
+        if (!bisa) return -1
+        val v = IntArray(1)
+        for (i in id.indices) if (jenis[i] >= 0) {
+            GLES30.glGetQueryObjectuiv(id[i], GLES30.GL_QUERY_RESULT_AVAILABLE, v, 0)
+            if (v[0] == 0) continue
+            GLES30.glGetQueryObjectuiv(id[i], GLES30.GL_QUERY_RESULT, v, 0)
+            val ms = (v[0].toLong() and 0xFFFFFFFFL) / 1e6f
+            if (ms < 500f) { jumlah[jenis[i]] += ms; banyak[jenis[i]]++ }
+            jenis[i] = -1
+        }
+        val i = jenis.indexOf(-1)
+        if (i < 0) return -1
+        jenis[i] = j
+        GLES30.glBeginQuery(LAMA, id[i])
+        return i
+    }
+
+    fun selesai(i: Int) { if (i >= 0) GLES30.glEndQuery(LAMA) }
+
+    private companion object { const val LAMA = 0x88BF } // GL_TIME_ELAPSED_EXT
+}
+
 fun teksturKamera(): Int {
     val t = IntArray(1)
     GLES30.glGenTextures(1, t, 0)

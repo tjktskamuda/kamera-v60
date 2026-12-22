@@ -5,6 +5,7 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
@@ -33,6 +34,12 @@ data class Konfig(
     val stabil: Stabil = Stabil.MATI, val aliran: Ukuran? = null,
     /** Banyaknya bingkai yang ditahan penstabil di buffer kamera; 0 = tidak ditahan. */
     val tahan: Int = 0,
+    /** Lihat [Resep.guna]. */
+    val guna: Int = 0,
+    /** Lihat [Resep.ringan]. */
+    val ringan: Boolean = false,
+    /** Hanya untuk uji: kamera mengirim videonya langsung ke perekam, dan [aliran] menjadi pratinjaunya. */
+    val perekam: Surface? = null,
 ) {
     /** Dari susunan ini ke [lain] gambarnya bisa menyatu halus (sama-sama belakang, sama-sama foto atau video). */
     fun menyatu(lain: Konfig?) = lain != null && !lensa.depan && !lain.lensa.depan && (video == null) == (lain.video == null)
@@ -98,6 +105,13 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     @Volatile var pantauan = Pantauan(100, 10_000_000L, null)
         private set
+
+    /** Susunan yang sesinya sudah siap. */
+    @Volatile var susunanAktif: Konfig? = null
+        private set
+    /** Permintaan yang gagal dan gambar yang hilang menurut kamera sendiri, untuk uji kelancaran. */
+    @Volatile var gagalTangkap = 0
+    @Volatile var gambarHilang = 0
 
     // Menyamakan warna antar lensa
     private var gelapMasuk = 0f          // kegelapan adegan menurut lensa sebelumnya, menentukan catatan mana yang dipakai
@@ -291,6 +305,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private fun bersihkan() {
         sesi = null
         aktif = null
+        susunanAktif = null
         templat = null
         titik = null
         kunci = false
@@ -322,7 +337,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             saatCocok = null
             val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL,
                 Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek, arahBaca(t.lensa.sudutSensor, t.lensa.depan), t.lensa.depan, t.lensa.jamNyata,
-                    matriksSensor(t.lensa.sudutSensor, t.lensa.depan)), t.tahan)
+                    matriksSensor(t.lensa.sudutSensor, t.lensa.depan)), t.tahan, t.guna > 0)
             if (menyatu) h.postDelayed({ if (aktif === t) menungguCocok = false }, 5000)
             sebelumnya = t
             permukaan = s
@@ -330,7 +345,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 // Penstabil butuh saat pajanan yang sebenarnya, bukan waktu tayang yang sudah dirapikan sistem
                 if (Build.VERSION.SDK_INT >= 33) timestampBase = OutputConfiguration.TIMESTAMP_BASE_SENSOR
                 if (Build.VERSION.SDK_INT >= 34) isReadoutTimestampEnabled = false
+                if (Build.VERSION.SDK_INT >= 33 && t.guna == 2 && t.lensa.gunaRekam) streamUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
             })
+            t.perekam?.let { keluaran += OutputConfiguration(it) }
             if (t.video == null) {
                 val r = ImageReader.newInstance(t.lensa.foto.width, t.lensa.foto.height, ImageFormat.JPEG, 2)
                 r.setOnImageAvailableListener({ terimaFoto(it) }, h)
@@ -345,6 +362,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                         if (perangkat !== c) return
                         sesi = x
                         aktif = t
+                        susunanAktif = t
                         ulangi()
                         proses()
                     }
@@ -379,7 +397,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val konfig = k ?: return null
         val b = c?.createCaptureRequest(jenis) ?: return null
         val foto = jenis == CameraDevice.TEMPLATE_STILL_CAPTURE
-        if (foto) pembaca?.let { b.addTarget(it.surface) } else permukaan?.let { b.addTarget(it) }
+        if (foto) pembaca?.let { b.addTarget(it.surface) } else { permukaan?.let { b.addTarget(it) }; konfig.perekam?.let { b.addTarget(it) } }
         isi(b, konfig, foto)
         return b
     }
@@ -432,6 +450,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             if (terus in l.modeFokus) b.set(CaptureRequest.CONTROL_AF_MODE, terus)
         }
 
+        if (k.ringan && !foto) {
+            listOf(CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL, CaptureRequest.NOISE_REDUCTION_MODE_OFF).firstOrNull { it in l.modeDerau }?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
+            if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
+        }
         if (foto) {
             if (CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY in l.modeDerau) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
             if (CaptureRequest.EDGE_MODE_HIGH_QUALITY in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
@@ -502,6 +524,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         override fun onCaptureStarted(x: CameraCaptureSession, r: CaptureRequest, waktu: Long, nomor: Long) {
             mesin.catatZoom(waktu, r.get(CaptureRequest.CONTROL_ZOOM_RATIO) ?: 1f)
         }
+
+        override fun onCaptureFailed(x: CameraCaptureSession, r: CaptureRequest, f: CaptureFailure) { gagalTangkap++ }
+        override fun onCaptureBufferLost(x: CameraCaptureSession, r: CaptureRequest, s: Surface, nomor: Long) { gambarHilang++ }
 
         override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, hasil: TotalCaptureResult) {
             statusAe = hasil.get(CaptureResult.CONTROL_AE_STATE) ?: 0

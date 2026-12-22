@@ -40,6 +40,8 @@ Supaya 4K tetap 30 bingkai per detik, bingkai yang tertunda **tidak disalin**. `
 
 Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan tidak dilawan dua kali. Bila lensa menolak aliran 4:3 atau mengirimnya terlalu lambat, ukuran video biasa yang dipakai.
 
+**Uji kelancaran** (Pengaturan, saat di mode Video) mencoba beberapa cara menyusun kamera, GPU, dan perekam selama sekitar dua menit, menghitung gambar yang hilang dari berkas hasilnya, lalu menyimpan yang paling lancar. Daftar caranya ada di `UjiLancar.kt`. Baris pertamanya mengukur kamera tanpa beban apa pun, jadi terlihat apakah gambar hilang di kamera, di GPU, atau di perekam.
+
 Uji: `python3 alat/uji_stabil.py`.
 
 ## Sinematik

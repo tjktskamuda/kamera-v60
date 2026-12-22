@@ -138,10 +138,12 @@ data class PilihanVideo(val lebar: Int, val tinggi: Int, val fps: Int) {
 val PILIHAN_VIDEO = listOf(PilihanVideo(3840, 2160, 30), PilihanVideo(1920, 1080, 60), PilihanVideo(1920, 1080, 30))
 
 /** Pilihan terbaik yang didukung lensa dan tidak melebihi permintaan. */
-fun cocokkanVideo(didukung: List<PilihanVideo>, minta: PilihanVideo): PilihanVideo? =
-    didukung.filter { it.lebar <= minta.lebar && it.fps <= minta.fps }
-        .maxWithOrNull(compareBy({ it.lebar }, { it.fps }))
+fun cocokkanVideo(didukung: List<PilihanVideo>, minta: PilihanVideo): PilihanVideo? {
+    val fps = maxOf(minta.fps, 30) // 24 per detik memakai ukuran yang sama dengan 30
+    val v = didukung.filter { it.lebar <= minta.lebar && it.fps <= fps }.maxWithOrNull(compareBy({ it.lebar }, { it.fps }))
         ?: didukung.minByOrNull { it.lebar.toLong() * it.fps }
+    return if (minta.fps < 30) v?.copy(fps = minta.fps) else v
+}
 
 /** Mode Sinematik memakai 1080p 30 fps, yang didukung semua lensa V60. */
 val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)

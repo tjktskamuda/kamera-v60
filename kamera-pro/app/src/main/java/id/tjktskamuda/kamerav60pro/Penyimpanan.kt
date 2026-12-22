@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import android.media.MediaCodecInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.net.Uri
 import android.opengl.GLES30
@@ -220,7 +222,23 @@ class Perekam(ctx: Context, private val galeri: Galeri, p: PilihanVideo, hevc: B
         null
     }
 
-    private fun batal() {
+    /** Akhiri rekaman uji: kembalikan stempel waktu (mikrodetik) semua gambarnya, lalu buang berkasnya. */
+    fun selesaiUji(ctx: Context): LongArray? = try {
+        alat.stop()
+        val waktu = ArrayList<Long>()
+        val baca = MediaExtractor()
+        try {
+            ctx.contentResolver.openFileDescriptor(uri, "r")?.use { baca.setDataSource(it.fileDescriptor) }
+            (0 until baca.trackCount).firstOrNull { baca.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }?.let(baca::selectTrack)
+            while (baca.sampleTime >= 0) { waktu += baca.sampleTime; if (!baca.advance()) break }
+        } finally { baca.release() }
+        waktu.toLongArray()
+    } catch (e: Exception) {
+        Log.w("KameraPro", "Rekaman uji", e)
+        null
+    } finally { batal() }
+
+    fun batal() {
         alat.release()
         try { berkas.close() } catch (_: Exception) {}
         galeri.buang(uri)
