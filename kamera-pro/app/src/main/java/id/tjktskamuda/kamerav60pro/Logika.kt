@@ -203,3 +203,71 @@ fun labelDurasi(ms: Long): String {
     val d = ms / 1000
     return if (d >= 3600) "%d:%02d:%02d".format(d / 3600, d / 60 % 60, d % 60) else "%02d:%02d".format(d / 60, d % 60)
 }
+
+// ---- Penstabil video ----
+
+enum class Stabil(val label: String) { MATI("Mati"), STABIL("Stabil"), HORIZON("Kunci horizon") }
+
+/** Kunci horizon membutuhkan ruang di sekeliling gambar untuk berputar, jadi hasilnya 1080p. */
+val VIDEO_HORIZON = PilihanVideo(1920, 1080, 30)
+
+/** Tepi yang disisihkan supaya gambar bisa digeser melawan goyangan. */
+const val POTONG_STABIL = 1.15f
+/** Bagian sisi pendek gambar yang ditempati lingkaran putar pada kunci horizon. */
+const val LINGKARAN_HORIZON = 0.92f
+private const val DIAGONAL_16_9 = 18.357559f
+
+/**
+ * Ukuran penampung bingkai dan luas keluaran.
+ * [cara] 1 stabil, 2 kunci horizon. [lebar] x [tinggi] ukuran penampung (piksel, HP tegak).
+ * [luasX], [luasY] luas penampung dan [keluarX], [keluarY] luas keluaran, terhadap sisi panjang gambar lensa.
+ * [tunda] = banyaknya bingkai yang dilihat ke depan oleh rekaman.
+ */
+data class SusunanStabil(
+    val cara: Int, val lebar: Int, val tinggi: Int, val luasX: Float, val luasY: Float,
+    val keluarX: Float, val keluarY: Float, val tunda: Int, val fps: Int,
+)
+
+private fun genap(v: Float) = (v / 2).roundToInt() * 2
+
+/** @param rasio sisi pendek / sisi panjang aliran kamera, yang tersempit di antara semua lensa */
+fun susunStabil(cara: Stabil, v: PilihanVideo, rasio: Float, sinema: Boolean, hemat: Boolean = false): SusunanStabil {
+    val besar = if (hemat && !sinema) 0.75f else 1f // GPU kewalahan: simpan bingkai sedikit lebih kecil
+    val tunda = if (v.fps > 30) 16 else if (v.lebar >= 3840) 8 else 10
+    if (cara == Stabil.HORIZON && !sinema) {
+        val sisi = v.tinggi / 9f * DIAGONAL_16_9 / LINGKARAN_HORIZON * besar
+        val jari = rasio * LINGKARAN_HORIZON
+        return SusunanStabil(2, genap(sisi), genap(sisi), rasio, rasio, jari * 9 / DIAGONAL_16_9, jari * 16 / DIAGONAL_16_9, tunda, v.fps)
+    }
+    val lebarnya = if (sinema) 9f / 16 else rasio
+    val t = if (sinema) 2160f else minOf(3840f, v.lebar * POTONG_STABIL) * besar
+    return SusunanStabil(1, genap(t * lebarnya), genap(t), lebarnya, 1f, 9f / 16 / POTONG_STABIL, 1 / POTONG_STABIL, tunda, v.fps)
+}
+
+/** Ukuran aliran dari kamera. */
+data class Ukuran(val lebar: Int, val tinggi: Int)
+
+/**
+ * Aliran 4:3 memberi ruang gerak lebih lebar daripada 16:9. Mengembalikan null bila lensa tidak punya yang cukup rinci,
+ * sehingga ukuran video biasa yang dipakai. [tersedia] hanya berisi ukuran yang sanggup dikirim secepat video.
+ */
+fun aliranStabil(tersedia: List<Ukuran>, v: PilihanVideo, cara: Stabil, sinema: Boolean): Ukuran? {
+    val lebar43 = tersedia.filter { abs(it.lebar * 3f / (it.tinggi * 4f) - 1f) < 0.02f && it.lebar <= 4200 }
+    val butuh = when {
+        cara == Stabil.HORIZON && !sinema -> v.tinggi / 9f * DIAGONAL_16_9 / LINGKARAN_HORIZON * 4 / 3
+        sinema -> 2160f
+        else -> v.lebar * POTONG_STABIL
+    }
+    val pilih = lebar43.filter { it.lebar >= butuh * 0.99f }.minByOrNull { it.lebar } ?: lebar43.maxByOrNull { it.lebar } ?: return null
+    val paling = if (v.lebar >= 3840) 3600 else 1900
+    return pilih.takeIf { it.lebar >= paling }
+}
+
+/**
+ * Yang dilihat sebuah lensa: setengah luas pandang (tangen) tanpa zoom, arah baca sensor ([arahBaca]),
+ * dan apakah jamnya sama dengan jam sensor gerak.
+ */
+class Pandangan(val panjang: Float, val pendek: Float, val baca: Int, val depan: Boolean, val jamNyata: Boolean)
+
+/** Arah baca sensor pada gambar tegak: -1 bila baris pertama ada di kanan. */
+fun arahBaca(sudutSensor: Int, depan: Boolean): Int = if ((sudutSensor == 270) == depan) -1 else 1

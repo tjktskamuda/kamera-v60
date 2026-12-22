@@ -115,4 +115,36 @@ class LogikaTest {
         assertEquals(20, DAFTAR_FILTER.size)
         assertTrue(DAFTAR_FILTER.all { it.warna.size == 18 && it.dasar.size == 4 && it.campuran.size == 3 })
     }
+
+    @Test fun penampungPenstabil() {
+        val s = susunStabil(Stabil.STABIL, PilihanVideo(3840, 2160, 30), 0.75f, false)
+        assertEquals(3840, s.tinggi); assertEquals(2880, s.lebar); assertEquals(8, s.tunda)
+        assertEquals(9f / 16, s.keluarX / s.keluarY, 0.001f)
+        val h = susunStabil(Stabil.HORIZON, VIDEO_HORIZON, 0.75f, false)
+        assertEquals(h.lebar, h.tinggi)
+        // Pada sudut putar mana pun, sudut keluaran tetap di dalam gambar
+        assertTrue(kotlin.math.hypot(h.keluarX, h.keluarY) < h.luasX * 0.93f)
+        // Keluaran 1080p tidak perlu diperbesar
+        assertTrue(h.keluarY / h.luasY * h.tinggi >= 1919f)
+        // Sinematik tidak punya kunci horizon
+        assertEquals(1, susunStabil(Stabil.HORIZON, VIDEO_SINEMATIK, 0.75f, true).cara)
+    }
+
+    @Test fun aliranLuasUntukPenstabil() {
+        val v60 = listOf(Ukuran(4080, 3060), Ukuran(3840, 2160), Ukuran(3264, 2448), Ukuran(2560, 1920), Ukuran(1920, 1440), Ukuran(1920, 1080))
+        val k4 = PilihanVideo(3840, 2160, 30)
+        val hd = PilihanVideo(1920, 1080, 30)
+        assertEquals(Ukuran(4080, 3060), aliranStabil(v60, k4, Stabil.STABIL, false))
+        assertEquals(Ukuran(2560, 1920), aliranStabil(v60, hd, Stabil.STABIL, false))
+        assertEquals(Ukuran(3264, 2448), aliranStabil(v60, hd, Stabil.HORIZON, false))
+        // Tidak ada 4:3 yang cukup rinci: pakai ukuran video biasa
+        assertEquals(null, aliranStabil(listOf(Ukuran(1920, 1440), Ukuran(3840, 2160)), k4, Stabil.STABIL, false))
+        assertEquals(null, aliranStabil(listOf(Ukuran(1920, 1080)), hd, Stabil.STABIL, false))
+    }
+
+    @Test fun arahBacaSensor() {
+        assertEquals(-1, arahBaca(90, false))
+        assertEquals(-1, arahBaca(270, true))
+        assertEquals(1, arahBaca(270, false))
+    }
 }

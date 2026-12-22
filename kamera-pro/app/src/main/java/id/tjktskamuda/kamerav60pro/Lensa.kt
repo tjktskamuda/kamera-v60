@@ -42,6 +42,27 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
         }
     }
 
+    /** Semua ukuran yang sanggup dikirim secepat [fps]. */
+    private fun ukuranLancar(fps: Int) = layar.filter { s ->
+        (peta?.getOutputMinFrameDuration(SurfaceTexture::class.java, s) ?: Long.MAX_VALUE) <= 1_000_000_000L / fps + 200_000L
+    }.map { Ukuran(it.width, it.height) }
+
+    fun aliranStabil(v: PilihanVideo, cara: Stabil, sinema: Boolean) = aliranStabil(ukuranLancar(v.fps), v, cara, sinema)
+
+    /** Setengah luas pandang sensor (tangen) pada sisi panjang dan sisi pendek, tanpa zoom. */
+    val tanPanjang: Float
+    val tanPendek: Float
+    init {
+        val fisik = c[CC.SENSOR_INFO_PHYSICAL_SIZE]
+        val penuh = c[CC.SENSOR_INFO_PIXEL_ARRAY_SIZE]
+        val f = c[CC.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.minOrNull() ?: 0f
+        val sah = fisik != null && f > 0f && fisik.width > 0f && fisik.height > 0f
+        tanPanjang = if (sah) fisik!!.width * (if (penuh != null && penuh.width > 0) sensor.width().toFloat() / penuh.width else 1f) / 2 / f else 0.75f
+        tanPendek = if (sah) fisik!!.height * (if (penuh != null && penuh.height > 0) sensor.height().toFloat() / penuh.height else 1f) / 2 / f else 0.56f
+    }
+    /** Jam kamera sama dengan jam sensor gerak. */
+    val jamNyata = c[CC.SENSOR_INFO_TIMESTAMP_SOURCE] == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+
     val adaKilat = c[CC.FLASH_INFO_AVAILABLE] == true
     val adaOis = c[CC.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION]?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
     val modeFokus: Set<Int> = c[CC.CONTROL_AF_AVAILABLE_MODES]?.toSet().orEmpty()

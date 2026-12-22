@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
     private enum class Mode(val label: String) { FOTO("Foto"), VIDEO("Video"), SINEMATIK("Sinematik") }
-    private enum class Panel { TIDAK_ADA, FILTER, MANUAL, BUKAAN }
+    private enum class Panel { TIDAK_ADA, FILTER, MANUAL, BUKAAN, STABIL }
     private enum class Param(val nama: String) { EV("EV"), ISO("ISO"), RANA("Rana"), FOKUS("Fokus"), WB("WB") }
     private enum class Rasio(val label: String, val nilai: Float) { EMPAT_TIGA("4:3", 3f / 4), ENAM_BELAS("16:9", 9f / 16), SATU("1:1", 1f) }
 
@@ -59,6 +59,13 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val galeri by lazy { Galeri(applicationContext) }
     private val suara by lazy { MediaActionSound() }
     private val pengenal by lazy { Pengenal(applicationContext) }
+    private val buku by lazy {
+        object : BukuWarna {
+            override fun baca(kunci: String) = simpanan.getString(kunci, null)
+            override fun tulis(kunci: String, isi: String) = simpanan.edit().putString(kunci, isi).apply()
+        }
+    }
+    private val gerak by lazy { Gerak(applicationContext, buku) }
     private lateinit var mesin: MesinGambar
     private lateinit var kamera: Kamera
     private var daftar: DaftarLensa? = null
@@ -71,6 +78,14 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val video get() = mode != Mode.FOTO
     private val sinema get() = mode == Mode.SINEMATIK
     private var bukaan = 2.8f
+    private var stabil = Stabil.STABIL
+    private val aliranGagal = HashSet<String>() // lensa yang menolak aliran luas untuk penstabil
+    /** Penstabil yang benar-benar berlaku sekarang. */
+    private val stabilPakai get() = when {
+        !video || !gerak.ada -> Stabil.MATI
+        sinema && stabil == Stabil.HORIZON -> Stabil.STABIL
+        else -> stabil
+    }
     private var rekaman: PilihanVideo? = null // ukuran video yang sedang direkam
     private var belumSiap = 0
     private var depan = false
@@ -116,6 +131,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private lateinit var tKilat: TombolIkon
     private lateinit var tTimer: TombolIkon
     private lateinit var tRasio: TextView
+    private lateinit var tStabil: TombolIkon
     private lateinit var tSetelan: TombolIkon
     private lateinit var barLensa: FrameLayout
     private lateinit var tFilter: TombolIkon
@@ -144,11 +160,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
-        mesin = MesinGambar(pengenal) { ui.post { gambarMasuk() } }
-        kamera = Kamera(getSystemService(CameraManager::class.java), mesin, object : BukuWarna {
-            override fun baca(kunci: String) = simpanan.getString(kunci, null)
-            override fun tulis(kunci: String, isi: String) = simpanan.edit().putString(kunci, isi).apply()
-        }, this)
+        mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
+        kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
         bangun()
         window.insetsController?.apply {
@@ -165,6 +178,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         pilihanVideo = PILIHAN_VIDEO[simpanan.getInt("video", 0).coerceIn(0, 2)]
         kilat = Kilat.entries[simpanan.getInt("kilat", 0).coerceIn(0, 2)]
         bukaan = simpanan.getFloat("bukaan", 2.8f)
+        stabil = Stabil.entries[simpanan.getInt("stabil", Stabil.STABIL.ordinal).coerceIn(0, 2)]
         mesin.filter = filter
         mesin.kuat = kuat
         mesin.bukaan = bukaan
@@ -257,16 +271,30 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
         // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
-        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else pilihanVideo) else null
+        val st = stabilPakai
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo) else null
         if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
-        val k = Konfig(l, v, d.zoomDasar(l))
+        val aliran = if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
+        val k = Konfig(l, v, d.zoomDasar(l), st, aliran)
         val sama = k == konfig
         if (!sama) {
             if (!k.menyatu(konfig)) tutupTirai()
             bingkaiLalu = -1
             diamSejak = SystemClock.elapsedRealtime()
+            lajuDari = mesin.bingkaiMasuk
+            lajuSejak = diamSejak
         }
         mesin.modeSinema = sinema
+        // Semua lensa memakai bentuk yang sama supaya luas gambar tidak melompat saat lensa berganti
+        mesin.stabil = if (v == null || st == Stabil.MATI) null else {
+            val hasil = rekaman ?: videoHasil(l, v)
+            val lensa = if (depan) listOf(l) else listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE).mapNotNull(d::ambil)
+            Triple(st, hasil, lensa.minOf { x ->
+                val vx = cocokkanVideo(x.video, hasil) ?: hasil
+                aliranUntuk(x, vx, st)?.let { it.tinggi.toFloat() / it.lebar } ?: (vx.tinggi.toFloat() / vx.lebar)
+            })
+        }
+        gerak.nyalakan(st != Stabil.MATI)
         if (konfig?.lensa !== l) {
             sentuhan.hapusFokus()
             setelan = setelan.copy(fokus = null)
@@ -279,6 +307,20 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             segarkanKeping()
             tManual.menyala = panel == Panel.MANUAL || manualAktif()
         } else segarkan()
+    }
+
+    /** Ukuran video yang akan direkam. Mulai dari 0,6× tetap memakai pilihan pengguna, supaya pindah ke 1× atau 3× tidak turun mutu. */
+    private fun videoHasil(l: Lensa, v: PilihanVideo): PilihanVideo =
+        if (sinema || l.depan || stabilPakai == Stabil.HORIZON) v
+        else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) } ?: v
+
+    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil) = if (l.id in aliranGagal) null else l.aliranStabil(v, st, sinema)
+
+    override fun aliranDitolak(lensa: Lensa) = diUi {
+        Log.w("KameraPro", "Lensa ${lensa.id} menolak aliran penstabil, memakai ukuran biasa")
+        aliranGagal += lensa.id
+        konfig = null
+        if (tampil) terapkan()
     }
 
     private fun gambarMasuk() {
@@ -301,12 +343,35 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val l = konfig?.lensa ?: return
             val kini = SystemClock.elapsedRealtime()
             val jumlah = mesin.bingkaiMasuk
+            if (periksaLaju(l, jumlah, kini)) return
             if (!mesin.menjawab() || jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
             if (kini - diamSejak < 4000) return
             Log.w("KameraPro", "Lensa ${l.id} diam")
             kamera.lepas()
+            if (konfig?.aliran != null) { aliranDitolak(l); diamSejak = kini; return }
             kameraGagal(l, "Kamera tidak mengirim gambar", l.peran == Peran.UTAMA || l.depan)
         }
+    }
+
+    private var lajuDari = 0
+    private var lajuSejak = 0L
+
+    /** Lensa yang mengirim aliran luas terlalu lambat dikembalikan ke ukuran biasa. True bila baru saja diganti. */
+    private fun periksaLaju(l: Lensa, jumlah: Int, kini: Long): Boolean {
+        val k = konfig
+        val fps = k?.video?.fps
+        if (k?.aliran == null || fps == null || merekam || rana.sibuk || jumlah < lajuDari || kamera.pantauan.rana > 1_100_000_000L / fps || mesin.gpuSibuk) {
+            lajuDari = jumlah; lajuSejak = kini
+            return false
+        }
+        if (kini - lajuSejak < 4000) return false
+        val laju = (jumlah - lajuDari) * 1000f / (kini - lajuSejak)
+        lajuDari = jumlah
+        lajuSejak = kini
+        if (laju < 5f || laju > fps * 0.75f) return false // di bawah 5 berarti lensanya diam, urusan pengawas
+        Log.w("KameraPro", "Aliran ${k.aliran} hanya $laju bingkai/detik")
+        aliranDitolak(l)
+        return true
     }
 
     private val ulangKamera = Runnable { if (tampil) terapkan() }
@@ -359,9 +424,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun sentuh(x: Float, y: Float, kunci: Boolean) {
         val l = lensaKini() ?: return
-        val aliran = konfig?.video?.let { it.tinggi.toFloat() / it.lebar } ?: (l.pratinjau.height.toFloat() / l.pratinjau.width)
-        val (sx, sy) = titikSensor(x, y, l.sudutSensor, l.depan, aliran, batas[2].toFloat() / batas[3],
-            l.sensor.height().toFloat() / l.sensor.width())
+        val aliran = konfig?.aliran?.let { it.tinggi.toFloat() / it.lebar } ?: konfig?.video?.let { it.tinggi.toFloat() / it.lebar }
+            ?: (l.pratinjau.height.toFloat() / l.pratinjau.width)
+        // Bila distabilkan, gambar di layar sudah digeser dan diputar; cari dulu letak aslinya pada gambar lensa
+        val asli = mesin.keLensa(x, y)
+        val (sx, sy) = titikSensor(asli?.first ?: x, asli?.second ?: y, l.sudutSensor, l.depan, aliran,
+            if (asli != null) aliran else batas[2].toFloat() / batas[3], l.sensor.height().toFloat() / l.sensor.width())
         if (evGeser) { evGeser = false; setelan = setelan.copy(ev = 0); terapkan() }
         kamera.fokusKe(sx, sy, kunci)
         ui.removeCallbacks(lepasOtomatis)
@@ -369,9 +437,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (sinema) {
             // Ketuk apa saja: fokus berpindah ke sana dan mengikutinya. Ketuk objek yang sama lagi: kembali otomatis.
             val f = pengenal.keadaan
-            val lagi = f.memilih && kotlin.math.hypot((x - f.x) * batas[2], (y - f.y) * batas[3]) < dp(40f)
+            val (fx, fy) = mesin.keLayar(f.x, f.y)
+            val lagi = f.memilih && kotlin.math.hypot((x - fx) * batas[2], (y - fy) * batas[3]) < dp(40f)
             if (lagi) { pengenal.otomatis(); lepasFokus(); beriPesan("Fokus otomatis", 1200) }
-            else { pengenal.pilih(x, y); sentuhan.terang("Mengikuti"); ui.removeCallbacks(ikutiFokus); ui.postDelayed(ikutiFokus, 350) }
+            else { mesin.keAnalisis(x, y).let { (u, v) -> pengenal.pilih(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }; sentuhan.terang("Mengikuti"); ui.removeCallbacks(ikutiFokus); ui.postDelayed(ikutiFokus, 350) }
         }
     }
 
@@ -382,7 +451,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         override fun run() {
             val f = pengenal.keadaan
             if (!sinema || !tampil || !f.memilih) { sentuhan.lacak(-1f, -1f); return }
-            sentuhan.lacak(f.x, f.y)
+            mesin.keLayar(f.x, f.y).let { (u, v) -> sentuhan.lacak(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }
             ui.postDelayed(this, 33)
         }
     }
@@ -473,10 +542,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private fun mulaiMerekam() {
         val k = konfig ?: return
-        val p = k.video?.let { v ->
-            // Mulai dari 0,6× tetap memakai resolusi pilihan, supaya pindah ke 1× atau 3× tidak turun mutu.
-            if (sinema || k.lensa.depan) v else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) } ?: v
-        } ?: return
+        val p = k.video?.let { videoHasil(k.lensa, it) } ?: return
         if (rana.sibuk) return
         rana.sibuk = true
         val adaSuara = punyaIzin(Manifest.permission.RECORD_AUDIO)
@@ -555,7 +621,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         sentuhan.lacak(-1f, -1f)
         if (sinema) { pengenal.ulang(); pengenal.siapkan() }
         belumSiap = 0
-        if (panel == Panel.BUKAAN) bukaPanel(Panel.TIDAK_ADA)
+        if (panel == Panel.BUKAAN || panel == Panel.STABIL) bukaPanel(Panel.TIDAK_ADA)
         terapkan()
     }
 
@@ -606,6 +672,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun gantiRasio() {
         if (sinema) tukarPanel(Panel.BUKAAN)
         else if (video) {
+            if (stabilPakai == Stabil.HORIZON) { beriPesan("Kunci horizon merekam 1080p, karena gambarnya butuh ruang untuk berputar."); return }
             val didukung = lensaKini()?.video.orEmpty()
             val pilihan = PILIHAN_VIDEO.filter { it in didukung }
             if (pilihan.size < 2) { beriPesan("Lensa ini hanya mendukung ${konfig?.video?.label}."); return }
@@ -678,7 +745,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private fun putarIkon() {
         val target = -sudutHp.toFloat()
-        for (v in listOf(tKilat, tTimer, tSetelan, tFilter, tManual, tBalik)) putarkan(v.putaran, target) { v.putaran = it }
+        for (v in listOf(tKilat, tTimer, tStabil, tSetelan, tFilter, tManual, tBalik)) putarkan(v.putaran, target) { v.putaran = it }
         aturArahRasio()
         for (v in listOf(tGaleri, angkaJeda) + (0 until keping.childCount).map { keping.getChildAt(it) })
             putarkan(v.rotation, target) { v.rotation = it }
@@ -732,10 +799,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             isFocusable = true
             setOnClickListener { gantiRasio() }
         }
+        tStabil = TombolIkon(this, R.drawable.ic_stabil, "Penstabil").apply { setOnClickListener { tukarPanel(Panel.STABIL) } }
         tSetelan = TombolIkon(this, R.drawable.ic_setelan, "Pengaturan").apply { setOnClickListener { bukaLembar() } }
         barAtas = LinearLayout(this).apply {
             setPadding(dp(8), 0, dp(8), 0)
-            for (v in listOf(tKilat, tTimer, tRasio, tSetelan)) addView(v, lp(0, MATCH_PARENT, 1f))
+            for (v in listOf(tKilat, tTimer, tRasio, tStabil, tSetelan)) addView(v, lp(0, MATCH_PARENT, 1f))
         }
         akar.addView(barAtas)
 
@@ -951,13 +1019,18 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tTimer.visibility = if (video) View.GONE else View.VISIBLE
         tTimer.menyala = jeda > 0
         tTimer.tanda = if (jeda > 0) jeda.toString() else null
+        tStabil.visibility = if (!video || !gerak.ada || merekam) View.GONE else View.VISIBLE
+        tStabil.menyala = stabilPakai != Stabil.MATI
+        tStabil.ikon(when (stabilPakai) { Stabil.MATI -> R.drawable.ic_stabil_mati; Stabil.STABIL -> R.drawable.ic_stabil; Stabil.HORIZON -> R.drawable.ic_horizon })
+        tStabil.contentDescription = "Penstabil: ${stabilPakai.label}"
         tRasio.text = if (sinema) "ƒ ${desimal(bukaan)}" else if (video) (k ?: pilihanVideo).label else rasio.label
         tRasio.setTextColor(if (sinema && panel == Panel.BUKAAN) Warna.AMBER else Warna.PUTIH)
         if (!sinema) petunjuk.visibility = View.GONE
         tRasio.contentDescription = if (sinema) "Bukaan ${tRasio.text}, atur kekuatan blur" else if (video) "Resolusi video ${tRasio.text}" else "Rasio foto ${tRasio.text}"
         aturArahRasio()
         tRasio.visibility = if (merekam && !sinema) View.INVISIBLE else View.VISIBLE
-        tSetelan.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
+        // Saat merekam Sinematik, bukaan tetap bisa diatur; ia bergeser ke kanan supaya tidak tertutup lencana
+        tSetelan.visibility = if (merekam) (if (sinema) View.GONE else View.INVISIBLE) else View.VISIBLE
         lencanaRekam.visibility = if (merekam) View.VISIBLE else View.GONE
 
         tFilter.menyala = panel == Panel.FILTER || filter.id != "none"
@@ -1021,6 +1094,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             Panel.FILTER -> { bangunFilter(); ui.post(contohBerkala) }
             Panel.MANUAL -> bangunManual()
             Panel.BUKAAN -> bangunBukaan()
+            Panel.STABIL -> bangunStabil()
         }
         barPanel.visibility = if (p == Panel.TIDAK_ADA) View.GONE else View.VISIBLE
         segarkan()
@@ -1121,6 +1195,37 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         barPanel.addView(ket, lp(MATCH_PARENT, WRAP_CONTENT))
         barPanel.addView(geser, lp(MATCH_PARENT, dp(50)))
         tulis()
+    }
+
+    private fun bangunStabil() {
+        barPanel.removeAllViews()
+        val pilihan = if (sinema) listOf(Stabil.MATI, Stabil.STABIL) else Stabil.entries
+        val baris = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(10)) }
+        for (s in pilihan) baris.addView(teks(14f, if (s == stabilPakai) Color.BLACK else Warna.PUTIH).apply {
+            text = s.label
+            gravity = Gravity.CENTER
+            isSelected = s == stabilPakai
+            background = kotak(if (s == stabilPakai) Warna.PUTIH else Warna.KEPING, 20)
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            setOnClickListener {
+                if (merekam) return@setOnClickListener
+                stabil = s
+                simpanan.edit().putInt("stabil", s.ordinal).apply()
+                terapkan()
+                bangunStabil()
+            }
+        }, lp(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) })
+        barPanel.addView(baris, lp(MATCH_PARENT, WRAP_CONTENT))
+        barPanel.addView(teks(12f, Warna.REDUP, false).apply {
+            text = when (stabilPakai) {
+                Stabil.MATI -> "Gambar paling luas, tetapi goyangan tangan ikut terekam"
+                Stabil.STABIL -> "Meredam goyangan tangan dan langkah kaki"
+                Stabil.HORIZON -> "Selalu tegak walau HP diputar. Pakai 0,6× agar lebih luas"
+            }
+            gravity = Gravity.CENTER
+            setPadding(dp(16), 0, dp(16), dp(14))
+        }, lp(MATCH_PARENT, WRAP_CONTENT))
+        aturTata()
     }
 
     private fun manualAktif() = setelan.iso != null || setelan.rana != null || setelan.fokus != null ||
@@ -1308,7 +1413,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         }
         isi.addView(teks(13f, Warna.REDUP, false).apply {
             text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}" +
-                if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else ""
+                (if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else "") +
+                (konfig?.let { k -> mesin.catatanStabil(k.lensa.id)?.let { "\n$it, aliran ${k.aliran?.let { a -> "${a.lebar} x ${a.tinggi}" } ?: "biasa"}" } } ?: "")
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })

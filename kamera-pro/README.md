@@ -26,6 +26,20 @@ Ketiga lensa punya sensor dan pengolah gambar sendiri, sehingga terang dan ronan
 - Terangnya disamakan lewat hitungan, bukan dengan menaikkan pajanan sensor, karena cara itu memotong warna yang sudah terang.
 - Bila cahaya berubah jauh sejak diukur, pengaruhnya memudar sampai lensa diganti lagi.
 
+## Penstabil video
+
+Android tidak menyediakan penstabil video untuk lensa V60, jadi aplikasi ini membuatnya sendiri. Berlaku di mode Video dan Sinematik.
+
+1. `Penstabil.kt` membaca giroskop sekitar 400 kali per detik. `cpp/stabil.cpp` mengubahnya menjadi arah HP pada saat tiap baris gambar dibaca, sehingga gambar tidak meliuk seperti agar-agar.
+2. Lensa mengirim gambar 4:3 yang lebih luas daripada hasilnya, supaya ada ruang untuk digeser melawan goyangan.
+3. Rekaman tertunda 8 sampai 10 bingkai di GPU. Jalur kamera khayal jadi tahu gerakan yang akan datang, sehingga awal dan akhir gerakan tidak menyentak. Tampilan di layar tidak ditunda.
+4. Gerakan yang tidak terbaca giroskop (langkah kaki, penstabil optik) diukur dengan membandingkan gambar berurutan. Dari situ juga dipelajari selisih jam kamera dan giroskop serta panjang fokus tiap lensa, lalu diingat.
+5. **Kunci horizon** menahan sisi atas gambar tetap ke atas menurut gravitasi, bebas diputar 360 derajat. Gambarnya dipotong lebih sempit dan direkam 1080p.
+
+Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan tidak dilawan dua kali. Bila lensa menolak aliran 4:3 atau mengirimnya terlalu lambat, ukuran video biasa yang dipakai.
+
+Uji: `python3 alat/uji_stabil.py`.
+
 ## Sinematik
 
 Berjalan pada 1080p 30 fps di semua lensa, seluruhnya di HP.

@@ -150,7 +150,7 @@ void main(){
   o = vec4(c/16.0, 1.0);
 }"""
 private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
-    NILAI + WARNA + """
+    NILAI + WARNA + KELUAR + """
 void main(){
   vec2 s = vP;
   if (uCermin > 0.5) s.x = 1.0 - s.x;
@@ -160,7 +160,7 @@ void main(){
     c = mix(c, texture(uBlur, s).rgb, t);
   }
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
-  o = vec4(c, 1.0);
+  o = keluar(c, 1.0);
 }"""
 
 private fun <T> malas(buat: () -> T) = lazy(LazyThreadSafetyMode.NONE, buat)
@@ -172,10 +172,13 @@ private fun <T> malas(buat: () -> T) = lazy(LazyThreadSafetyMode.NONE, buat)
  */
 class Sinematik {
     class Slot {
-        val gambar by malas { Kanvas(1080, 1920, tingkat = 5) }
+        val gambar by malas { Kanvas(1216, 2160, tingkat = 5) }
         val analisis = Pengenal.Bingkai()
         var waktu = 0L
         var bebas = true
+        /** Letak bingkai ini untuk [Penstabil], atau null bila penstabil mati. */
+        var letak: Penstabil.Letak? = null
+        val kecil: java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
     }
 
     private val slot = List(4) { Slot() }
@@ -308,7 +311,7 @@ class Sinematik {
     }
 
     /** Gambar bingkai yang terakhir di-[proses]. */
-    fun gambar(arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float) {
+    fun gambar(arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, yuv: Int = 0) {
         val s = terakhir ?: return
         pGabung.mulai(lebar, tinggi, arah)
         pGabung.tekstur(0, s.gambar.tekstur, "uGambar")
@@ -318,6 +321,7 @@ class Sinematik {
         val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
         GLES30.glUniform1f(pGabung.u("uCermin"), if (cermin) 1f else 0f)
+        GLES30.glUniform1i(pGabung.u("uYuv"), yuv)
         pGabung.ukuran(lebar, tinggi, arah)
         pGabung.filter(filter, kuat, waktu)
         pGabung.lukis()

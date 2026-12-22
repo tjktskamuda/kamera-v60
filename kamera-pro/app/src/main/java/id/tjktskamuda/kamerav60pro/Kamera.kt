@@ -13,6 +13,7 @@ import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -26,7 +27,11 @@ import kotlin.math.roundToInt
 enum class Kilat { MATI, OTOMATIS, NYALA }
 
 /** Susunan aliran kamera. Berubah berarti sesi kamera dibuat ulang. */
-data class Konfig(val lensa: Lensa, val video: PilihanVideo?, val zoomDasar: Float) {
+data class Konfig(
+    val lensa: Lensa, val video: PilihanVideo?, val zoomDasar: Float,
+    /** Untuk video yang distabilkan, kamera mengirim gambar yang lebih luas daripada hasilnya. */
+    val stabil: Stabil = Stabil.MATI, val aliran: Ukuran? = null,
+) {
     /** Dari susunan ini ke [lain] gambarnya bisa menyatu halus (sama-sama belakang, sama-sama foto atau video). */
     fun menyatu(lain: Konfig?) = lain != null && !lensa.depan && !lain.lensa.depan && (video == null) == (lain.video == null)
 }
@@ -50,6 +55,8 @@ interface PendengarKamera {
     fun foto(jpeg: ByteArray)
     fun fotoGagal()
     fun fokusSelesai(tepat: Boolean)
+    /** Lensa tidak sanggup mengirim [Konfig.aliran]; coba lagi dengan ukuran biasa. */
+    fun aliranDitolak(lensa: Lensa)
 }
 
 /** Ingatan koreksi warna tiap lensa, supaya sudah mendekati benar sebelum sempat diukur lagi. */
@@ -299,7 +306,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         setelanBaru?.let { setelan = it }
         setelanBaru = null
         try {
-            val ukuran = t.video?.let { Size(it.lebar, it.tinggi) } ?: t.lensa.pratinjau
+            val ukuran = t.aliran?.let { Size(it.lebar, it.tinggi) } ?: t.video?.let { Size(it.lebar, it.tinggi) } ?: t.lensa.pratinjau
             val menyatu = t.menyatu(sebelumnya)
             val patokan = t.lensa.peran == Peran.UTAMA
             // Pajanan lensa lama menunjukkan seberapa gelap adegannya, dihitung menurut lensa utama
@@ -311,11 +318,16 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             val ingat = if (patokan || t.lensa.depan) null else catatan(t.lensa.id, gelapMasuk)
             menungguCocok = menyatu
             saatCocok = null
-            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL)
+            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL,
+                Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek, arahBaca(t.lensa.sudutSensor, t.lensa.depan), t.lensa.depan, t.lensa.jamNyata))
             if (menyatu) h.postDelayed({ if (aktif === t) menungguCocok = false }, 5000)
             sebelumnya = t
             permukaan = s
-            val keluaran = arrayListOf(OutputConfiguration(s))
+            val keluaran = arrayListOf(OutputConfiguration(s).apply {
+                // Penstabil butuh saat pajanan yang sebenarnya, bukan waktu tayang yang sudah dirapikan sistem
+                if (Build.VERSION.SDK_INT >= 33) timestampBase = OutputConfiguration.TIMESTAMP_BASE_SENSOR
+                if (Build.VERSION.SDK_INT >= 34) isReadoutTimestampEnabled = false
+            })
             if (t.video == null) {
                 val r = ImageReader.newInstance(t.lensa.foto.width, t.lensa.foto.height, ImageFormat.JPEG, 2)
                 r.setOnImageAvailableListener({ terimaFoto(it) }, h)
@@ -336,7 +348,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                     override fun onConfigureFailed(x: CameraCaptureSession) {
                         sibuk = false
                         tujuan = null
-                        dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+                        if (t.aliran != null) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
                     }
                 })
             awal?.let { susunan.sessionParameters = it.build() }
@@ -345,7 +357,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             Log.w(TAG, "Menyusun sesi ${t.lensa.id}", e)
             sibuk = false
             tujuan = null
-            dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+            if (t.aliran != null) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
         }
     }
 
@@ -375,7 +387,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val daerah = titik?.let { arrayOf(it) }
         b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
         b.set(CaptureRequest.CONTROL_ZOOM_RATIO, s.zoom.coerceIn(l.rentangZoom.lower, l.rentangZoom.upper))
-        if (l.adaOis) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
+        // OIS menggeser lensa tanpa memberi tahu, sehingga goyangan yang sudah dilawannya akan dilawan dua kali
+        if (l.adaOis) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+            if (k.stabil == Stabil.MATI) CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON else CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF)
         if (s.wb in l.modeWb) b.set(CaptureRequest.CONTROL_AWB_MODE, s.wb)
 
         k.video?.let { v ->
@@ -493,6 +507,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             hasil.get(CaptureResult.SENSOR_TIMESTAMP)?.let { t ->
                 hasil.get(CaptureResult.CONTROL_ZOOM_RATIO)?.let { z -> mesin.catatZoom(t, z) }
             }
+            mesin.catatBaca(hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L, hasil.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) ?: 0L)
             pantauan = Pantauan(
                 hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: pantauan.iso,
                 hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,

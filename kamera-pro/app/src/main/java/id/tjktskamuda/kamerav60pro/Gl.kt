@@ -62,11 +62,20 @@ vec3 applyLook(vec3 c, vec2 uv, vec2 px){
   return clamp(o, 0.0, 1.0);
 }"""
 
+/** Keluaran shader: 0 = gambar biasa, 1 = terang saja, 2 = warna saja, untuk disimpan hemat oleh [Penstabil]. */
+const val KELUAR = """
+uniform int uYuv;
+vec4 keluar(vec3 c, float alfa){
+  if (uYuv == 0) return vec4(c, alfa);
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return uYuv == 1 ? vec4(y, 0.0, 0.0, alfa) : vec4((c.b - y)/1.8556 + 0.50196, (c.r - y)/1.5748 + 0.50196, 0.0, alfa);
+}"""
+
 private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5;
   if (uCermin > 0.5) s.x = 1.0 - s.x;
@@ -74,7 +83,7 @@ void main(){
   // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
   vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l));
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
-  o = vec4(c, uAlfa);
+  o = keluar(c, uAlfa);
 }"""
 
 /** Konteks EGL sederhana untuk satu utas. */
@@ -194,7 +203,7 @@ open class Program(fragmen: String) {
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL,
+        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
@@ -203,6 +212,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
         GLES30.glUniform1f(u("uCermin"), if (cermin) 1f else 0f)
         GLES30.glUniform1f(u("uAlfa"), alfa)
         GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)
+        GLES30.glUniform1i(u("uYuv"), yuv)
         ukuran(lebar, tinggi, arah)
         filter(filter, kuat, waktu)
         if (alfa < 1f) {
@@ -251,6 +261,11 @@ class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tin
     }
 
     fun pasang() = GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+
+    fun hapus() {
+        GLES30.glDeleteFramebuffers(1, fbo, 0)
+        GLES30.glDeleteTextures(id.size, id, 0)
+    }
 
     /** Siapkan versi-versi kecil setelah selesai digambari. */
     fun mip() {
