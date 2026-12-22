@@ -244,6 +244,30 @@ fun susunStabil(cara: Stabil, v: PilihanVideo, rasio: Float, sinema: Boolean, he
     return SusunanStabil(1, genap(t * lebarnya), genap(t), lebarnya, 1f, 9f / 16 / POTONG_STABIL, 1 / POTONG_STABIL, tunda, v.fps)
 }
 
+/**
+ * Matriks (kolom demi kolom) dari titik pada gambar tegak (0..1, nol di kiri bawah, kamera depan seperti cermin)
+ * ke titik pada buffer sensor. SurfaceTexture memberikannya sendiri, sedangkan ImageReader tidak.
+ * [kiri], [atas], [lebar], [tinggi] = bagian buffer yang berisi gambar, 0..1.
+ */
+fun matriksSensor(sudutSensor: Int, depan: Boolean, kiri: Float = 0f, atas: Float = 0f, lebar: Float = 1f, tinggi: Float = 1f): FloatArray {
+    // Kolom dan baris pada gambar tegak dihitung dari kiri atas: X = x0 + xs * sx, Y = 1 - sy
+    val x0 = if (depan) 1f else 0f
+    val xs = if (depan) -1f else 1f
+    // u = u0 + ux * sx + uy * sy, demikian juga v
+    val (u, v) = when ((sudutSensor % 360 + 360) % 360) {
+        90 -> floatArrayOf(1f, 0f, -1f) to floatArrayOf(1f - x0, -xs, 0f)
+        180 -> floatArrayOf(1f - x0, -xs, 0f) to floatArrayOf(0f, 0f, 1f)
+        270 -> floatArrayOf(0f, 0f, 1f) to floatArrayOf(x0, xs, 0f)
+        else -> floatArrayOf(x0, xs, 0f) to floatArrayOf(1f, 0f, -1f)
+    }
+    return floatArrayOf(
+        u[1] * lebar, v[1] * tinggi, 0f, 0f,
+        u[2] * lebar, v[2] * tinggi, 0f, 0f,
+        0f, 0f, 1f, 0f,
+        kiri + u[0] * lebar, atas + v[0] * tinggi, 0f, 1f,
+    )
+}
+
 /** Ukuran aliran dari kamera. */
 data class Ukuran(val lebar: Int, val tinggi: Int)
 
@@ -265,9 +289,9 @@ fun aliranStabil(tersedia: List<Ukuran>, v: PilihanVideo, cara: Stabil, sinema: 
 
 /**
  * Yang dilihat sebuah lensa: setengah luas pandang (tangen) tanpa zoom, arah baca sensor ([arahBaca]),
- * dan apakah jamnya sama dengan jam sensor gerak.
+ * apakah jamnya sama dengan jam sensor gerak, dan matriks dari gambar tegak ke buffer sensor ([matriksSensor]).
  */
-class Pandangan(val panjang: Float, val pendek: Float, val baca: Int, val depan: Boolean, val jamNyata: Boolean)
+class Pandangan(val panjang: Float, val pendek: Float, val baca: Int, val depan: Boolean, val jamNyata: Boolean, val matriks: FloatArray)
 
 /** Arah baca sensor pada gambar tegak: -1 bila baris pertama ada di kanan. */
 fun arahBaca(sudutSensor: Int, depan: Boolean): Int = if ((sudutSensor == 270) == depan) -1 else 1

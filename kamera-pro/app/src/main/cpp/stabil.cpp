@@ -82,6 +82,7 @@ struct Bingkai {
     float hx = 1, hy = 1;  // luas penampung
     float lx = 1, ly = 1;  // luas yang benar-benar berisi gambar
     float sensor = 0.4f;   // setengah sisi pendek sensor, bertanda menurut arah baca
+    float sensorAsli = 0.4f; // sebelum dikoreksi panjang fokusnya
     float sisi = -1;
     float ox = 0, oy = 0;  // geseran gambar yang tidak terbaca giroskop (penstabil lensa, langkah kaki)
     int lensa = 0;
@@ -193,6 +194,7 @@ struct Stabil {
     void tambah(Bingkai b) {
         std::lock_guard<std::mutex> k(kunci);
         float s = 1 / skala[b.lensa & 15];
+        b.sensorAsli = b.sensor;
         b.hx *= s; b.hy *= s; b.lx *= s; b.ly *= s; b.sensor *= s;
         b.ox = sisaX; b.oy = sisaY;
         cincin[b.id % NB] = b;
@@ -324,7 +326,7 @@ struct Stabil {
         Q r = arah(t);
         if (cara == 0) { j.ada = false; isi(b, r, ax, ay, h); for (auto& m : h.m) m = matriks(Q{}); return true; }
         bool horizon = cara == 2;
-        double dt = jepit(float(tj - j.t), 0.004f, 0.2f);
+        double dt = jepit(float(tj - j.t), 0.004f, 0.5f);
         bool baru = !j.ada || j.cara != cara || std::fabs(tj - j.t) > 0.5;
         if (baru) j.miring = sasaranMiring;
         else {
@@ -337,7 +339,11 @@ struct Stabil {
         Q putarMiring = dariPutaran({0, 0, j.miring});
         auto khayal = [&](const Q& q) { return horizon ? (q * putarMiring).normal() : q; };
         if (baru) j.v = s;
-        else {
+        // Bingkai yang hilang tidak boleh mengubah jalur: selangnya ditempuh selangkah demi selangkah, seolah semua
+        // bingkai ada. Kalau tidak, gambar melompat setiap kali ada yang hilang lalu tertahan sesudahnya.
+        else for (int banyak = std::max(1, (int) std::lround(dt * 30)), i = 1; i <= banyak; i++) {
+            const double langkah = dt / banyak;
+            const Q s = rata(tj - (banyak - i) * langkah, depan, lebar, horizon, j.miring);
             // Selama kamera khayal masih jauh dari batas, ia nyaris diam seperti di atas tripod. Makin dekat
             // ke batas, makin ia mengikuti. Ukurannya memakai arah yang sudah halus supaya tidak ikut bergetar.
             Hasil a;
@@ -350,20 +356,32 @@ struct Stabil {
             float dasar = horizon ? 0 : pakai(a, b);
             float n = jepit((kini - dasar) / std::max(0.02f, 1 - dasar), 0.f, 1.f);
             double k = 0.012 + 0.988 * std::pow(halus(0.02f, 0.85f, n), 1.6);
-            k = 1 - std::pow(1 - k, dt * 30);
+            k = 1 - std::pow(1 - k, langkah * 30);
             j.v = antara(j.v, s, k);
+            if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
         }
-        if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
+        if (baru && horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
 
         // Goyangan yang lebih besar daripada ruang geraknya: ikutkan sebagian gerakan asli secara merata, bukan
         // dipotong di puncaknya. Untuk rekaman, kebutuhannya sudah terlihat sebelum terjadi.
         float ikut;
         if (depan > 0.2) {
-            constexpr int W = 7; // bingkai
+            constexpr int W = 7; // langkah 1/30 detik, bukan bingkai, supaya bingkai yang hilang tidak menggeser jendelanya
             float perlu[4 * W + 1];
             for (int k = -2 * W; k <= 2 * W; k++) {
-                const Bingkai* c = cari(id + k);
-                perlu[k + 2 * W] = c && std::fabs(c->tampil - b.tampil) < 1 ? butuh(*c, j, horizon, depan - k / 30.0, ax, ay) : 0;
+                const double x = b.tampil + k / 30.0;
+                const Bingkai* c = nullptr;
+                for (int64_t i = std::max<int64_t>(0, id - NB / 2); i <= akhirId && i < id + NB / 2; i++) {
+                    const Bingkai* p = cari(i);
+                    if (p && (!c || std::fabs(p->tampil - x) < std::fabs(c->tampil - x))) c = p;
+                }
+                perlu[k + 2 * W] = 0;
+                if (!c || std::fabs(c->tampil - x) > 0.12) continue;
+                Bingkai d = *c; // luas gambar bingkai terdekat, pada saat yang diminta
+                d.id = -9; // tanpa tetangga
+                d.t += x - c->tampil;
+                d.tampil = x;
+                perlu[k + 2 * W] = butuh(d, j, horizon, depan - k / 30.0, ax, ay);
             }
             ikut = 0;
             for (int k = -W; k <= W; k++) ikut += *std::max_element(perlu + k + W, perlu + k + 3 * W + 1);
@@ -420,6 +438,7 @@ struct Stabil {
     // Giroskop tidak tahu gerakan penstabil lensa (OIS) dan gerakan maju-mundur saat berjalan. Sisa itu
     // diukur dengan membandingkan dua gambar kecil berurutan yang sudah dikoreksi putarannya.
 
+    std::mutex kunciUkur; // hanya untuk pengukuran, supaya giroskop dan GPU tidak ikut menunggu
     std::vector<float> kini = std::vector<float>(CN), lalu = std::vector<float>(CN), kerja = std::vector<float>(CN);
     double tLalu = 0;
     float cxLalu = 0, cyLalu = 0;
@@ -450,13 +469,35 @@ struct Stabil {
     }
 
     /**
+     * Ukur bingkai yang sudah masuk lewat [tambah]. Boleh terlambat dan dari utas lain: rekaman baru
+     * memakainya beberapa bingkai kemudian.
+     */
+    void ukurNanti(int64_t id, const uint8_t* rgba, float cx, float cy) {
+        Bingkai b;
+        {
+            std::lock_guard<std::mutex> k(kunci);
+            const Bingkai* p = cari(id);
+            if (!p) return;
+            b = *p;
+            b.sensor = p->sensorAsli;
+        }
+        ukur(rgba, b, cx, cy);
+        std::lock_guard<std::mutex> k(kunci);
+        for (int64_t i = std::max(id, akhirId - NB + 1); i <= akhirId; i++) {
+            Bingkai& p = cincin[i % NB];
+            if (p.id == i && p.lensa == b.lensa) { p.ox = sisaX; p.oy = sisaY; } // yang lebih baru memakai ini sampai diukur sendiri
+        }
+    }
+
+    /**
      * Gambar kecil CL x CT (baris pertama = atas) seluas (cx, cy) tangen. Dipanggil sebelum [tambah] untuk
      * bingkai yang sama; [b] berisi waktu dan arah bacanya.
      */
     void ukur(const uint8_t* rgba, const Bingkai& asal, float cx, float cy) {
-        std::lock_guard<std::mutex> kk(kunci);
+        std::lock_guard<std::mutex> ku(kunciUkur);
         std::swap(kini, lalu);
         tajamkan(rgba, kini);
+        std::unique_lock<std::mutex> kk(kunci);
         Bingkai b = asal;
         float s = 1 / skala[b.lensa & 15];
         cx *= s; cy *= s; b.sensor *= s;
@@ -483,7 +524,9 @@ struct Stabil {
                 }
             }
             float dx = 0, dy = 0, yakin = 0, bintik = 0, setuju = 0;
+            kk.unlock(); // bagian terlama
             cariGeseran(gu, gv, GX, GY, dx, dy, yakin, bintik, setuju);
+            kk.lock();
             // Pakai hasilnya hanya sejauh ia lebih besar daripada kesalahan ukurnya sendiri. Bila giroskop
             // sudah menjelaskan semuanya, yang tersisa hanyalah derau dan sebaiknya diabaikan.
             float f = 1 - std::exp(-dt / 0.6f);
@@ -619,6 +662,8 @@ void stabil_bingkai(void* a, int64_t id, const double* d, const float* f, int le
     s.tambah(b);
 }
 
+void stabil_ukur(void* a, int64_t id, const uint8_t* kecil, float cx, float cy) { ((Alat*) a)->s.ukurNanti(id, kecil, cx, cy); }
+
 // jalur 0 = layar, 1 = rekaman. o: 9 matriks 3x3 (baris demi baris), lalu {sapu, hx, hy, sisi, ax, ay}
 bool stabil_hitung(void* a, int jalur, int64_t id, int cara, float miring, float depan, float ax, float ay, float* o) {
     Alat& t = *(Alat*) a;
@@ -677,6 +722,7 @@ JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong a, jlong id, jdou
     env->GetFloatArrayRegion(f, 0, 6, ff);
     stabil_bingkai((void*) a, id, dd, ff, lensa, kecil ? (const uint8_t*) env->GetDirectBufferAddress(kecil) : nullptr, cx, cy);
 }
+JNIEXPORT void JNICALL FN(ukur)(JNIEnv* env, jobject, jlong a, jlong id, jobject kecil, jfloat cx, jfloat cy) { stabil_ukur((void*) a, id, (const uint8_t*) env->GetDirectBufferAddress(kecil), cx, cy); }
 JNIEXPORT jboolean JNICALL FN(hitung)(JNIEnv* env, jobject, jlong a, jint jalur, jlong id, jint cara, jfloat miring, jfloat depan, jfloat ax, jfloat ay, jfloatArray o) {
     float r[9 * BARIS + 6];
     if (!stabil_hitung((void*) a, jalur, id, cara, miring, depan, ax, ay, r)) return false;

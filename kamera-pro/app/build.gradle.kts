@@ -14,7 +14,7 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = runNumber
-        versionName = "4.0.$runNumber"
+        versionName = "4.1.$runNumber"
         // V60 memakai arm64. Uji emulator menimpanya lewat KAMERA_ABI.
         ndk { abiFilters += (System.getenv("KAMERA_ABI") ?: "arm64-v8a") }
     }

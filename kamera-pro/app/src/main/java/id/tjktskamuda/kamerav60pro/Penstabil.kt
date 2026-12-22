@@ -12,6 +12,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /** Hitungan penstabil dalam C++, lihat cpp/stabil.cpp. */
@@ -27,6 +28,7 @@ object IntiStabil {
     external fun giroskop(a: Long, t: Long, x: Float, y: Float, z: Float)
     external fun percepatan(a: Long, t: Long, x: Float, y: Float, z: Float)
     external fun bingkai(a: Long, id: Long, waktu: DoubleArray, luas: FloatArray, lensa: Int, kecil: ByteBuffer?, cx: Float, cy: Float)
+    external fun ukur(a: Long, id: Long, kecil: ByteBuffer, cx: Float, cy: Float)
     external fun hitung(a: Long, jalur: Int, id: Long, cara: Int, miring: Float, depan: Float, ax: Float, ay: Float, o: FloatArray): Boolean
     external fun ulang(a: Long, jalur: Int)
     external fun petakan(a: Long, p: FloatArray, balik: Boolean)
@@ -98,14 +100,12 @@ class Gerak(ctx: Context, private val buku: BukuWarna) : SensorEventListener {
     }
 }
 
+/** Bingkai yang sudah disalin (terang dan warna terpisah). Letaknya dihitung di [VERTEX_STABIL]. */
 private const val STABIL = """#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 vP; out vec4 o;
-uniform sampler2D uY; uniform sampler2D uUV;
-uniform mat3 uM[9]; uniform vec2 uLuas; uniform vec2 uKeluar; uniform float uSapu; uniform float uSisi;
-uniform float uCermin; uniform vec2 uUkuran; uniform float uTajam;
+in vec2 vP; in vec2 vT; out vec4 o;
+uniform sampler2D uY; uniform sampler2D uUV; uniform vec2 uUkuran; uniform float uTajam;
 """ + WARNA + """
-vec2 proyeksi(vec3 d){ return d.xy/max(d.z*uSisi, 0.05); }
 // Catmull-Rom lima ketukan: gambar yang digeser pecahan piksel tetap tajam
 float terang(vec2 s){
   if (uTajam < 0.5) return texture(uY, s).r;
@@ -117,20 +117,37 @@ float terang(vec2 s){
   return j/(w.x*w0.y + w0.x*w.y + w.x*w.y + w3.x*w.y + w.x*w3.y);
 }
 void main(){
-  vec2 s = vP;
-  if (uCermin > 0.5) s.x = 1.0 - s.x;
-  vec3 d = vec3((s*2.0 - 1.0)*uKeluar, uSisi);
-  vec2 p = proyeksi(uM[4]*d);
-  // Baris gambar dibaca pada saat yang berbeda, jadi tiap baris memakai arah HP pada saatnya sendiri
-  for (int i = 0; i < 2; i++) { float b = clamp(p.x*uSapu + 0.5, 0.0, 1.0)*8.0; int k = int(min(b, 7.0)); p = proyeksi(mix(uM[k]*d, uM[k + 1]*d, b - float(k))); }
-  vec2 t = p/uLuas*0.5 + 0.5, w = texture(uUV, t).rg - 0.50196;
-  float y = terang(t);
+  vec2 w = texture(uUV, vT).rg - 0.50196;
+  float y = terang(vT);
   vec3 c = clamp(vec3(y + 1.5748*w.g, y - 0.18732*w.r - 0.46812*w.g, y + 1.8556*w.r), 0.0, 1.0);
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = vec4(c, 1.0);
 }"""
 
-/** Gambar kecil tanpa bintik: tiap titik merata-rata 8 x 8 contoh di petaknya. */
+/** Bingkai yang masih berada di buffer kamera. Rumus koreksi warnanya sama dengan [Pelukis]. */
+private const val LANGSUNG = """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float; precision highp int;
+in vec2 vP; in vec2 vT; out vec4 o;
+uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform bool uSamakan;
+""" + WARNA + """
+vec3 ambil(vec2 s){
+  if (uTajam < 0.5) return texture(uGambar, s).rgb;
+  vec2 uk = vec2(textureSize(uGambar, 0)), p = s*uk, t = floor(p - 0.5) + 0.5, f = p - t;
+  vec2 w0 = f*(-0.5 + f*(1.0 - 0.5*f)), w1 = 1.0 + f*f*(-2.5 + 1.5*f), w2 = f*(0.5 + f*(2.0 - 1.5*f)), w3 = f*f*(-0.5 + 0.5*f);
+  vec2 w = w1 + w2, a = (t - 1.0)/uk, b = (t + w2/w)/uk, c = (t + 2.0)/uk;
+  vec3 j = texture(uGambar, vec2(b.x, a.y)).rgb*w.x*w0.y + texture(uGambar, vec2(a.x, b.y)).rgb*w0.x*w.y + texture(uGambar, b).rgb*w.x*w.y
+         + texture(uGambar, vec2(c.x, b.y)).rgb*w3.x*w.y + texture(uGambar, vec2(b.x, c.y)).rgb*w.x*w3.y;
+  return clamp(j/(w.x*w0.y + w0.x*w.y + w.x*w.y + w3.x*w.y + w.x*w3.y), 0.0, 1.0);
+}
+void main(){
+  vec3 c = ambil(vT);
+  if (uSamakan) { vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l)); }
+  if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
+  o = vec4(c, uAlfa);
+}"""
+
+/** Gambar kecil tanpa bintik: tiap titik merata-rata 6 x 6 contoh di petaknya. */
 private const val KECIL = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
@@ -138,26 +155,33 @@ in vec2 vP; out vec4 o;
 uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;
 void main(){
   vec3 c = vec3(0.0);
-  for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
-    vec2 s = (vP + (vec2(i, j) - 3.5)/8.0/vec2(${IntiStabil.L}.0, ${IntiStabil.T}.0) - 0.5)*uPotong + 0.5;
+  for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) {
+    vec2 s = (vP + (vec2(i, j) - 2.5)/6.0/vec2(${IntiStabil.L}.0, ${IntiStabil.T}.0) - 0.5)*uPotong + 0.5;
     c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
   }
-  o = vec4(c/64.0, 1.0);
+  o = vec4(c/36.0, 1.0);
 }"""
+
+/** Gambar satu lensa pada sebuah bingkai, masih di buffer kameranya. [bagianX], [bagianY] = bagian gambar yang ditempati penampung. */
+class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val alfa: Float, val koreksi: Koreksi)
 
 /**
  * Menyimpan beberapa bingkai terakhir di GPU, lalu menggambarnya ulang dari arah kamera khayal yang halus.
  * Layar memakai bingkai terbaru supaya tidak terasa lambat, sedangkan rekaman tertunda beberapa bingkai supaya
  * jalurnya tahu gerakan yang akan datang. Dipanggil dari utas GPU.
  */
-class Penstabil(private val gerak: Gerak) {
-    /** Disimpan sebagai terang ukuran penuh dan warna setengah ukuran, seperti video, supaya hemat memori. */
-    private class Slot(l: Int, t: Int) {
+class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian) {
+    /** Salinan: terang ukuran penuh dan warna setengah ukuran, seperti video, supaya hemat memori. */
+    private class Salinan(l: Int, t: Int) {
         val y = Kanvas(l, t, listOf(GLES30.GL_R8))
         val uv = Kanvas(l / 2, t / 2, listOf(GLES30.GL_RG8))
+        fun hapus() { y.hapus(); uv.hapus() }
+    }
+
+    /** Satu bingkai: buffer kamera yang ditahan ([lapisan]), atau salinannya bila sumbernya tidak bisa ditahan. */
+    private class Slot(val salinan: Salinan?, var lapisan: List<Lapisan>? = null) {
         var id = -1L
         var waktu = 0L
-        fun hapus() { y.hapus(); uv.hapus() }
     }
 
     /** Letak dan waktu satu bingkai. Luas dalam tangen, setengah lebar dan setengah tinggi. */
@@ -168,6 +192,8 @@ class Penstabil(private val gerak: Gerak) {
         val bagianX: Float, val bagianY: Float,
     )
 
+    private companion object { val SATUAN = FloatArray(16) { if (it % 5 == 0) 1f else 0f } }
+
     private var susunan: SusunanStabil? = null
     private val slot = ArrayList<Slot>()
     private var batas = Int.MAX_VALUE
@@ -176,7 +202,8 @@ class Penstabil(private val gerak: Gerak) {
     private var letakAkhir: Letak? = null
     private val antre = ArrayDeque<Pair<Slot, Letak>>()
     private var merekam = false
-    private val program by lazy(LazyThreadSafetyMode.NONE) { Program(STABIL) }
+    private val program by lazy(LazyThreadSafetyMode.NONE) { Program(STABIL, VERTEX_STABIL) }
+    private val programLangsung by lazy(LazyThreadSafetyMode.NONE) { Program(LANGSUNG, VERTEX_STABIL) }
     private val pengecil by lazy(LazyThreadSafetyMode.NONE) { Program(KECIL) }
     private val kanvasKecil by lazy(LazyThreadSafetyMode.NONE) { KanvasBitmap(IntiStabil.L, IntiStabil.T) }
     private val waktu = DoubleArray(3)
@@ -204,11 +231,36 @@ class Penstabil(private val gerak: Gerak) {
         susunan = null
     }
 
-    private fun hapusSlot() {
-        slot.forEach(Slot::hapus)
-        slot.clear()
+    /** Kembalikan buffer kameranya bila bingkai ini tidak lagi menunggu rekaman dan tidak sedang tampil. */
+    private fun lepas(s: Slot?) {
+        val l = s?.lapisan ?: return
+        if (s === terakhir || antre.any { it.first === s }) return
+        s.lapisan = null
+        l.forEach { pengembalian.lepas(it.gambar) }
+    }
+
+    private fun kosongkanAntre() {
+        val s = antre.map { it.first }
         antre.clear()
+        s.forEach(::lepas)
+    }
+
+    /** Mode berikutnya tidak menahan gambar kamera: kembalikan yang masih tampil supaya buffernya bisa dibebaskan. */
+    fun lepasTahanan() {
+        if (merekam || terakhir?.lapisan == null) return
+        val t = terakhir
         terakhir = null
+        letakAkhir = null
+        lepas(t)
+    }
+
+    private fun hapusSlot() {
+        kosongkanAntre()
+        val t = terakhir
+        terakhir = null
+        lepas(t)
+        slot.forEach { it.salinan?.hapus() }
+        slot.clear()
         letakAkhir = null
         batas = Int.MAX_VALUE
     }
@@ -218,10 +270,10 @@ class Penstabil(private val gerak: Gerak) {
         val u = susunan ?: return null
         if (slot.size >= minOf(batas, u.tunda + 2)) return null
         while (GLES30.glGetError() != 0) Unit
-        val s = try { Slot(u.lebar, u.tinggi) } catch (e: IllegalStateException) { null }
+        val s = try { Slot(Salinan(u.lebar, u.tinggi)) } catch (e: IllegalStateException) { null }
         if (s == null || GLES30.glGetError() == GLES30.GL_OUT_OF_MEMORY) {
             Log.w("KameraPro", "Memori GPU habis setelah ${slot.size} bingkai")
-            s?.hapus()
+            s?.salinan?.hapus()
             batas = maxOf(2, slot.size)
             return null
         }
@@ -230,12 +282,70 @@ class Penstabil(private val gerak: Gerak) {
     }
 
     /** Gambar kecil dari kamera untuk mengukur sisa goyangan. */
-    fun perkecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer) = kanvasKecil.baca(ke) {
+    fun perkecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer) = kanvasKecil.baca(ke) { lukisKecil(tekstur, matriks, potongX, potongY) }
+
+    private fun lukisKecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float) {
         pengecil.mulai(IntiStabil.L, IntiStabil.T, Arah.BITMAP)
         pengecil.tekstur(0, tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
         GLES30.glUniformMatrix4fv(pengecil.u("uSumber"), 1, false, matriks, 0)
         GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)
         pengecil.lukis()
+    }
+
+    private class Bacaan {
+        val pbo = IntArray(1).also {
+            GLES30.glGenBuffers(1, it, 0)
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, it[0])
+            GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, UKURAN, null, GLES30.GL_STREAM_READ)
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+        }[0]
+        val isi: ByteBuffer = ByteBuffer.allocateDirect(UKURAN)
+        var pagar = 0L
+        var id = 0L
+        var cx = 0f
+        var cy = 0f
+        @Volatile var bebas = true
+        companion object { const val UKURAN = IntiStabil.L * IntiStabil.T * 4 }
+    }
+    private val bacaan by lazy(LazyThreadSafetyMode.NONE) { List(4) { Bacaan() } }
+    private val pengukur = Executors.newSingleThreadExecutor()
+
+    /**
+     * Ukur sisa goyangan bingkai terakhir tanpa menunggu GPU maupun hitungannya. Hasilnya datang satu atau dua
+     * bingkai kemudian, masih jauh sebelum bingkai itu direkam.
+     */
+    fun ukurNanti(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, cx: Float, cy: Float) {
+        val s = terakhir ?: return
+        val b = bacaan.firstOrNull { it.bebas } ?: return
+        b.bebas = false
+        kanvasKecil.bacaNanti(b.pbo) { lukisKecil(tekstur, matriks, potongX, potongY) }
+        b.pagar = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        b.id = s.id; b.cx = cx; b.cy = cy
+    }
+
+    /** Serahkan gambar kecil yang sudah selesai dibaca GPU untuk dihitung. */
+    fun periksaUkuran() {
+        for (b in bacaan.filter { it.pagar != 0L }.sortedBy { it.id }) {
+            if (GLES30.glClientWaitSync(b.pagar, 0, 0) == GLES30.GL_TIMEOUT_EXPIRED) return
+            GLES30.glDeleteSync(b.pagar)
+            b.pagar = 0L
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, b.pbo)
+            val p = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0, Bacaan.UKURAN, GLES30.GL_MAP_READ_BIT) as? ByteBuffer
+            if (p != null) { b.isi.position(0); b.isi.put(p); GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER) }
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+            if (p == null || pengukur.isShutdown) { b.bebas = true; continue }
+            pengukur.execute { try { IntiStabil.ukur(gerak.inti, b.id, b.isi, b.cx, b.cy) } finally { b.bebas = true } }
+        }
+    }
+
+    fun tutup() { pengukur.shutdown() }
+
+    /** Terima satu bingkai yang tetap berada di buffer kameranya. */
+    fun tahan(l: Letak, waktuRekam: Long, lapisan: List<Lapisan>) {
+        lapisan.forEach { it.gambar.pemakai++ }
+        // Salinan dari susunan sebelumnya tidak dibutuhkan lagi
+        if (slot.isNotEmpty()) slot.removeAll { s -> (s !== terakhir && antre.none { it.first === s }).also { if (it) s.salinan?.hapus() } }
+        masukkan(Slot(null, lapisan), l, waktuRekam)
     }
 
     /**
@@ -245,20 +355,28 @@ class Penstabil(private val gerak: Gerak) {
     fun terima(l: Letak, waktuRekam: Long, lukis: (yuv: Int, lebar: Int, tinggi: Int) -> Unit): Boolean {
         val u = susunan ?: return false
         val s = kosong() ?: return false
-        s.y.gambari { lukis(1, u.lebar, u.tinggi) }
-        s.uv.gambari { lukis(2, u.lebar / 2, u.tinggi / 2) }
+        val k = checkNotNull(s.salinan)
+        k.y.gambari { lukis(1, u.lebar, u.tinggi) }
+        k.uv.gambari { lukis(2, u.lebar / 2, u.tinggi / 2) }
+        masukkan(s, l, waktuRekam)
+        return true
+    }
+
+    private fun masukkan(s: Slot, l: Letak, waktuRekam: Long) {
+        val u = susunan ?: return
         s.id = idKe++
         s.waktu = waktuRekam
         waktu[0] = l.waktu; waktu[1] = l.tampil; waktu[2] = l.sapuan
         luas[0] = l.hx; luas[1] = l.hy; luas[2] = l.lx; luas[3] = l.ly; luas[4] = l.sensor; luas[5] = l.sisi
         gerak.kenali(l.lensa)
         IntiStabil.bingkai(gerak.inti, s.id, waktu, luas, l.lensa, l.kecil, l.cx, l.cy)
+        val lama = terakhir
         terakhir = s
         letakAkhir = l
         if (merekam) antre += s to l
+        lepas(lama)
         if (!IntiStabil.hitung(gerak.inti, 0, s.id, u.cara, miring(), 0f, l.ax, l.ay, hasil)) netral(l)
         hasil.copyInto(hasilLayar)
-        return true
     }
 
     private val hasilLayar = FloatArray(IntiStabil.HASIL)
@@ -275,10 +393,34 @@ class Penstabil(private val gerak: Gerak) {
     }
 
     private fun gambar(s: Slot, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float) {
-        val p = program
-        p.mulai(lebar, tinggi, arah)
-        p.tekstur(0, s.y.tekstur, "uY")
-        p.tekstur(1, s.uv.tekstur, "uUV")
+        val tajam = arah == Arah.PEREKAM && maxOf(lebar, tinggi) <= 2560 && (susunan?.fps ?: 30) <= 30
+        val k = s.salinan
+        if (k != null) {
+            val p = program
+            p.mulai(lebar, tinggi, arah)
+            p.tekstur(0, k.y.tekstur, "uY")
+            p.tekstur(1, k.uv.tekstur, "uUV")
+            GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, SATUAN, 0)
+            GLES30.glUniform2f(p.u("uPotong"), 1f, 1f)
+            selesaikan(p, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam)
+            return
+        }
+        val p = programLangsung
+        for (l in s.lapisan ?: return) {
+            p.mulai(lebar, tinggi, arah)
+            p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
+            GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
+            GLES30.glUniform2f(p.u("uPotong"), l.bagianX, l.bagianY)
+            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)
+            GLES30.glUniform3f(p.u("uKoreksi"), l.koreksi.r, l.koreksi.g, l.koreksi.b)
+            GLES30.glUniform1i(p.u("uSamakan"), if (l.koreksi == Koreksi.NETRAL) 0 else 1)
+            if (l.alfa < 1f) { GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE) }
+            selesaikan(p, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam)
+            if (l.alfa < 1f) GLES30.glDisable(GLES30.GL_BLEND)
+        }
+    }
+
+    private fun selesaikan(p: Program, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean) {
         GLES30.glUniformMatrix3fv(p.u("uM[0]"), IntiStabil.BARIS, true, h, 0)
         val n = 9 * IntiStabil.BARIS
         GLES30.glUniform1f(p.u("uSapu"), h[n])
@@ -286,15 +428,15 @@ class Penstabil(private val gerak: Gerak) {
         GLES30.glUniform1f(p.u("uSisi"), h[n + 3])
         GLES30.glUniform2f(p.u("uKeluar"), h[n + 4], h[n + 5])
         GLES30.glUniform1f(p.u("uCermin"), if (cermin) 1f else 0f)
-        GLES30.glUniform1f(p.u("uTajam"), if (maxOf(lebar, tinggi) <= 2560) 1f else 0f)
+        GLES30.glUniform1f(p.u("uTajam"), if (tajam) 1f else 0f)
         p.ukuran(lebar, tinggi, arah)
         p.filter(filter, kuat, waktu)
-        p.lukis()
+        p.lukisKisi()
     }
 
     // ---- Rekaman ----
 
-    fun mulaiRekam() { merekam = true; antre.clear(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
+    fun mulaiRekam() { merekam = true; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
 
     /**
      * Bingkai berikutnya untuk rekaman bila sudah waktunya. [kirim] menyiapkan perekam, memanggil [gambar], lalu
@@ -308,10 +450,11 @@ class Penstabil(private val gerak: Gerak) {
             if (!IntiStabil.hitung(gerak.inti, 1, s.id, u.cara, miring(), maxOf(0.21f, (antre.size - 1).toFloat() / u.fps + 0.02f), l.ax, l.ay, hasil)) netral(l)
             kirim(s.waktu) { lebar, tinggi, cermin, f, k, w -> gambar(s, hasil, Arah.PEREKAM, lebar, tinggi, cermin, f, k, w) }
             antre.removeFirst()
+            lepas(s)
         }
     }
 
-    fun selesaiRekam() { merekam = false; antre.clear() }
+    fun selesaiRekam() { merekam = false; kosongkanAntre() }
 
     // ---- Ketukan ----
 

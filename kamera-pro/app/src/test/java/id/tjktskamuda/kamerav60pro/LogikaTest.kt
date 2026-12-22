@@ -147,4 +147,21 @@ class LogikaTest {
         assertEquals(-1, arahBaca(270, true))
         assertEquals(1, arahBaca(270, false))
     }
+
+    /** Titik pada gambar tegak menjadi titik pada buffer sensor. */
+    private fun FloatArray.titik(x: Float, y: Float) = listOf(this[0] * x + this[4] * y + this[12], this[1] * x + this[5] * y + this[13])
+
+    @Test fun matriksKeSensor() {
+        // Kamera belakang biasa: kiri atas gambar tegak adalah kiri bawah sensor
+        val belakang = matriksSensor(90, false)
+        assertEquals(listOf(0f, 1f), belakang.titik(0f, 1f)); assertEquals(listOf(1f, 0f), belakang.titik(1f, 0f)); assertEquals(listOf(0f, 0f), belakang.titik(1f, 1f))
+        // Kamera depan dicerminkan: kanan atas pratinjau adalah kanan atas buffer
+        val depan = matriksSensor(270, true)
+        assertEquals(listOf(1f, 0f), depan.titik(1f, 1f)); assertEquals(listOf(1f, 1f), depan.titik(0f, 1f)); assertEquals(listOf(0f, 0f), depan.titik(1f, 0f))
+        // Sensor yang sudah tegak hanya dibalik atas-bawahnya
+        assertEquals(listOf(0f, 0f), matriksSensor(0, false).titik(0f, 1f))
+        // Bagian kosong di tepi buffer dilewati
+        val (u, v) = matriksSensor(90, false, 0.1f, 0f, 0.8f, 0.9f).titik(0f, 1f)
+        assertEquals(0.1f, u, 1e-5f); assertEquals(0.9f, v, 1e-5f)
+    }
 }

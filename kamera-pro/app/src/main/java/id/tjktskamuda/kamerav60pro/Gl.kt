@@ -25,6 +25,29 @@ void main(){
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
+/**
+ * Letak tiap titik kisi pada gambar kamera, dilihat dari arah kamera khayal penstabil (lihat cpp/stabil.cpp).
+ * Dihitung per titik kisi, bukan per piksel, supaya video 4K tetap ringan; selisihnya jauh di bawah satu piksel.
+ */
+const val VERTEX_STABIL = """#version 300 es
+precision highp float; precision highp int;
+in vec2 aPos; uniform int uArah; out vec2 vP; out vec2 vT;
+uniform mat3 uM[9]; uniform vec2 uLuas; uniform vec2 uKeluar; uniform float uSapu; uniform float uSisi; uniform float uCermin;
+uniform vec2 uPotong; uniform mat4 uSumber;
+vec2 proyeksi(vec3 d){ return d.xy/max(d.z*uSisi, 0.05); }
+void main(){
+  vec2 b = aPos*0.5 + 0.5;
+  vP = uArah == 1 ? vec2(b.y, 1.0 - b.x) : uArah == 2 ? vec2(b.x, 1.0 - b.y) : b;
+  vec2 s = vP;
+  if (uCermin > 0.5) s.x = 1.0 - s.x;
+  vec3 d = vec3((s*2.0 - 1.0)*uKeluar, uSisi);
+  vec2 p = proyeksi(uM[4]*d);
+  // Baris gambar dibaca pada saat yang berbeda, jadi tiap baris memakai arah HP pada saatnya sendiri
+  for (int i = 0; i < 2; i++) { float r = clamp(p.x*uSapu + 0.5, 0.0, 1.0)*8.0; int k = int(min(r, 7.0)); p = proyeksi(mix(uM[k]*d, uM[k + 1]*d, r - float(k))); }
+  vT = (uSumber*vec4(p/uLuas*0.5*uPotong + 0.5, 0.0, 1.0)).xy;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}"""
+
 /** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html). */
 const val WARNA = """
 uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
@@ -133,12 +156,12 @@ class Egl {
 enum class Arah { LAYAR, PEREKAM, BITMAP }
 
 /** Program GPU yang menggambar satu kotak penuh. */
-open class Program(fragmen: String) {
+open class Program(fragmen: String, verteks: String = VERTEX) {
     private val program = GLES30.glCreateProgram()
     private val lokasi = HashMap<String, Int>()
 
     init {
-        for ((jenis, sumber) in listOf(GLES30.GL_VERTEX_SHADER to VERTEX, GLES30.GL_FRAGMENT_SHADER to fragmen)) {
+        for ((jenis, sumber) in listOf(GLES30.GL_VERTEX_SHADER to verteks, GLES30.GL_FRAGMENT_SHADER to fragmen)) {
             val s = GLES30.glCreateShader(jenis)
             GLES30.glShaderSource(s, sumber)
             GLES30.glCompileShader(s)
@@ -193,7 +216,38 @@ open class Program(fragmen: String) {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    private var kisi: IntArray? = null
+
+    /** Sama seperti [lukis], tetapi dibagi menjadi [KISI] x [KISI] petak supaya verteksnya bisa melengkungkan gambar. */
+    fun lukisKisi() {
+        val b = kisi ?: IntArray(2).also { b ->
+            GLES30.glGenBuffers(2, b, 0)
+            val n = KISI + 1
+            val titik = ByteBuffer.allocateDirect(n * n * 8).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            for (y in 0..KISI) for (x in 0..KISI) titik.put(x * 2f / KISI - 1f).put(y * 2f / KISI - 1f)
+            val urut = ByteBuffer.allocateDirect(KISI * KISI * 12).order(ByteOrder.nativeOrder()).asShortBuffer()
+            for (y in 0 until KISI) for (x in 0 until KISI) {
+                val i = y * n + x
+                for (k in intArrayOf(i, i + 1, i + n, i + 1, i + n + 1, i + n)) urut.put(k.toShort())
+            }
+            titik.position(0); urut.position(0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, n * n * 8, titik, GLES30.GL_STATIC_DRAW)
+            GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, b[1])
+            GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, KISI * KISI * 12, urut, GLES30.GL_STATIC_DRAW)
+            kisi = b
+        }
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, b[1])
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, KISI * KISI * 6, GLES30.GL_UNSIGNED_SHORT, 0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+
     private companion object {
+        const val KISI = 40
         val KOTAK: java.nio.FloatBuffer = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
     }
@@ -298,6 +352,16 @@ class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
         lukis()
         isi.position(0)
         GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, isi)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    /** Seperti [baca], tetapi GPU menyalinnya sendiri ke [pbo] tanpa ditunggu. */
+    fun bacaNanti(pbo: Int, lukis: () -> Unit) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        lukis()
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
+        GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, 0)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 

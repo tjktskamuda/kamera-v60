@@ -79,7 +79,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val sinema get() = mode == Mode.SINEMATIK
     private var bukaan = 2.8f
     private var stabil = Stabil.STABIL
-    private val aliranGagal = HashSet<String>() // lensa yang menolak aliran luas untuk penstabil
+    /** Susunan penstabil yang disederhanakan karena lensa atau HP tidak sanggup: 1 = gambar disalin, 2 = aliran ukuran biasa. */
+    private val sederhana = HashMap<String, Int>()
+    private var tanpaSalinMati = false
     /** Penstabil yang benar-benar berlaku sekarang. */
     private val stabilPakai get() = when {
         !video || !gerak.ada -> Stabil.MATI
@@ -161,6 +163,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
+        mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
         bangun()
@@ -209,6 +212,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         ui.removeCallbacks(ulangKamera)
         ui.removeCallbacks(pengawas)
         kamera.lepas()
+        mesin.istirahat()
         konfig = null
         tirai.animate().cancel()
         tirai.alpha = 1f
@@ -275,7 +279,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo) else null
         if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
         val aliran = if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
-        val k = Konfig(l, v, d.zoomDasar(l), st, aliran)
+        val tahan = if (v == null || st == Stabil.MATI || sinema || tingkat(l, v, st) and 1 != 0) 0 else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
+        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan)
         val sama = k == konfig
         if (!sama) {
             if (!k.menyatu(konfig)) tutupTirai()
@@ -283,6 +288,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             diamSejak = SystemClock.elapsedRealtime()
             lajuDari = mesin.bingkaiMasuk
             lajuSejak = diamSejak
+            lajuHangat = false
+            lajuLambat = false
         }
         mesin.modeSinema = sinema
         // Semua lensa memakai bentuk yang sama supaya luas gambar tidak melompat saat lensa berganti
@@ -314,13 +321,44 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (sinema || l.depan || stabilPakai == Stabil.HORIZON) v
         else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) } ?: v
 
-    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil) = if (l.id in aliranGagal) null else l.aliranStabil(v, st, sinema)
+    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil) = if (tingkat(l, v, st) and 2 != 0) null else l.aliranStabil(v, st, sinema)
+
+    private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.fps}/${if (sinema) "s" else st.ordinal}"
+    private fun tingkat(l: Lensa, v: PilihanVideo, st: Stabil): Int {
+        val k = kunciAliran(l, v, st)
+        return sederhana.getOrPut(k) { if (simpanan.getBoolean("berat_$k", false)) 2 else 0 } or (if (tanpaSalinMati) 1 else 0)
+    }
 
     override fun aliranDitolak(lensa: Lensa) = diUi {
-        Log.w("KameraPro", "Lensa ${lensa.id} menolak aliran penstabil, memakai ukuran biasa")
-        aliranGagal += lensa.id
+        val k = konfig
+        val v = k?.video
+        if (k != null && v != null && k.lensa === lensa) {
+            val lama = tingkat(lensa, v, k.stabil)
+            val baru = if (sinema) 2 else minOf(3, lama + 1)
+            Log.w("KameraPro", "Lensa ${lensa.id} menolak susunan penstabil $lama, mencoba $baru")
+            sederhana[kunciAliran(lensa, v, k.stabil)] = baru
+        }
         konfig = null
         if (tampil) terapkan()
+    }
+
+    /** Pakai aliran ukuran biasa untuk lensa dan ukuran video ini. [ingat] = juga saat aplikasi dibuka lagi. */
+    private fun ringankan(k: Konfig, ingat: Boolean) {
+        val v = k.video ?: return
+        val kunci = kunciAliran(k.lensa, v, k.stabil)
+        sederhana[kunci] = tingkat(k.lensa, v, k.stabil) or 2
+        if (ingat) simpanan.edit().putBoolean("berat_$kunci", true).apply()
+        if (konfig === k) konfig = null
+        if (tampil) terapkan()
+    }
+
+    /** Setelah merekam: bila banyak bingkai hilang, rekaman berikutnya memakai susunan yang lebih ringan. */
+    private fun nilaiRekaman(k: Konfig?, h: MesinGambar.HasilRekam?) {
+        // Kunci horizon tidak diringankan: tanpa aliran 4:3 gambarnya menjadi terlalu sempit
+        if (k?.aliran == null || h == null || sinema || k.stabil != Stabil.STABIL) return
+        if (h.bingkai + h.hilang < 60 || h.hilang < 0.04f * (h.bingkai + h.hilang)) return
+        ringankan(k, true)
+        beriPesan("HP kewalahan, sebagian gambar video tadi hilang. Rekaman berikutnya dibuat lebih ringan.", 4000)
     }
 
     private fun gambarMasuk() {
@@ -348,13 +386,15 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             if (kini - diamSejak < 4000) return
             Log.w("KameraPro", "Lensa ${l.id} diam")
             kamera.lepas()
-            if (konfig?.aliran != null) { aliranDitolak(l); diamSejak = kini; return }
+            if (konfig?.let { it.aliran != null || it.tahan > 0 } == true) { aliranDitolak(l); diamSejak = kini; return }
             kameraGagal(l, "Kamera tidak mengirim gambar", l.peran == Peran.UTAMA || l.depan)
         }
     }
 
     private var lajuDari = 0
     private var lajuSejak = 0L
+    private var lajuHangat = false
+    private var lajuLambat = false
 
     /** Lensa yang mengirim aliran luas terlalu lambat dikembalikan ke ukuran biasa. True bila baru saja diganti. */
     private fun periksaLaju(l: Lensa, jumlah: Int, kini: Long): Boolean {
@@ -364,13 +404,19 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             lajuDari = jumlah; lajuSejak = kini
             return false
         }
-        if (kini - lajuSejak < 4000) return false
+        // Dua detik pertama tidak dihitung karena kamera baru dibuka
+        if (!lajuHangat) {
+            if (kini - lajuSejak >= 2000) { lajuHangat = true; lajuDari = jumlah; lajuSejak = kini }
+            return false
+        }
+        if (kini - lajuSejak < 3000) return false
         val laju = (jumlah - lajuDari) * 1000f / (kini - lajuSejak)
         lajuDari = jumlah
         lajuSejak = kini
-        if (laju < 5f || laju > fps * 0.75f) return false // di bawah 5 berarti lensanya diam, urusan pengawas
-        Log.w("KameraPro", "Aliran ${k.aliran} hanya $laju bingkai/detik")
-        aliranDitolak(l)
+        val lambat = laju >= 5f && laju < fps * (if (mesin.langsung) 0.92f else 0.75f) // di bawah 5 berarti lensanya diam, urusan pengawas
+        if (!lambat || !lajuLambat) { lajuLambat = lambat; return false }
+        Log.w("KameraPro", "Lensa ${l.id}: aliran ${k.aliran} hanya $laju bingkai/detik")
+        ringankan(k, false)
         return true
     }
 
@@ -593,8 +639,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         rekaman = null
         ui.removeCallbacks(detak)
         rana.sibuk = true
+        val k = konfig
         kerjaRekam.execute {
             mesin.lepasPerekam()
+            val hasil = mesin.hasilRekam
             val u = perekam?.selesai()
             val ada = perekam != null
             perekam = null
@@ -604,6 +652,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 if (bunyi && tampil) suara.play(MediaActionSound.STOP_VIDEO_RECORDING)
                 if (u != null) { mediaTerakhir = u; pasangGambarKecil(kecil) }
                 else if (ada && tampil) beriPesan("Video terlalu pendek, jadi tidak disimpan.")
+                nilaiRekaman(k, hasil)
             }
         }
         sesuaikanArah()
@@ -1414,7 +1463,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         isi.addView(teks(13f, Warna.REDUP, false).apply {
             text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}" +
                 (if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else "") +
-                (konfig?.let { k -> mesin.catatanStabil(k.lensa.id)?.let { "\n$it, aliran ${k.aliran?.let { a -> "${a.lebar} x ${a.tinggi}" } ?: "biasa"}" } } ?: "")
+                (konfig?.let { k -> mesin.catatanStabil(k.lensa.id)?.let { "\n$it, aliran ${k.aliran?.let { a -> "${a.lebar} x ${a.tinggi}" } ?: "biasa"}" } } ?: "") +
+                (if (video) mesin.hasilRekam?.let { "\nRekaman terakhir: ${it.bingkai} gambar, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%${if (it.langsung) ", langsung" else ""}" } ?: "" else "")
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })

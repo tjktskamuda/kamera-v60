@@ -14,10 +14,17 @@ P = lambda a: a.ctypes.data_as(C.c_void_p)
 TEGAK = Rot.from_matrix(np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0.]])) # HP tegak menghadap ke depan
 SX, SY, SAPUAN = .564, .752, .020 # luas pandang lensa utama 4:3 dan lama rana bergulir
 
+# Jeda antar bingkai (kelipatan 1/30 detik) dari rekaman 4K sungguhan saat HP kewalahan
+JEDA = "11212211222322212321331325112122312113112321112121111231131121221121211111131311123211113112112131212112112112113112112121121121111121112111111121131"
+
 def gerakan(nama, t):
     acak = np.random.default_rng(3)
     getar = lambda a, lo, hi: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(lo, hi, 14))
-    if nama == "diam": y, p, r = getar(.4, .2, 9), getar(.35, .2, 9), getar(.4, .2, 8)
+    if nama == "sapu":
+        s = np.clip((t - 2) / 3.5, 0, 1); q = np.clip((t - 7) / 3.5, 0, 1)
+        halus = lambda a: a * a * (3 - 2 * a)
+        y, p, r = 95 * (halus(s) - halus(q)) + getar(.3, .3, 6), getar(.35, .3, 7), getar(.3, .3, 6)
+    elif nama == "diam": y, p, r = getar(.4, .2, 9), getar(.35, .2, 9), getar(.4, .2, 8)
     else:
         y = 1.1 * np.sin(2 * np.pi * .95 * t) + getar(.35, 2, 7)
         p = 1.0 * np.sin(2 * np.pi * 1.9 * t + 1) + getar(.4, 2.5, 8)
@@ -26,7 +33,16 @@ def gerakan(nama, t):
     v = lambda a, s: Rot.from_rotvec(np.outer(np.radians(a), s))
     return v(y, [0, 0, 1]) * TEGAK * v(p, [1, 0, 0]) * v(r, [0, 0, 1])
 
-def uji(nama, cara, tunda=10, sisi=-1): # sisi: -1 kamera belakang, 1 kamera depan
+def uji(nama, cara, tunda=10, sisi=-1, hilang=False): # sisi: -1 kamera belakang, 1 kamera depan
+    if hilang is True: # jalurnya harus sama dengan rekaman yang bingkainya lengkap
+        penuh, sebagian = [uji(nama, cara, tunda, sisi, j) for j in (None, JEDA)]
+        saat = sorted(penuh.keys() & sebagian.keys())[10:-10]
+        beda = np.array([penuh[s] - sebagian[s] for s in saat])
+        beda = np.linalg.norm(beda - beda.mean(0), axis=1)
+        geser = np.linalg.norm(np.diff([penuh[s] for s in saat], axis=0), axis=1).max()
+        print(f"{nama:9} cara {cara} {'depan' if sisi > 0 else 'belakang':8}: bingkai hilang menggeser gambar rata-rata {beda.mean():.2f}, paling jauh {beda.max():.2f} piksel (gerak {geser:.0f} piksel per bingkai)")
+        assert beda.mean() < 1.5 and beda.max() < 6, "letak gambar bergantung pada bingkai yang hilang"
+        return
     t = np.arange(0, 14, .001)
     arah = Slerp(t, gerakan(nama, t))
     acak = np.random.default_rng(5)
@@ -40,6 +56,7 @@ def uji(nama, cara, tunda=10, sisi=-1): # sisi: -1 kamera belakang, 1 kamera dep
     tg = (g[:-1] + g[1:]) / 2
     berat = arah(tg).inv().apply([0, 0, 9.81]) + 1.5 * np.sin(np.outer(tg, [12, 24, 12]))
     bingkai = np.arange(.5, 12, 1 / 30)
+    if hilang: bingkai = .5 + np.cumsum([0] + [int(c) for c in hilang * 3]) / 30; bingkai = bingkai[bingkai < 12]
     keluar, hasil, i = np.zeros(87, np.float32), [], 0
     def ambil(id, depan):
         assert lib.stabil_hitung(a, 1, C.c_int64(id), cara, C.c_float(0), C.c_float(depan), C.c_float(ax), C.c_float(ay), P(keluar))
@@ -73,12 +90,34 @@ def uji(nama, cara, tunda=10, sisi=-1): # sisi: -1 kamera belakang, 1 kamera dep
         jalur = np.array(jalur)
         beda = jalur[1] - jalur[2]
         return np.sqrt((np.diff(jalur, 2, axis=1)[:, 20:-3] ** 2).sum(-1).mean()), tepi, np.abs(np.degrees(np.arctan2(beda[:, 1], beda[:, 0]))).max()
+    if hilang is not False:
+        return {round(s * 30): np.array([np.arctan2(d[0], -sisi * d[1]), np.arcsin(d[2] / np.linalg.norm(d))]) * 540 / ax
+                for h, s in zip(hasil, bingkai) for d in [tujuan(h, s, 0, 0)[0]]}
+    # Aplikasi menghitung letak hanya di titik kisi 40 x 40 (VERTEX_STABIL); di antaranya GPU menarik garis lurus
+    def letak(h, x, y):
+        m, d = h[:81].reshape(9, 3, 3), np.stack([x, y, np.full_like(x, sisi)])
+        q = m[4] @ d
+        for _ in range(2):
+            b = np.clip(sisi * q[0] / q[2] * h[81] + .5, 0, 1) * 8
+            k = np.minimum(b.astype(int), 7)
+            q = np.einsum("nij,jn->in", m[k], d) * (1 - b + k) + np.einsum("nij,jn->in", m[k + 1], d) * (b - k)
+        return sisi * q[:2] / q[2]
+    i, j = [a.ravel() for a in np.meshgrid(np.arange(40), np.arange(40))]
+    titik = lambda a, b: ((a / 20 - 1) * ax, (b / 20 - 1) * ay)
+    meleset = 0
+    for h in hasil[::7]:
+        for a, b, g in ((0, 0, 1), (1, 0, 0), (0, 1, 0)): # tengah sisi miring dan sisi-sisi tiap segitiga
+            p, q = ((i, j + 1), (i + 1, j)) if g else ((i, j), (i + a, j + b))
+            tengah = letak(h, *titik((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
+            meleset = max(meleset, np.abs(tengah - (letak(h, *titik(*p)) + letak(h, *titik(*q))) / 2).max())
+    meleset *= 1920 / ay
     diam = keluar.copy()
     diam[:81] = np.tile(np.eye(3).ravel(), 9)
     asli, (sentak, tepi, miring) = ukur([diam] * len(bingkai))[0], ukur(hasil)
-    print(f"{nama:9} cara {cara} {'depan' if sisi > 0 else 'belakang':8}: sentakan {asli:5.1f} -> {sentak:4.2f} piksel, tepi terpakai {tepi:.3f}, kemiringan paling besar {miring:.1f} derajat")
+    print(f"{nama:9} cara {cara} {'depan' if sisi > 0 else 'belakang':8}: sentakan {asli:5.1f} -> {sentak:4.2f} piksel, tepi terpakai {tepi:.3f}, kemiringan paling besar {miring:.1f} derajat, kisi meleset {meleset:.2f} piksel 4K")
     assert sentak < asli * .06, "masih goyang"
     assert tepi <= 1.001, "tepi gambar terlihat"
+    assert meleset < .5, "kisi terlalu kasar"
     if cara == 2: assert miring < 2, "horizon miring"
 
 uji("diam", 1)
@@ -89,4 +128,7 @@ uji("terbalik", 2)
 uji("jalan", 1, sisi=1)
 uji("jalan", 2, sisi=1)
 uji("terbalik", 2, sisi=1)
+uji("sapu", 1, tunda=8, hilang=True)
+uji("jalan", 1, tunda=8, hilang=True)
+uji("terbalik", 2, hilang=True)
 print("lulus")

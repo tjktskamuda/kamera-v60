@@ -31,6 +31,8 @@ data class Konfig(
     val lensa: Lensa, val video: PilihanVideo?, val zoomDasar: Float,
     /** Untuk video yang distabilkan, kamera mengirim gambar yang lebih luas daripada hasilnya. */
     val stabil: Stabil = Stabil.MATI, val aliran: Ukuran? = null,
+    /** Banyaknya bingkai yang ditahan penstabil di buffer kamera; 0 = tidak ditahan. */
+    val tahan: Int = 0,
 ) {
     /** Dari susunan ini ke [lain] gambarnya bisa menyatu halus (sama-sama belakang, sama-sama foto atau video). */
     fun menyatu(lain: Konfig?) = lain != null && !lensa.depan && !lain.lensa.depan && (video == null) == (lain.video == null)
@@ -55,7 +57,7 @@ interface PendengarKamera {
     fun foto(jpeg: ByteArray)
     fun fotoGagal()
     fun fokusSelesai(tepat: Boolean)
-    /** Lensa tidak sanggup mengirim [Konfig.aliran]; coba lagi dengan ukuran biasa. */
+    /** Lensa menolak susunan untuk penstabil ([Konfig.aliran] atau [Konfig.tahan]); coba lagi dengan yang lebih sederhana. */
     fun aliranDitolak(lensa: Lensa)
 }
 
@@ -319,7 +321,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             menungguCocok = menyatu
             saatCocok = null
             val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL,
-                Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek, arahBaca(t.lensa.sudutSensor, t.lensa.depan), t.lensa.depan, t.lensa.jamNyata))
+                Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek, arahBaca(t.lensa.sudutSensor, t.lensa.depan), t.lensa.depan, t.lensa.jamNyata,
+                    matriksSensor(t.lensa.sudutSensor, t.lensa.depan)), t.tahan)
             if (menyatu) h.postDelayed({ if (aktif === t) menungguCocok = false }, 5000)
             sebelumnya = t
             permukaan = s
@@ -348,7 +351,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                     override fun onConfigureFailed(x: CameraCaptureSession) {
                         sibuk = false
                         tujuan = null
-                        if (t.aliran != null) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+                        if (t.aliran != null || t.tahan > 0) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
                     }
                 })
             awal?.let { susunan.sessionParameters = it.build() }
@@ -357,7 +360,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             Log.w(TAG, "Menyusun sesi ${t.lensa.id}", e)
             sibuk = false
             tujuan = null
-            if (t.aliran != null) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
+            if (t.aliran != null || t.tahan > 0) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
         }
     }
 

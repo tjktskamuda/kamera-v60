@@ -32,9 +32,11 @@ Android tidak menyediakan penstabil video untuk lensa V60, jadi aplikasi ini mem
 
 1. `Penstabil.kt` membaca giroskop sekitar 400 kali per detik. `cpp/stabil.cpp` mengubahnya menjadi arah HP pada saat tiap baris gambar dibaca, sehingga gambar tidak meliuk seperti agar-agar.
 2. Lensa mengirim gambar 4:3 yang lebih luas daripada hasilnya, supaya ada ruang untuk digeser melawan goyangan.
-3. Rekaman tertunda 8 sampai 10 bingkai di GPU. Jalur kamera khayal jadi tahu gerakan yang akan datang, sehingga awal dan akhir gerakan tidak menyentak. Tampilan di layar tidak ditunda.
+3. Rekaman tertunda 8 sampai 16 bingkai. Jalur kamera khayal jadi tahu gerakan yang akan datang, sehingga awal dan akhir gerakan tidak menyentak. Tampilan di layar tidak ditunda.
 4. Gerakan yang tidak terbaca giroskop (langkah kaki, penstabil optik) diukur dengan membandingkan gambar berurutan. Dari situ juga dipelajari selisih jam kamera dan giroskop serta panjang fokus tiap lensa, lalu diingat.
 5. **Kunci horizon** menahan sisi atas gambar tetap ke atas menurut gravitasi, bebas diputar 360 derajat. Gambarnya dipotong lebih sempit dan direkam 1080p.
+
+Supaya 4K tetap 30 bingkai per detik, bingkai yang tertunda **tidak disalin**. `Tangkapan.kt` menahannya di buffer kamera, dan `cpp/gambar.cpp` memasangnya langsung sebagai tekstur GPU. Letak gambarnya dihitung per titik kisi, bukan per piksel, dan sisa goyangan diukur di utas lain tanpa membuat GPU menunggu. Bila rekaman tetap kehilangan bingkai, susunan yang lebih ringan dipakai untuk rekaman berikutnya. Jumlah bingkai yang hilang tertulis di bagian bawah Pengaturan.
 
 Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan tidak dilawan dua kali. Bila lensa menolak aliran 4:3 atau mengirimnya terlalu lambat, ukuran video biasa yang dipakai.
 
