@@ -30,6 +30,8 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
     private val h = Handler(utas.looper)
     private val antre = ArrayDeque<Tugas>()
     private var sedang: Tugas? = null
+    /** Sudah dikirim ke perekam, tetapi GPU mungkin masih membaca gambar kameranya. */
+    private var tertunda: Pair<Tugas, Long>? = null
     private var egl: Egl? = null
     private lateinit var pelukis: PelukisStabil
     private lateinit var pengukur: PengukurGpu
@@ -80,24 +82,37 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
     }
 
     private fun kerjakan() {
-        val t = synchronized(antre) { antre.removeFirstOrNull().also { sedang = it } } ?: return
-        var jadi = false
-        try { jadi = gambar(t) } catch (e: RuntimeException) { Log.w("KameraPro", "Menggambar rekaman", e) } finally {
-            synchronized(antre) { sedang = null }
-            utama.post { t.usai(jadi) }
-        }
+        val t = synchronized(antre) { antre.removeFirstOrNull().also { sedang = it } }
+        var pagar = 0L
+        if (t != null) try { pagar = gambar(t) } catch (e: RuntimeException) { Log.w("KameraPro", "Menggambar rekaman", e); egl?.pakaiKosong() }
+        // Selama masih ada antrean, GPU dibiarkan bekerja sementara bingkai berikutnya disiapkan
+        tuntaskan()
+        if (t == null) return
+        if (pagar == 0L) lapor(t, false) else tertunda = t to pagar
+        if (synchronized(antre) { sedang = null; antre.isEmpty() }) tuntaskan()
     }
 
-    private fun gambar(t: Tugas): Boolean {
-        val e = egl ?: return false
+    /** Gambar kameranya baru boleh dikembalikan setelah GPU selesai membacanya. */
+    private fun tuntaskan() {
+        val (t, pagar) = tertunda ?: return
+        tertunda = null
+        GLES30.glClientWaitSync(pagar, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 500_000_000L)
+        GLES30.glDeleteSync(pagar)
+        lapor(t, true)
+    }
+
+    private fun lapor(t: Tugas, jadi: Boolean) { utama.post { t.usai(jadi) } }
+
+    /** Mengembalikan pagar GPU, atau 0 bila gagal. */
+    private fun gambar(t: Tugas): Long {
+        val e = egl ?: return 0L
         if (t.ke == null) {
             e.pakaiKosong()
             for (alfa in listOf(1f, 0.5f)) pelukis.gambar(t.lapisan.map { it.pudar(alfa) }, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau)
-            GLES30.glFinish()
-            return true
+            return GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         }
         rincian.mulai()
-        if (!e.pakai(t.ke)) return false
+        if (!e.pakai(t.ke)) return 0L
         // Perintah gambar pertama menunggu perekam menyediakan tempat kosong; dipisah supaya ketahuan bila di situ macetnya
         rincian.ukur("tunggu perekam") { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
         rincian.ukur("gambar rekam") {
@@ -107,16 +122,12 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         val mulai = System.nanoTime()
         rincian.ukur("kirim rekam") { e.tampilkan(t.ke) }
         tungguMs += ((System.nanoTime() - mulai) / 1e6f - tungguMs) * 0.1f
-        // Gambar kameranya baru boleh dikembalikan setelah GPU selesai membacanya
-        rincian.ukur("GPU") {
-            val pagar = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
-            GLES30.glClientWaitSync(pagar, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 500_000_000L)
-            GLES30.glDeleteSync(pagar)
-        }
+        val pagar = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        GLES30.glFlush()
         gpu = pengukur.rata(0)
         e.pakaiKosong() // permukaannya bisa dipakai utas gambar di antara dua bingkai
         rincian.selesai(menunggu - 1)
-        return true
+        return pagar
     }
 
     fun tutup() {
