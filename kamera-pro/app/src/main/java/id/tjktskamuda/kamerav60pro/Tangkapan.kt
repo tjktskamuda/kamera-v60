@@ -92,6 +92,8 @@ class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean,
     /** Sudah ada gambar yang dikirim kamera ke sini. */
     @Volatile var pernahDatang = false
         private set
+    /** Lensanya dipakai lagi setelah siaga: yang datang sebelum ini tidak dihitung. */
+    fun lupakan() { pernahDatang = false }
     private fun isiUlang() { if (antrean.isiUlang() > 0) { pernahDatang = true; pompa.bangunkan() } }
 
     /** Gambar berikutnya menurut urutan datang, atau null bila belum ada. */

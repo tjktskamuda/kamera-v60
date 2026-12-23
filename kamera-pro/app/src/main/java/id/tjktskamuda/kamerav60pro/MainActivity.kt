@@ -81,7 +81,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     // ---- Keadaan ----
 
-    private var tampil = false
+    @Volatile private var tampil = false
     private var mintaIzin = false
     private var mode = Mode.FOTO
     private val video get() = mode != Mode.FOTO
@@ -125,7 +125,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var konfig: Konfig? = null
 
     private var perekam: Perekam? = null
-    private var merekam = false
+    @Volatile private var merekam = false
     private var mulaiRekam = 0L
     private var hitungan: Runnable? = null
     private var opsiFoto: Galeri.OpsiFoto? = null
@@ -298,20 +298,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, d.tersedia())
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
-        // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
         val st = stabilPakai
-        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { if (rekaman != null) lajuResep(l, it, st) else lajuPakai(l, it, st) } else null
-        if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
-        val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
-        val r = v?.let { resepUntuk(l, it, st) }
-        val aliran = if (langsung != null) Ukuran(1920, 1080) else if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
-        // Semua video ditandai untuk perekam; tanpa tanda itu V60 kadang memperlakukannya sebagai pratinjau dan melewatkan gambar
-        val guna = r?.guna ?: if (v != null && tingkat(l, v, st) and (1 or TANPA_TANDA) == 0) 1 else 0
-        val tahan = if (v == null || tingkat(l, v, st) and 1 != 0) 0
-            else if (st == Stabil.MATI || sinema) (if (guna > 0 && langsung == null) 1 else 0) // tidak ditahan, tetapi tandanya hanya ada di jalur ini
-            else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
-        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, guna, r?.ringan == true, langsung)
-        hematkanLayar(r?.hemat == true)
+        val k = konfigUntuk(d, l)
+        if (k == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
+        val v = k.video
+        hematkanLayar(v?.let { resepUntuk(l, it, st) }?.hemat == true)
         val sama = k == konfig
         if (!sama) {
             // Selama merekam, mesin gambar menampilkan gambar terakhir yang memburam sebagai gantinya
@@ -343,13 +334,32 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         }
         konfig = k
         setelan = setelan.copy(zoom = zoomLokal(l.peran, zoom, d.banding), senter = video && setelan.senter && l.adaKilat)
-        kamera.atur(k, setelan)
+        // Lensa belakang lainnya dengan pengaturan yang sama, supaya bisa siaga dan langsung tampil saat dipilih
+        val sekitar = if (ringan && sama) null else if (depan || ujian != null) emptyList()
+            else listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE).filter { it != l.peran && it in d.tersedia() }.mapNotNull { p -> d.ambil(p)?.let { konfigUntuk(d, it) } }
+        kamera.atur(k, setelan, sekitar)
         mesin.tampilkan(k.zoomDasar * setelan.zoom, ringan)
         if (!(ringan && sama)) jadwalkanSiaga()
         if (ringan && sama) {
             segarkanKeping()
             tManual.menyala = panel == Panel.MANUAL || manualAktif()
         } else segarkan()
+    }
+
+    /** Susunan kamera untuk lensa [l] menurut pengaturan saat ini, atau null bila ia tidak bisa merekam video. */
+    private fun konfigUntuk(d: DaftarLensa, l: Lensa): Konfig? {
+        // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
+        val st = stabilPakai
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { if (rekaman != null) lajuResep(l, it, st) else lajuPakai(l, it, st) } ?: return null else null
+        val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
+        val r = v?.let { resepUntuk(l, it, st) }
+        val aliran = if (langsung != null) Ukuran(1920, 1080) else if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
+        // Semua video ditandai untuk perekam; tanpa tanda itu V60 kadang memperlakukannya sebagai pratinjau dan melewatkan gambar
+        val guna = r?.guna ?: if (v != null && tingkat(l, v, st) and (1 or TANPA_TANDA) == 0) 1 else 0
+        val tahan = if (v == null || tingkat(l, v, st) and 1 != 0) 0
+            else if (st == Stabil.MATI || sinema) (if (guna > 0 && langsung == null) 1 else 0) // tidak ditahan, tetapi tandanya hanya ada di jalur ini
+            else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
+        return Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, guna, r?.ringan == true, langsung)
     }
 
     /** Ukuran video yang akan direkam. Mulai dari 0,6× tetap memakai pilihan pengguna, supaya pindah ke 1× atau 3× tidak turun mutu. */
@@ -449,7 +459,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             if (datang + hilang < 60 || hilang < 2 * BATAS_HILANG * (datang + hilang)) continue // yang lebih sedikit dari ini sudah terisi
             val v = cocokkanVideo(l.video, pilihanVideo) ?: continue
             Log.w("KameraPro", "Lensa ${l.id}: $hilang dari ${datang + hilang} gambar hilang")
-            if (hilang > 30 && hilang > 2 * BATAS_HILANG * (datang + hilang)) kamera.hindariIntip(l)
             if (resepUntuk(l, v, k.stabil) == null && tingkat(l, v, k.stabil) and 2 == 0 && l.aliranStabil(v, k.stabil, false) != null) {
                 val kunci = kunciAliran(l, v, k.stabil)
                 sederhana[kunci] = tingkat(l, v, k.stabil) or 2
@@ -722,7 +731,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
                     // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
                     mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
-                    mesin.buku.tulis(kamera.keadaanGerak)
+                    mesin.buku.tulis("${kamera.keadaanGerak}, ${kamera.keadaanSiaga}")
                     try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
                     return r
                 }
@@ -766,6 +775,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val aturSiaga: Runnable = Runnable {
         if (merekam || ujian != null) return@Runnable // dijadwalkan lagi setelah selesai
         if (rana.sibuk) { jadwalkanSiaga(); return@Runnable }
+        if (tampil) kamera.sediakan { tampil && !merekam && !rana.sibuk }
         val k = konfig
         val p = if (tampil && k != null) k.video?.let { videoHasil(k.lensa, it) } else null
         val ingin = p?.let { BentukRekam(it, hevc, punyaIzin(Manifest.permission.RECORD_AUDIO), putarVideo(sudutHp)) }
@@ -1319,6 +1329,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 contentDescription = "Lensa ${p.nama}, ${p.label} kali"
                 rotation = -sudutHp.toFloat()
                 setOnClickListener { pilihLensa(p) }
+                setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) d.ambil(p)?.let { kamera.hampirDipilih(it.id) }; false }
             }, lp(dp(46), dp(42)))
         }
         segarkanKeping()
