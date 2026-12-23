@@ -40,7 +40,16 @@ def rekamlayar(n,aksi,dur=9):
     p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {dur} --size 540x1196 --bit-rate 8000000 /sdcard/{n}.mp4'])
     time.sleep(1.2); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
 def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
-if MODE=='lensa':
+if MODE=='gaya':
+    F='Gaya dan filter warna'
+    ketuk(F,3); foto('01-panel'); ketuk('Gaya Cozy',2); foto('02-cozy'); b=cari('Tone dan Color'); print('kotak',b)
+    w,h=b[2]-b[0],b[3]-b[1]; s(f'input swipe {b[0]+w//2} {b[1]+h//2} {b[0]+int(w*.8)} {b[1]+int(h*.3)} 400'); time.sleep(2); foto('03-cozy-geser')
+    geser('Palette',250); foto('04-palette'); rana(4); foto('05-foto-diambil')
+    ketuk('Setel ulang',2); foto('06-ulang'); ketuk('Gaya Dramatic',2); ketuk('Tab Filter',4); foto('07-tab-filter'); ketuk('Filter Leica Vibrant',3); foto('08-leica'); ketuk('Tab Gaya',2); foto('09-gaya-saat-filter')
+    ketuk('Gaya Quiet',2); s('input keyevent 4'); time.sleep(1); ketuk('Video',6); ketuk(F,2); foto('10-video'); rana(5); ketuk('Gaya Dramatic',3); foto('11-rekam-dramatic'); ketuk('Gaya Hitam Putih',3); foto('12-rekam-hp'); rana(5)
+    s('input keyevent 4'); time.sleep(1); ketuk('Sinematik',12); ketuk(F,2); ketuk('Gaya Cozy',3); foto('13-sinematik'); s('input keyevent 4')
+    s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6); ketuk(F,2); foto('14-buka-lagi')
+elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)
     rekamlayar('90-foto',bolak); foto('71-foto')
@@ -51,6 +60,10 @@ if MODE=='lensa':
     s('input keyevent 25'); time.sleep(3); tap(a); time.sleep(4); tap(c); time.sleep(3); s('input keyevent 25'); time.sleep(4)
     for i in range(5): tap(a); time.sleep(.25); tap(c); time.sleep(.25)
     time.sleep(3); foto('76-cepat'); ketuk('Foto',4); foto('77-foto')
+    a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    for i in range(4): tap(a); time.sleep(.9); tap(c); time.sleep(1.1)
+    tap(a); s('input keyevent 3'); time.sleep(4); s(f'am start -W -n {A}/.MainActivity'); time.sleep(7); foto('78-kembali'); tap(cari('Lensa Utama')); time.sleep(3); foto('79')
+    print(s(f'run-as {A} cat shared_prefs/setelan.xml')[-300:]); print(s('dumpsys media.camera | grep -iE "Device [0-9]+ is (open|closed)|Active Camera Clients" -A3')[:600])
 elif MODE in ('uji','ujibatal'):
     ketuk('Video',6); ketuk('Pengaturan',2); foto('70-setelan'); ketuk('Uji kelancaran',12); foto('71-berjalan')
     if MODE=='ujibatal':
@@ -100,7 +113,7 @@ elif MODE in ('orang','benda','anjing','kucing'):
     ketuk('Bukaan',2); geser('Bukaan',250); geser('Bukaan',250); foto('84-f14'); s('input keyevent 4'); time.sleep(1)
     rana(14); foto('85-merekam'); s('input tap 200 420'); time.sleep(8); rana(7); foto('86')
     ketuk('Pengaturan',3); foto('87-kinerja'); s('input keyevent 4'); time.sleep(1)
-    if MODE=='orang': ketuk('Filter warna',3); foto('88-filter'); ketuk('Filter warna'); ketuk('Foto',4); foto('89-foto'); ketuk('Sinematik',6); foto('90-lagi')
+    if MODE=='orang': ketuk('Gaya dan filter warna',3); foto('88-filter'); ketuk('Gaya dan filter warna'); ketuk('Foto',4); foto('89-foto'); ketuk('Sinematik',6); foto('90-lagi')
 elif MODE.startswith('mulai'):
     sh('root'); time.sleep(3)
     import zlib,struct

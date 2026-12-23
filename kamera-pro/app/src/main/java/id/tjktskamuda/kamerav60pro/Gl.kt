@@ -33,7 +33,7 @@ const val VERTEX_STABIL = """#version 300 es
 precision highp float; precision highp int;
 in vec2 aPos; uniform int uArah; out vec2 vP; out vec2 vT;
 uniform mat3 uM[9]; uniform vec2 uLuas; uniform vec2 uKeluar; uniform float uSapu; uniform float uSisi; uniform float uCermin;
-uniform vec2 uPotong; uniform mat4 uSumber;
+uniform vec2 uPotong; uniform vec2 uGeser; uniform mat4 uSumber;
 vec2 proyeksi(vec3 d){ return d.xy/max(d.z*uSisi, 0.05); }
 void main(){
   vec2 b = aPos*0.5 + 0.5;
@@ -44,21 +44,42 @@ void main(){
   vec2 p = proyeksi(uM[4]*d);
   // Baris gambar dibaca pada saat yang berbeda, jadi tiap baris memakai arah HP pada saatnya sendiri
   for (int i = 0; i < 2; i++) { float r = clamp(p.x*uSapu + 0.5, 0.0, 1.0)*8.0; int k = int(min(r, 7.0)); p = proyeksi(mix(uM[k]*d, uM[k + 1]*d, r - float(k))); }
-  vT = (uSumber*vec4(p/uLuas*0.5*uPotong + 0.5, 0.0, 1.0)).xy;
+  vT = (uSumber*vec4(p/uLuas*0.5*uPotong + 0.5 - uGeser, 0.0, 1.0)).xy;
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
-/** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html). */
+/** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html), ditambah Photographic Styles. */
 const val WARNA = """
 uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
-uniform vec3 uMix; uniform vec3 uHue[6]; uniform float uTime;
+uniform vec3 uMix; uniform vec3 uHue[6]; uniform float uTime; uniform vec4 uGaya;
 vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
   vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); float e = 1.0e-10;
   return vec3(abs(q.z + (q.w - q.y)/(6.0*d + e)), d/(q.x + e), q.x); }
 vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0))*6.0 - 3.0); return c.z*mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+// Seberapa mungkin warna ini kulit manusia, dari yang terang sampai gelap: ronanya selalu di sekitar jingga
+float kulit(vec3 c){
+  vec3 h = rgb2hsv(clamp(c, 0.0, 1.0)); float d = abs(fract(h.x - 0.055 + 0.5) - 0.5);
+  return (1.0 - smoothstep(0.035, 0.065, d))*smoothstep(0.12, 0.22, h.y)*(1.0 - smoothstep(0.66, 0.82, h.y))*smoothstep(0.12, 0.25, h.z);
+}
+// Tone dan Color dari Photographic Styles, lihat Gaya.kt. [asal] = warna sebelum gaya
+vec3 aturGaya(vec3 c, vec3 asal){
+  const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+  float k = uGaya.w > 1.5 ? kulit(asal) : 0.0, L = dot(c, W);
+  // Kulit mengikuti terangnya gaya, tetapi rona dan kejenuhannya tetap milik kulit itu
+  c = mix(c, clamp(asal*(L/max(dot(asal, W), 0.02)), 0.0, 1.0), 0.8*k);
+  float s = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+  float j = uGaya.y > 0.0 ? 0.65*uGaya.y*(1.0 - 0.55*s)*(1.0 - 0.6*k) : 0.8*uGaya.y*(1.0 - 0.25*k);
+  c = max(mix(vec3(dot(c, W)), c, 1.0 + j), 0.0);
+  c = mix(c, vec3(dot(c, uMix)), uGaya.z);
+  L = clamp(dot(c, W), 0.0001, 1.0);
+  float n = min(pow(L, exp2(-0.6*uGaya.x)), L*2.0), g = n/L;
+  c = mix(vec3(n), c*g, 1.0/(1.0 + 0.6*max(g - 1.0, 0.0))); // bayangan yang diangkat tidak ikut menjadi berwarna
+  float m = max(c.r, max(c.g, c.b));
+  return m > 1.0 ? n + (c - n)*(1.0 - n)/(m - n) : c;
+}
 vec3 applyLook(vec3 c, vec2 uv, vec2 px){
-  vec3 lin = c*c;
+  vec3 asal = c, lin = c*c;
   lin *= vec3(1.0 + uL1.x*0.12 + uL1.y*0.03, 1.0 - uL1.y*0.07, 1.0 - uL1.x*0.12 + uL1.y*0.03);
   lin *= exp2(uL0.x);
   vec3 o = sqrt(max(lin, vec3(0.0)));
@@ -80,6 +101,7 @@ vec3 applyLook(vec3 c, vec2 uv, vec2 px){
   o = uL1.z + o*(uL1.w - uL1.z);
   L = dot(o, vec3(0.2126, 0.7152, 0.0722));
   o += uL2.rgb*uL2.a*(1.0 - L)*(1.0 - L) + uL3.rgb*uL3.a*L*L;
+  if (uGaya.w > 0.5) return aturGaya(clamp(o, 0.0, 1.0), asal);
   o *= 1.0 - uL4.z*smoothstep(0.3, 1.05, length(uv - 0.5)*1.4142);
   o += (hash12(uv*px + uTime) - 0.5)*uL4.y*(1.0 - abs(L - 0.5)*1.2);
   return clamp(o, 0.0, 1.0);
@@ -98,9 +120,9 @@ private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
 void main(){
-  vec2 s = (vP - 0.5)*uPotong + 0.5;
+  vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
   // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
@@ -203,6 +225,7 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
         GLES30.glUniform3fv(u("uMix"), 1, f.campuran, 0)
         GLES30.glUniform3fv(u("uHue"), 6, f.warna, 0)
         GLES30.glUniform1f(u("uTime"), waktu)
+        GLES30.glUniform4fv(u("uGaya"), 1, f.gaya, 0)
     }
 
     fun ukuran(lebar: Int, tinggi: Int, arah: Arah) {
@@ -257,12 +280,13 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0,
+        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
         GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
+        GLES30.glUniform2f(u("uGeser"), geser?.first ?: 0f, geser?.second ?: 0f)
         GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(u("uAlfa"), alfa)
         GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)

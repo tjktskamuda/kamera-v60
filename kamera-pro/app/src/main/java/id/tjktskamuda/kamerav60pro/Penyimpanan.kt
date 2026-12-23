@@ -132,7 +132,7 @@ class Galeri(private val ctx: Context) {
             val e = ExifInterface(berkas)
             for (tag in TAG_EXIF) asal.getAttribute(tag)?.let { e.setAttribute(tag, it) }
             e.setAttribute(ExifInterface.TAG_ORIENTATION, "1")
-            if (o.filter.id != "none") e.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, "Filter ${o.filter.id}")
+            if (o.filter.id != "none") e.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, "${o.filter.merek} ${o.filter.nama}")
             e.saveAttributes()
             return berkas.readBytes()
         } finally {

@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [balikdatar, stabilputar, stabilsinema] }
+      matrix: { mode: [lensa, lensagagal, gaya, laju] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,10 +18,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - run: |
-          if [ "${{ matrix.mode }}" = lensa ]; then
+          if [[ "${{ matrix.mode }}" == lensa* ]]; then
+            if [ "${{ matrix.mode }}" = lensagagal ]; then python3 uji/gagal.py; fi
             sed -i 's/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.TELE, c)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt
             sed -i 's/if (v.lebar >= 3840) 3600 else 1900/1200/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt
-          elif [[ "${{ matrix.mode }}" == balik* ]] || [ "${{ matrix.mode }}" = depan ] || [ "${{ matrix.mode }}" = laju ] || [ "${{ matrix.mode }}" = uji ] || [ "${{ matrix.mode }}" = ujibatal ]; then echo asli
+          elif [[ "${{ matrix.mode }}" == balik* ]] || [ "${{ matrix.mode }}" = depan ] || [ "${{ matrix.mode }}" = laju ] || [ "${{ matrix.mode }}" = gaya ] || [ "${{ matrix.mode }}" = uji ] || [ "${{ matrix.mode }}" = ujibatal ]; then echo asli
           elif [ "${{ matrix.mode }}" = lajusalin ]; then sed -i "s/tanpaSalinMati = false/tanpaSalinMati = true/" kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MainActivity.kt
           else python3 uji/tambal.py ${{ matrix.mode }}; fi
           keytool -genkeypair -keystore /tmp/uji.p12 -storetype PKCS12 -storepass kamerav60 -keypass kamerav60 -alias kamerav60 -keyalg RSA -dname CN=uji

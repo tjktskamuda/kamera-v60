@@ -15,6 +15,8 @@ class Filter(
     val efek: FloatArray,     // hitam-putih, grain, vignette, -
     val campuran: FloatArray, // bobot r, g, b untuk hitam-putih
     val warna: FloatArray,    // 6 x (geser hue, saturasi, kecerahan)
+    /** Tone, Color, hitam-putih, jenis (0 = filter biasa, 1 = gaya, 2 = gaya yang menjaga rona kulit). Lihat Gaya.kt. */
+    val gaya: FloatArray = FloatArray(4),
 )
 
 val DAFTAR_FILTER: List<Filter> = listOf(

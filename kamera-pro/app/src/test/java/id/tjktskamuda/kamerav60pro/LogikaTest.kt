@@ -29,12 +29,78 @@ class LogikaTest {
         assertEquals(10f, zoomLokal(Peran.TELE, 30f), 0.001f)
     }
 
-    @Test fun zoomTampilHalus() {
-        var d = 1f
-        var langkah = 0
-        while (d != 3.17f && langkah < 200) { val l = d; d = dekati(d, 3.17f, 0.016f, 0.09f); assertTrue(d > l && d <= 3.17f); langkah++ }
-        assertTrue(langkah in 20..60) // sekitar 0,3 sampai 1 detik sampai benar-benar diam
-        assertEquals(1f, dekati(1f, 1f, 0.016f, 0.09f), 0f)
+    /** Langkah zoom tiap bingkai (persen) pada 30 bingkai per detik. */
+    private fun langkah(z: GerakZoom, dari: Double, sampai: Double): List<Float> {
+        val t = generateSequence(dari) { it + 1 / 30.0 }.takeWhile { it <= sampai }.map { z.pada(it) }.toList()
+        return t.zipWithNext { a, b -> (b / a - 1) * 100 }
+    }
+
+    @Test fun zoomMulaiDanBerhentiPelan() {
+        val z = GerakZoom()
+        z.tuju(1.0, 2f, false)
+        val l = langkah(z, 1.0, 2.0)
+        assertTrue("${l[0]}", l[0] < 1f)              // iPhone: 0,5
+        assertTrue("${l.max()}", l.max() in 5f..8f)   // iPhone: 6,9
+        assertTrue(l.all { it >= -0.001f })
+        assertEquals(2f, z.pada(1.71), 0.002f)        // iPhone: 0,7 detik
+        assertTrue(!z.selesai(1.5) && z.selesai(1.72))
+        // Perubahan laju di antara dua bingkai tidak pernah besar, jadi tidak terasa menyentak
+        assertTrue(l.zipWithNext { a, b -> kotlin.math.abs(b - a) }.max() < 1.6f)
+    }
+
+    @Test fun zoomMenyambungSaatTujuanBerganti() {
+        for ((ke, saat) in listOf(5f to 1.3, 1f to 1.35, 0.7f to 1.2, 3f to 1.6)) {
+            val z = GerakZoom()
+            z.tuju(1.0, 2f, false)
+            val sebelum = (1..3).map { z.pada(saat - it / 30.0) }.reversed().zipWithNext { a, b -> (b / a - 1) * 100 }
+            z.tuju(saat, ke, false)
+            val sesudah = langkah(z, saat, saat + 1.4)
+            assertTrue("$ke: $sebelum $sesudah", kotlin.math.abs(sesudah[0] - sebelum.last()) < 1.8f)
+            assertEquals(ke, z.pada(saat + 1.4), 0.003f)
+        }
+        // Cubitan langsung diikuti, lalu tombol melanjutkannya tanpa melompat
+        val z = GerakZoom()
+        z.tuju(1.0, 1.5f, true)
+        assertEquals(1.5f, z.pada(1.2), 0.01f)
+        z.tuju(1.02, 1f, false)
+        assertTrue(langkah(z, 1.02, 2.0).all { kotlin.math.abs(it) < 15f })
+    }
+
+    @Test fun zoomMenungguLensaYangLebihLebar() {
+        val z = GerakZoom(3.17f)
+        z.tuju(1.0, 1f, false)
+        for (i in 0..12) assertEquals(3.17f, z.pada(1 + i / 30.0, 3.17f), 0.001f) // telefoto tidak bisa menampilkan yang lebih lebar
+        val t = generateSequence(1.4) { it + 1 / 30.0 }.takeWhile { it < 2.6 }.map { z.pada(it, 1.03f) }.toList()
+        assertTrue(3.17f / t[1] < 1.01f)
+        assertTrue(t.zipWithNext().all { (a, b) -> b <= a + 1e-4f && a / b < 1.13f })
+        assertEquals(1.03f, t.last(), 0.001f)
+        // Batasnya mengendur perlahan setelah letak lensa baru dilepas
+        val u = (0..40).map { i -> z.pada(2.6 + i / 30.0, 1f + 0.03f * (1 - halus(i / 18f))) }
+        assertTrue(u.zipWithNext().all { (a, b) -> b <= a + 1e-4f })
+        assertEquals(1f, u.last(), 0.001f)
+    }
+
+    @Test fun lensaDisejajarkan() {
+        // Titik yang sama terlihat di (0,30; 0,60) pada cuplikan lensa baru dan (0,36; 0,57) pada cuplikan lama (y ke bawah)
+        val l = Letak(0.05f * Cuplikan.L, -0.02f * Cuplikan.T, 1.02f)
+        val lamaX = (0.30f - 0.5f) * l.skala + 0.5f + l.x / Cuplikan.L
+        val lamaY = (0.60f - 0.5f) * l.skala + 0.5f + l.y / Cuplikan.T
+        val pl = 0.4f; val pt = 0.3f
+        val s = sejajarkan(l, pl, pt, 0f to 0f)
+        // Rumus yang sama dengan shader: di mana lensa baru dibaca untuk titik layar tempat gambar lama menampilkannya
+        val u = (lamaX - 0.5f) * pl / s.skala + 0.5f - s.x / s.skala
+        val v = (0.5f - lamaY) * pt / s.skala + 0.5f - s.y / s.skala
+        assertEquals((0.30f - 0.5f) * pl + 0.5f, u, 1e-5f)
+        assertEquals((0.5f - 0.60f) * pt + 0.5f, v, 1e-5f)
+        // HP bergerak di antara kedua gambar: hanya selisih letak lensanya yang tersisa
+        val g = sejajarkan(Letak(-0.05f * Cuplikan.L, 0f, 1f), 1f, 1f, 0.05f to 0f)
+        assertEquals(0f, g.x, 1e-6f)
+        assertEquals(1f, Sejajar.PAS.butuh(1f, 1f), 0f)
+        assertEquals(1f / 0.94f, Sejajar(0.03f, 0f, 1f).butuh(1f, 1f), 1e-4f)
+        assertEquals(1f, Sejajar(0.03f, 0f, 1f).sebagian(0f).butuh(1f, 1f), 0f)
+    }
+
+    @Test fun bagianGambarYangTampil() {
         // Lensa utama pada tampilan 3,17x tinggal sepertiganya; telefoto penuh
         assertEquals(0.315f, bagianTampil(1f, 3.17f), 0.001f)
         assertEquals(1f, bagianTampil(3.17f, 3.17f), 0f)
