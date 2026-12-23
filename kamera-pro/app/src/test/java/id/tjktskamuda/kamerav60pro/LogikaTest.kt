@@ -68,8 +68,21 @@ class LogikaTest {
         assertEquals(90, bulatkanSudut(-1, 90))
         assertEquals(90, putarFoto(90, 0, false)); assertEquals(0, putarFoto(90, 270, false)); assertEquals(180, putarFoto(270, 90, true))
         // Video belakang harus sama dengan arah foto
-        for (s in listOf(0, 90, 180, 270)) assertEquals(putarFoto(90, s, false), putarVideo(s, false, false))
-        assertEquals(90, putarVideo(0, false, true)); assertEquals(0, putarVideo(90, false, true)); assertEquals(180, putarVideo(90, true, true))
+        for (s in listOf(0, 90, 180, 270)) assertEquals(putarFoto(90, s, false), putarVideo(s))
+    }
+
+    @Test fun cerminDepanSearahDenganKameraBelakang() {
+        // Titik pada gambar tegak, sesudah dibalik menurut sumbunya lalu diputar menurut petunjuk putar, harus sama
+        // dengan titik yang dibalik kiri-kanan pada gambar yang dilihat orang. Berlaku untuk semua arah HP.
+        fun putar(x: Float, y: Float, searahJam: Int): Pair<Float, Float> = when (searahJam) { 90 -> y to -x; 180 -> -x to -y; 270 -> -y to x; else -> x to y }
+        for (sudut in listOf(0, 90, 180, 270)) {
+            // Gambar tegak tersimpan mendatar 90 derajat ke kiri, jadi putaran yang tersisa adalah sudut HP itu sendiri
+            val sisa = (putarVideo(sudut) + 270) % 360
+            val (x, y) = 0.3f to 0.7f
+            val (bx, by) = if (sumbuCermin(sudut) == 1) -x to y else x to -y
+            val dilihat = putar(x, y, sisa)
+            assertEquals("sudut $sudut", -dilihat.first to dilihat.second, putar(bx, by, sisa))
+        }
     }
 
     @Test fun titikFokus() {

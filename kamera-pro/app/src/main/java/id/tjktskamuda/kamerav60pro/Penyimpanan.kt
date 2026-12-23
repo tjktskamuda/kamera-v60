@@ -116,7 +116,7 @@ class Galeri(private val ctx: Context) {
             mentah.recycle()
             val pelukis = Pelukis(false)
             KanvasBitmap(l, t).let { k ->
-                k.ambil { pelukis.gambar(tekstur, m, Arah.BITMAP, l, t, potong, o.cermin, o.filter, o.kuat, 0f, koreksi = o.koreksi) }.also {
+                k.ambil { pelukis.gambar(tekstur, m, Arah.BITMAP, l, t, potong, if (o.cermin) 1 else 0, o.filter, o.kuat, 0f, koreksi = o.koreksi) }.also {
                     k.hapus()
                     GLES30.glDeleteTextures(1, intArrayOf(tekstur), 0)
                 }

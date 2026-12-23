@@ -93,8 +93,14 @@ fun bulatkanSudut(derajat: Int, sekarang: Int): Int {
 }
 
 /** Petunjuk putar untuk video yang direkam mendatar (gambar tegak diputar 90° ke kiri). */
-fun putarVideo(sudutHp: Int, cermin: Boolean, depan: Boolean): Int =
-    if (depan && !cermin) (90 - sudutHp + 360) % 360 else (90 + sudutHp) % 360
+fun putarVideo(sudutHp: Int): Int = (90 + sudutHp) % 360
+
+/**
+ * Sumbu untuk mengembalikan gambar kamera depan yang tercermin: 1 = kiri-kanan, 2 = atas-bawah pada gambar tegak.
+ * Saat HP mendatar, kiri-kanan yang dilihat orang adalah atas-bawah gambar. Dengan begini petunjuk putarnya sama untuk
+ * kamera depan dan belakang, sehingga keduanya bisa berada dalam satu video.
+ */
+fun sumbuCermin(sudutHp: Int): Int = if (sudutHp % 180 == 0) 1 else 2
 
 /** Nilai JPEG_ORIENTATION sesuai dokumentasi Camera2. */
 fun putarFoto(sudutSensor: Int, sudutHp: Int, depan: Boolean): Int =

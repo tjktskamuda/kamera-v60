@@ -17,6 +17,8 @@ ID 2 (kamera gabungan) sengaja tidak dipakai karena tidak mengirim gambar ke apl
 
 Android menutup lensa lama sebelum membuka yang baru. Selama jeda itu gambar terakhir di-zoom halus menuju lensa baru, lalu keduanya dilebur setelah pencahayaan lensa baru stabil. Peralihan yang sama masuk ke video, jadi lensa bisa diganti saat merekam. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
 
+Kamera depan juga bisa dipakai di tengah rekaman, pada semua resolusi. Pandangannya berlawanan arah, jadi tidak bisa di-zoom menuju lensa berikutnya. Sebagai gantinya gambar terakhir dibekukan dan memburam (`Kilas.kt`), suara tetap terekam, lalu gambar itu dilebur ke kamera berikutnya setelah terangnya pas. Cermin kamera depan dihitung per kamera pada sumbu yang sesuai dengan arah HP, sehingga satu petunjuk putar berlaku untuk seluruh video.
+
 ## Warna antar lensa
 
 Ketiga lensa punya sensor dan pengolah gambar sendiri, sehingga terang dan ronanya berbeda. Saat lensa berganti, gambar terakhir lensa lama dibandingkan dengan gambar lensa baru pada bagian yang sama, lalu lensa baru disamakan. Patokannya lensa 1×.

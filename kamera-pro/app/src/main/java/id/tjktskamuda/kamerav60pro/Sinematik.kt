@@ -153,7 +153,7 @@ private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform s
     NILAI + WARNA + KELUAR + """
 void main(){
   vec2 s = vP;
-  if (uCermin > 0.5) s.x = 1.0 - s.x;
+  if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = textureLod(uGambar, s, 0.0).rgb;
   if (uAda > 0.001) {
     float t = max(smoothstep(0.05, 0.32, abs(nilai(s, c))), smoothstep(0.05, 0.45, texture(uDekat, s).r))*uAda;
@@ -178,6 +178,8 @@ class Sinematik {
         var bebas = true
         /** Letak bingkai ini untuk [Penstabil], atau null bila penstabil mati. */
         var letak: Penstabil.Letak? = null
+        /** Dari kamera depan. */
+        var depan = false
         val kecil: java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
     }
 
@@ -258,7 +260,7 @@ class Sinematik {
     fun siapkan(s: Slot) {
         s.gambar.mip()
         baca.baca(s.analisis.rgba) {
-            penyalin.gambar(s.gambar.tekstur, identitas, Arah.BITMAP, Inti.L, Inti.T, 1f to 1f, false, DAFTAR_FILTER[0], 0f, 0f)
+            penyalin.gambar(s.gambar.tekstur, identitas, Arah.BITMAP, Inti.L, Inti.T, 1f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f)
         }
     }
 
@@ -311,7 +313,7 @@ class Sinematik {
     }
 
     /** Gambar bingkai yang terakhir di-[proses]. */
-    fun gambar(arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, yuv: Int = 0) {
+    fun gambar(arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, yuv: Int = 0) {
         val s = terakhir ?: return
         pGabung.mulai(lebar, tinggi, arah)
         pGabung.tekstur(0, s.gambar.tekstur, "uGambar")
@@ -320,7 +322,7 @@ class Sinematik {
         pGabung.tekstur(5, kDekat.tekstur, "uDekat")
         val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
-        GLES30.glUniform1f(pGabung.u("uCermin"), if (cermin) 1f else 0f)
+        GLES30.glUniform1f(pGabung.u("uCermin"), cermin.toFloat())
         GLES30.glUniform1i(pGabung.u("uYuv"), yuv)
         pGabung.ukuran(lebar, tinggi, arah)
         pGabung.filter(filter, kuat, waktu)

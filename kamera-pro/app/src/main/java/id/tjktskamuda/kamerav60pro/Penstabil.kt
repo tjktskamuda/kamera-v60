@@ -389,10 +389,10 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     }
 
     fun gambarLayar(lebar: Int, tinggi: Int, filter: Filter, kuat: Float, waktu: Float) {
-        gambar(terakhir ?: return, hasilLayar, Arah.LAYAR, lebar, tinggi, false, filter, kuat, waktu)
+        gambar(terakhir ?: return, hasilLayar, Arah.LAYAR, lebar, tinggi, 0, filter, kuat, waktu)
     }
 
-    private fun gambar(s: Slot, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float) {
+    private fun gambar(s: Slot, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float) {
         val tajam = arah == Arah.PEREKAM && maxOf(lebar, tinggi) <= 2560 && (susunan?.fps ?: 30) <= 30
         val k = s.salinan
         if (k != null) {
@@ -420,14 +420,14 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         }
     }
 
-    private fun selesaikan(p: Program, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean) {
+    private fun selesaikan(p: Program, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean) {
         GLES30.glUniformMatrix3fv(p.u("uM[0]"), IntiStabil.BARIS, true, h, 0)
         val n = 9 * IntiStabil.BARIS
         GLES30.glUniform1f(p.u("uSapu"), h[n])
         GLES30.glUniform2f(p.u("uLuas"), h[n + 1], h[n + 2])
         GLES30.glUniform1f(p.u("uSisi"), h[n + 3])
         GLES30.glUniform2f(p.u("uKeluar"), h[n + 4], h[n + 5])
-        GLES30.glUniform1f(p.u("uCermin"), if (cermin) 1f else 0f)
+        GLES30.glUniform1f(p.u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(p.u("uTajam"), if (tajam) 1f else 0f)
         p.ukuran(lebar, tinggi, arah)
         p.filter(filter, kuat, waktu)
@@ -440,19 +440,22 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     /**
      * Bingkai berikutnya untuk rekaman bila sudah waktunya. [kirim] menyiapkan perekam, memanggil [gambar], lalu
-     * mengirimnya dengan stempel waktu yang diberikan. [habiskan] = rekaman berakhir, kirim semua yang tersisa.
+     * mengirimnya dengan stempel waktu yang diberikan. Cermin hanya berlaku untuk bingkai dari kamera depan. [habiskan] = rekaman berakhir, kirim semua yang tersisa.
      */
-    fun keluarkan(habiskan: Boolean, kirim: (waktu: Long, gambar: (lebar: Int, tinggi: Int, cermin: Boolean, filter: Filter, kuat: Float, detik: Float) -> Unit) -> Unit) {
+    fun keluarkan(habiskan: Boolean, kirim: (waktu: Long, gambar: (lebar: Int, tinggi: Int, cerminDepan: Int, filter: Filter, kuat: Float, detik: Float) -> Unit) -> Unit) {
         val u = susunan ?: return
         val tunda = minOf(u.tunda, batas - 2).coerceAtLeast(0)
         while (antre.isNotEmpty() && (habiskan || antre.size > tunda)) {
             val (s, l) = antre.first()
             if (!IntiStabil.hitung(gerak.inti, 1, s.id, u.cara, miring(), maxOf(0.21f, (antre.size - 1).toFloat() / u.fps + 0.02f), l.ax, l.ay, hasil)) netral(l)
-            kirim(s.waktu) { lebar, tinggi, cermin, f, k, w -> gambar(s, hasil, Arah.PEREKAM, lebar, tinggi, cermin, f, k, w) }
+            kirim(s.waktu) { lebar, tinggi, cermin, f, k, w -> gambar(s, hasil, Arah.PEREKAM, lebar, tinggi, if (l.sisi > 0f) cermin else 0, f, k, w) }
             antre.removeFirst()
             lepas(s)
         }
     }
+
+    /** Kamera berganti arah: jalur lama tidak dilanjutkan. */
+    fun mulaiLagi() { if (gerak.ada) { IntiStabil.ulang(gerak.inti, 0); IntiStabil.ulang(gerak.inti, 1) } }
 
     fun selesaiRekam() { merekam = false; kosongkanAntre() }
 
