@@ -92,6 +92,6 @@ if 'catat' in sys.argv[1]:
 
 # sempit: seperti V60, aliran lensa tele 16:9 sedangkan lensa utama 4:3
 if 'sempit' in sys.argv[1]:
-    ed('MainActivity.kt',[('    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n','    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n        if (l.id == "1") return Ukuran(1280, 720)\n',1)])
+    ed('MainActivity.kt',[('    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n','    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n        if (ujian == null) return if (l.id == "1") Ukuran(1280, 720) else Ukuran(1280, 960)\n',1)])
 
 if stabil and 'm === calon && !m.terukur) 2500' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('m === calon && !m.terukur) 2500','m === calon && !m.terukur) 9000',1)])
