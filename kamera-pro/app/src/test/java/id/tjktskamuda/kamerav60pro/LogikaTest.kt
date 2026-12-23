@@ -92,6 +92,13 @@ class LogikaTest {
         val v = (0.5f - lamaY) * pt / s.skala + 0.5f - s.y / s.skala
         assertEquals((0.30f - 0.5f) * pl + 0.5f, u, 1e-5f)
         assertEquals((0.5f - 0.60f) * pt + 0.5f, v, 1e-5f)
+        // Kebalikannya: lensa lama (tiga kali lebih lebar) digeser sehingga titik itu jatuh di tempat lensa baru menampilkannya
+        val r = 1 / 3f
+        val k = s.kebalikan(r, r)
+        val ua = (0.30f - 0.5f) * pl * r / k.skala + 0.5f - k.x / k.skala
+        val va = (0.5f - 0.60f) * pt * r / k.skala + 0.5f - k.y / k.skala
+        assertEquals((lamaX - 0.5f) * pl * r + 0.5f, ua, 1e-5f)
+        assertEquals((0.5f - lamaY) * pt * r + 0.5f, va, 1e-5f)
         // HP bergerak di antara kedua gambar: hanya selisih letak lensanya yang tersisa
         val g = sejajarkan(Letak(-0.05f * Cuplikan.L, 0f, 1f), 1f, 1f, 0.05f to 0f)
         assertEquals(0f, g.x, 1e-6f)

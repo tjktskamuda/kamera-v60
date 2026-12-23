@@ -70,10 +70,25 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var bertumpuk = false
 
         var umurSejajar = 0f
-        /** Supaya jatuh tepat di atas lensa sebelumnya; pengaruhnya [bobot] hilang perlahan setelah lensa ini tampil sendirian. */
+        /**
+         * Penyejajaran dengan lensa lain selama berganti; pengaruhnya [bobot] hilang perlahan setelah lensa ini tampil sendirian.
+         * Yang digeser selalu lensa yang lebih lebar, karena hanya gambarnya yang punya sisa di tepi.
+         */
         var sejajar = Sejajar.PAS
         var bobot = 0f
         var terukur = false
+        /** Letak yang sedang dituju lensa ini supaya cocok dengan penggantinya yang lebih sempit. */
+        var tuju: Sejajar? = null
+        private var antara = Sejajar.PAS
+        /** Bergeser ke [tuju] secara halus, kira-kira 0,3 detik. */
+        fun dekatiTujuan(dt: Float) {
+            val k = tuju ?: return
+            val t = 1f - exp(-dt / 0.06f)
+            antara = antara.menuju(k, t)
+            sejajar = (if (bobot > 0f) letak else Sejajar.PAS).menuju(antara, t)
+            bobot = 1f
+            umurSejajar = 0f
+        }
         val letak get() = if (bobot > 0f) sejajar.sebagian(bobot) else Sejajar.PAS
 
         /** Setengah luas pandang bingkai ini (tangen). */
@@ -315,7 +330,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (pudar == 0f && m === calon) { // belum terlihat, langsung pas
                 m.koreksi = m.cocok
                 // Lensa yang sama dengan susunan baru sudah pasti sejajar
-                if (r.pasti && kini?.lensa != m.lensa) { m.sejajar = sejajarkan(r.letak, pl * z, pt * z, gerakHp); m.bobot = 1f }
+                kini?.takeIf { r.pasti && it.lensa != m.lensa }?.let { a ->
+                    val s = sejajarkan(r.letak, pl * z, pt * z, gerakHp)
+                    val banding = a.besar / m.besar
+                    if (banding < 1f) a.tuju = s.kebalikan(banding * m.rasio / a.rasio, banding) else { m.sejajar = s; m.bobot = 1f }
+                }
                 if (r.pasti) m.terukur = true
             }
         }
@@ -356,6 +375,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             pudar = 0f
             pajananSiap = false
             kini?.bertumpuk = bertumpuk
+            kini?.tuju = null
             if (tahan <= 1) penstabil?.lepasTahanan()
             pengembalian.tandai()
             pengembalian.kembalikan(20_000_000L)
@@ -401,6 +421,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             pudar = 0f
             acuan = null
             kini?.bertumpuk = false
+            kini?.tuju = null
             pajananSiap = true
             bisa = true
         }
@@ -589,7 +610,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (b != null) {
             val umur = SystemClock.elapsedRealtime() - b.sejak
             // Gambar baru baru boleh terlihat setelah pajanan, warna, dan letaknya pas
-            val warnaSiap = acuan?.let { it.untuk !== b || (it.tenang && b.terukur) || (it.tenang && umur > 500) || it.gagal >= 2 } ?: true
+            a.dekatiTujuan(dt)
+            val warnaSiap = acuan?.let { it.untuk !== b || (it.tenang && b.terukur && a.tuju?.let { t -> a.letak.jarak(t) > 0.002f } != true) || (it.tenang && umur > 700) || it.gagal >= 2 } ?: true
             val siap = ((pajananSiap && umur > 60) || umur > 450) && (warnaSiap || umur > 900)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
                 // Geseran yang terlalu jauh akan membuat zoomnya memantul; cukup sejajarkan sebagian
@@ -605,7 +627,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 calon = null
                 pudar = 0f
                 Log.i("KameraPro", "Lensa ${a.lensa} ke ${b.lensa}: ${if (a.bertumpuk) "bertumpuk" else "berurutan"}, siap setelah $umur ms, " +
-                    "geser %.3f %.3f skala %.3f".format(java.util.Locale.ROOT, b.letak.x, b.letak.y, b.letak.skala))
+                    (if (a.tuju != null) a else b).let { "geser ${it.lensa} %.3f %.3f skala %.3f".format(java.util.Locale.ROOT, it.letak.x, it.letak.y, it.letak.skala) })
             }
         }
         val t = detik(saat)
@@ -817,7 +839,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val m = b ?: a
         val lebur = halus(pudar)
         // Penampung mengikuti arah pandang lensa [m]; gambar lensa lain digeser ke tempat isinya berada pada saat itu
-        fun letakSatu(x: Masukan): Sejajar = if (x === m) x.letak else geseran(x, x.waktu + tengahBaca(x), m.waktu + tengahBaca(m)).let { (gx, gy) -> Sejajar(gx, gy, 1f) }
+        fun letakSatu(x: Masukan): Sejajar = if (x === m) x.letak else geseran(x, x.waktu + tengahBaca(x), m.waktu + tengahBaca(m)).let { (gx, gy) -> x.letak.let { Sejajar(it.x + gx, it.y + gy, it.skala) } }
         if (langsung) {
             fun satu(x: Masukan, alfa: Float): Lapisan {
                 val k = x.besar / m.besar

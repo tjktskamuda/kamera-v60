@@ -151,6 +151,15 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
      */
     fun butuh(bagianX: Float, bagianY: Float) = maxOf(1f, bagianX / (skala - 2 * abs(x)).coerceAtLeast(0.1f), bagianY / (skala - 2 * abs(y)).coerceAtLeast(0.1f))
 
+    /**
+     * Kebalikannya: lensa ini tetap di tempatnya dan lensa lain yang digeser ke arahnya. [luasX], [luasY] = luas gambar lensa ini
+     * dibanding luas gambar lensa lain itu.
+     */
+    fun kebalikan(luasX: Float, luasY: Float) = Sejajar(-x * luasX / skala, -y * luasY / skala, 1f / skala)
+
+    fun menuju(k: Sejajar, t: Float) = Sejajar(x + (k.x - x) * t, y + (k.y - y) * t, skala + (k.skala - skala) * t)
+    fun jarak(k: Sejajar) = maxOf(abs(x - k.x), abs(y - k.y), abs(skala - k.skala) / 2)
+
     companion object { val PAS = Sejajar(0f, 0f, 1f) }
 }
 
