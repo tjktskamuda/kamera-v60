@@ -353,6 +353,25 @@ class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tin
     }
 }
 
+/** Menerima gambar dari GPU tanpa membuat utas gambar menunggu: disalin GPU dulu, diambil setelah selesai. */
+class BacaanGpu(private val ukuran: Int) {
+    private val id = IntArray(1).also { GLES30.glGenBuffers(1, it, 0) }
+    val pbo get() = id[0]
+    init {
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
+        GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, ukuran, null, GLES30.GL_STREAM_READ)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+    }
+
+    fun ambil(isi: ByteBuffer): Boolean {
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
+        val p = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0, ukuran, GLES30.GL_MAP_READ_BIT) as? ByteBuffer
+        if (p != null) { isi.position(0); isi.put(p); isi.position(0); GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER) }
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+        return p != null
+    }
+}
+
 /** Kanvas di luar layar yang hasilnya dibaca menjadi Bitmap. */
 class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
     private val fbo = IntArray(1)

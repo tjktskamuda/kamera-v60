@@ -29,7 +29,7 @@ hit='''
         Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), if (tele) 1.35f else 1f) }
 '''
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
- ('        kanvas.baca(isi) { pelukis.gambar(','        ujiDunia(m); kanvas.baca(isi) { pelukis.gambar(',1),
+ ('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1),
  ('            val z = bagianTampil(m.besar, tampil)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
 ed('Kamera.kt',[('Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek,','Pandangan(if (t.lensa.id == "1") 0.376f else 0.752f, if (t.lensa.id == "1") 0.282f else 0.564f,',1)])
 if baru:
@@ -61,7 +61,7 @@ if stabil:
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
     if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 1200','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
     if 'isi' in sys.argv[1]:
-        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1),('get() = lamaTertinggal > 0.5f','get() = false',1)])
+        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1),('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
 

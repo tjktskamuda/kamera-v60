@@ -107,6 +107,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var terjadwal = false
     private var sedangFoto = false
     private var tahapKilat = 0
+    private var goyang = false
     private var bingkaiKilat = 0
     private var sesudahKilat: (() -> Unit)? = null
     private var statusAe = 0
@@ -356,6 +357,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         catatTumpuk("belum") // ditinggalkan sebelum jelas berhasil atau tidak
         ditutup += l.perangkat
         coba { l.sesi.stopRepeating() }
+        mesin.buku.tulis("L${l.konfig.lensa.id} ditutup")
         l.perangkat.close()
         l.pembaca?.close()
         h.postDelayed({ mesin.buangPensiun() }, 700) // jaga-jaga bila onClosed tidak datang
@@ -407,6 +409,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         try {
             manager.openCamera(t.lensa.id, eksekutor, object : CameraDevice.StateCallback() {
                 override fun onOpened(c: CameraDevice) {
+                    mesin.buku.tulis("L${t.lensa.id} terbuka")
                     perangkat = c
                     idPerangkat = t.lensa.id
                     sibuk = false
@@ -437,6 +440,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                     dengar.kameraGagal(t.lensa, pesan, ulang)
                 }
                 override fun onClosed(c: CameraDevice) {
+                    mesin.buku.tulis("L${t.lensa.id} selesai ditutup")
                     if (perangkat === c) lupakan() else mesin.buangPensiun()
                 }
             })
@@ -536,6 +540,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                         sibuk = false
                         terlambat = 0
                         if (perangkat !== c) return
+                        mesin.buku.tulis("L${t.lensa.id} tersusun")
                         sesi = x
                         aktif = t
                         susunanAktif = t
@@ -649,6 +654,11 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             if (terus in l.modeFokus) b.set(CaptureRequest.CONTROL_AF_MODE, terus)
         }
 
+        if (!foto && k.video != null && k.stabil != Stabil.MATI) l.kunciTemporal?.let { kunci -> try { b.set(kunci, 0) } catch (e: IllegalArgumentException) { Log.w(TAG, "Kunci derau", e) } }
+        if (!foto && tanpaRedam(k)) {
+            l.tanpaRedam?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
+            if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
+        }
         if (k.ringan && !foto) {
             listOf(CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL, CaptureRequest.NOISE_REDUCTION_MODE_OFF).firstOrNull { it in l.modeDerau }?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
             if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
@@ -732,6 +742,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, hasil: TotalCaptureResult) {
             hasil.get(CaptureResult.SENSOR_TIMESTAMP)?.let { t ->
                 hasil.get(CaptureResult.CONTROL_ZOOM_RATIO)?.let { z -> mesin.catatZoom(lensa, t, z) }
+                val redam = hasil.get(CaptureResult.NOISE_REDUCTION_MODE)
+                if (redam == CaptureResult.NOISE_REDUCTION_MODE_OFF || redam == CaptureResult.NOISE_REDUCTION_MODE_MINIMAL)
+                    mesin.catatDerau(lensa, t, besarBintik((hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100) * (hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100))
             }
             mesin.catatBaca(lensa, hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L, hasil.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) ?: 0L)
             if (sesi != null && x !== sesi) return // lensa lama yang masih berjalan sampai yang baru tampil
@@ -765,6 +778,18 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         Log.w(TAG, "Permintaan kamera", e)
         false
     }
+
+    /**
+     * Peredam bintik kamera mencampur gambar sebelumnya. Selama HP bergerak, sisa gambar lama itu tertinggal sebagai bayangan,
+     * jadi peredamnya dimatikan dan bintiknya dihaluskan oleh [Penstabil].
+     */
+    fun saatGoyang(ya: Boolean) = h.post {
+        if (goyang == ya) return@post
+        goyang = ya
+        aktif?.let { if (tanpaRedam(it) || !ya) { mesin.buku.tulis(if (ya) "HP digerakkan" else "HP tenang"); ulangi() } }
+    }
+
+    private fun tanpaRedam(k: Konfig) = goyang && k.video != null && k.stabil != Stabil.MATI && k.tahan > 1 && k.lensa.tanpaRedam != null
 
     private companion object {
         const val TAG = "KameraPro"

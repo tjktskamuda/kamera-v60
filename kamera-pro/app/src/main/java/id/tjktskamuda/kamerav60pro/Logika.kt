@@ -1,6 +1,7 @@
 package id.tjktskamuda.kamerav60pro
 
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -208,6 +209,33 @@ class Irama(fps: Int) {
     /** Gambar berikutnya memulai irama baru. */
     fun ulang() { akhir = 0L }
 }
+
+/**
+ * Mengenali HP yang sedang digerakkan dari laju putarannya (radian per detik). Mulainya cepat dikenali, berhentinya ditunggu
+ * dulu supaya tidak bolak-balik di antara dua ayunan.
+ */
+class Guncangan {
+    var goyang = false
+        private set
+    private var puncak = 0f
+    private var lalu = 0.0
+    private var tenang = 0.0
+
+    /** True bila keadaannya baru saja berubah. */
+    fun terima(detik: Double, laju: Float): Boolean {
+        val dt = (detik - lalu).coerceIn(0.0, 0.1)
+        lalu = detik
+        puncak = maxOf(laju, puncak * exp(-dt / 0.4).toFloat())
+        if (puncak > 0.12f) tenang = detik
+        val kini = if (goyang) detik - tenang < 1.0 else puncak > 0.25f
+        if (kini == goyang) return false
+        goyang = kini
+        return true
+    }
+}
+
+/** Besar bintik (0..1) pada gambar yang tidak diredam kamera, kira-kira sebanding dengan akar ISO. */
+fun besarBintik(iso: Int) = (0.008f * sqrt(iso / 100f)).coerceIn(0.006f, 0.05f)
 
 /** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1280. */
 fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada

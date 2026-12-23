@@ -177,6 +177,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
+        if (Build.VERSION.SDK_INT >= 31) mesin.pacu(Pemacu(applicationContext))
+        gerak.saatGoyang = { ya -> kamera.saatGoyang(ya) }
         mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
@@ -689,6 +691,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             try {
                 val r = Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } }
                 r.mulai()
+                kamera.gagalTangkap = 0
+                kamera.gambarHilang = 0
                 mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
                 perekam = r
                 diUi {
@@ -1686,9 +1690,21 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })
+        if (video && mesin.buku.ada) {
+            isi.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
+            isi.addView(tombolLembar("Salin catatan rekaman") {
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Catatan rekaman", catatanRekaman()))
+                beriPesan("Catatan rekaman disalin.")
+            })
+        }
 
         isiLembar(isi)
     }
+
+    /** Hanya angka-angka tentang kamera dan waktu; tidak ada gambar atau suara di dalamnya. */
+    private fun catatanRekaman() = "Kamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (hevc) "H.265" else "H.264"}\n" +
+        (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanDerau}\n" } ?: "") +
+        (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi()
 
     private fun isiLembar(isi: View) {
         lembar.removeAllViews()
