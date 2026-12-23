@@ -364,6 +364,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun bacaKecil(m: Masukan): Boolean = m.gambar?.asal === m.intip && m.intip != null &&
         cuplik(m, zoomCuplik(m.besar, m.rasio) * 1.05f, kirimAcuan.value, isiKecilNada.value, Nada.SAMA) { kecilAda = it }
     private var kecilAda = false
+    /** Gambar kecil terakhirnya sudah dibaca, tinggal menunggu gambar penuhnya. */
+    private var nadaDitunggu: Masukan? = null
     private val nadaRagu = HashMap<String, Nada>()
 
     private fun ukurNada(m: Masukan) {
@@ -378,7 +380,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                         // Satu ukuran yang jauh berbeda biasanya karena HP sempat menoleh; baru dipercaya bila terulang
                         val lalu = Nada.baca(gerak.buku.baca(kunciNada(m)))
                         val ragu = nadaRagu.put(m.lensa, n)
-                        if (lalu == null || lalu.jarak(n) < 0.03f) gerak.buku.tulis(kunciNada(m), (lalu?.menuju(n, 0.5f) ?: n).tulis())
+                        val patokan = lalu ?: m.nada
+                        if (patokan == null || patokan.jarak(n) < 0.03f) gerak.buku.tulis(kunciNada(m), (lalu?.menuju(n, 0.5f) ?: n).tulis())
                         else if (ragu != null && ragu.jarak(n) < 0.03f) gerak.buku.tulis(kunciNada(m), n.tulis())
                     }
                 }
@@ -552,10 +555,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Memorinya baru dipakai saat dibutuhkan.
             val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, untukVideo, pompa) {
                 val pertama = !m.penuh
-                val terbaca = pertama && m.intip != null && egl.pakaiKosong() && bacaKecil(m)
+                if (pertama) nadaDitunggu = m.takeIf { it.intip != null && egl.pakaiKosong() && bacaKecil(it) }
                 if (pertama) { m.penuh = true; m.intip?.let { it.buang(); it.kosongkan() }; buku.tulis("L${m.lensa} gambar penuh pertama") }
                 bingkai(m)
-                if (terbaca) ukurNada(m)
+                // Gambar penuhnya bisa belum terambil; jangan sampai gambar kecil dibandingkan dengan dirinya sendiri
+                if (nadaDitunggu === m && m.gambar?.asal !== m.intip) { nadaDitunggu = null; ukurNada(m) }
             } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
             // Lensa ini bisa tampil dan terekam dulu dari aliran kecilnya, jadi jumlahnya sama longgarnya; satu gambarnya hanya 1 sampai 2 MB
             val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, tahan + 20, false, pompa) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
