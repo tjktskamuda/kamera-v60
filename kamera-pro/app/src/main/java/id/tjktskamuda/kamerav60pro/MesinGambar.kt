@@ -778,7 +778,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (a.tuju == null) tanpaLetak = berikut
         }
         if (berikut != null) a.dekatiTujuan(dt)
-        if (!menahan) a.tuju = null
+        if (!menahan) { a.tuju = null; tanpaLetak = null }
         if (!menahan && a.bobot > 0f) { // sudah tampil sendirian: kembali perlahan ke letaknya sendiri
             a.umurSejajar += dt
             a.bobot = 1f - halus(a.umurSejajar / 0.6f)
