@@ -344,6 +344,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     }
 
     private fun kunciIntip(l: Lensa) = "intip_${l.id}"
+    private val pernahIntip = Collections.synchronizedSet(HashSet<String>())
+
+    /** Lensa ini tetap kehilangan gambar padahal bekerja sendirian. Bila sesinya memuat aliran kecil, jangan memakainya lagi. */
+    fun hindariIntip(l: Lensa) = h.post { if (pernahIntip.remove(l.id)) { Log.w(TAG, "Aliran kecil lensa ${l.id} dihindari"); buku.tulis(kunciIntip(l), "tidak") } }
 
     private fun tutupLama() {
         val l = lama ?: return
@@ -506,6 +510,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             permukaan = s
             permukaanIntip = intip
             penuh = intip == null
+            if (intip != null) pernahIntip += t.lensa.id
             val keluaran = arrayListOf(OutputConfiguration(s).apply {
                 // Penstabil butuh saat pajanan yang sebenarnya, bukan waktu tayang yang sudah dirapikan sistem
                 if (Build.VERSION.SDK_INT >= 33) timestampBase = OutputConfiguration.TIMESTAMP_BASE_SENSOR
