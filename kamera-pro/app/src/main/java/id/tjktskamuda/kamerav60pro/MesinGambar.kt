@@ -419,11 +419,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var lengkap = true
         lateinit var lanjut: () -> Unit
         fun sampai(ada: Boolean) { lengkap = lengkap && ada; if (--tunggu == 0) { if (lengkap) lanjut() else a.sibuk = false } }
-        if (lama != null) { if (!cuplik(lama, a.zoom, kirimAcuan.value, isiAcuan, ::sampai)) return; a.waktu = lama.waktu + tengahBaca(lama) }
+        if (lama != null) { if (!cuplik(lama, a.zoom, kirimAcuan.value, isiAcuan, selesai = ::sampai)) return; a.waktu = lama.waktu + tengahBaca(lama) }
         val (pl, pt) = potonganCuplik(m.besar, m.rasio, a.zoom)
         val gerakHp = geseran(m, a.waktu, m.waktu + tengahBaca(m))
         lanjut = { if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl, pt, gerakHp) }
-        a.sibuk = cuplik(m, a.zoom, kirimBaru.value, isiBaru, ::sampai)
+        a.sibuk = cuplik(m, a.zoom, kirimBaru.value, isiBaru, selesai = ::sampai)
     }
 
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
