@@ -375,8 +375,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.fps}/${if (sinema) "s" else st.ordinal}"
     private fun tingkat(l: Lensa, v: PilihanVideo, st: Stabil): Int {
         val k = kunciAliran(l, v, st)
-        return sederhana.getOrPut(k) { (if (simpanan.getBoolean("berat_$k", false)) 2 else 0) or (if (simpanan.getBoolean("tanpatanda_$k", false)) TANPA_TANDA else 0) } or
-            (if (tanpaSalinMati) 1 else 0)
+        return sederhana.getOrPut(k) { if (simpanan.getBoolean("berat_$k", false)) 2 else 0 } or (if (tanpaSalinMati) 1 else 0)
     }
 
     override fun aliranDitolak(lensa: Lensa) = diUi {
@@ -394,7 +393,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val lama = tingkat(lensa, v, k.stabil)
             val kunci = kunciAliran(lensa, v, k.stabil)
             val baru = if (k.guna > 0) lama or TANPA_TANDA else (lama and TANPA_TANDA) or (if (sinema) 2 else minOf(3, (lama and 3) + 1))
-            if (k.guna > 0) simpanan.edit().putBoolean("tanpatanda_$kunci", true).apply()
             Log.w("KameraPro", "Lensa ${lensa.id} menolak susunan video $lama, mencoba $baru")
             sederhana[kunci] = baru
         }
@@ -1267,8 +1265,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun bangunGaya() {
-        val angka = List(3) { teks(12f, Warna.REDUP).apply { fontFeatureSettings = "tnum"; gravity = Gravity.CENTER } }
-        val baris = LinearLayout(this).apply { setPadding(dp(10), dp(4), dp(10), dp(8)) }
+        val angka = List(3) { teks(12f, Warna.REDUP).apply { fontFeatureSettings = "tnum"; setPadding(dp(18), dp(6), 0, dp(6)) } }
+        val baris = LinearLayout(this).apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
         val gulir = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(baris) }
         val kotakGaya = KotakGaya(this)
         val kekuatan = Penggaris(this).apply { contentDescription = "Palette" }
@@ -1300,7 +1298,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             tulis()
         }
         fun aturKekuatan() = kekuatan.atur(21, gaya.palette / 5, 5, { "${it * 5}" }) { if (!gaya.standar) pasang(gaya.copy(palette = it * 5)) }
-        fun muat(s: SetelanGaya) { pasang(s); kotakGaya.atur(s.tone, s.color); aturKekuatan() }
+        fun keTengah(halus: Boolean) {
+            val t = nama[DAFTAR_GAYA.indexOfFirst { it.id == gaya.id }.coerceAtLeast(0)]
+            val x = maxOf(0, t.left - (gulir.width - t.width) / 2)
+            if (halus) gulir.smoothScrollTo(x, 0) else gulir.scrollTo(x, 0)
+        }
+        fun muat(s: SetelanGaya) { pasang(s); kotakGaya.atur(s.tone, s.color); aturKekuatan(); keTengah(true) }
 
         for (g in DAFTAR_GAYA) {
             val t = teks(13f).apply {
@@ -1318,15 +1321,13 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         aturKekuatan()
         kembali.setOnClickListener { muat(SetelanGaya(gaya.id)) }
 
-        barPanel.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(9), dp(20), dp(6))
-            for (a in angka) addView(a, lp(0, WRAP_CONTENT, 1f))
-        }, lp(MATCH_PARENT, WRAP_CONTENT))
         barPanel.addView(gulir, lp(MATCH_PARENT, WRAP_CONTENT))
         barPanel.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(View(this@MainActivity), lp(0, 1, 1f))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                for (a in angka) addView(a, lp(MATCH_PARENT, WRAP_CONTENT))
+            }, lp(0, WRAP_CONTENT, 1f))
             addView(kotakGaya, lp(dp(172), dp(104)))
             addView(kembali, lp(0, WRAP_CONTENT, 1f))
         }, lp(MATCH_PARENT, WRAP_CONTENT))
@@ -1337,8 +1338,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             addView(kekuatan, lp(0, dp(42), 1f))
         }, lp(MATCH_PARENT, WRAP_CONTENT))
         tulis()
-        val i = DAFTAR_GAYA.indexOfFirst { it.id == gaya.id }.coerceAtLeast(0)
-        gulir.post { nama[i].let { gulir.scrollTo(maxOf(0, it.left - (gulir.width - it.width) / 2), 0) } }
+        gulir.post { keTengah(false) }
     }
 
     private fun bangunFilter() {

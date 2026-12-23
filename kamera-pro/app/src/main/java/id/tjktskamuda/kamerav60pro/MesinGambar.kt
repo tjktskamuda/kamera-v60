@@ -372,8 +372,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             hasil = m.surface
             jadwalkan()
         }
-        return checkNotNull(hasil)
+        return hasil ?: throw Terlambat()
     }
+
+    /** Utas GPU tidak sempat menyiapkan permukaan. */
+    class Terlambat : RuntimeException("Utas GPU sibuk")
 
     /** Lensa yang sudah digantikan tetapi kameranya belum selesai ditutup; permukaannya baru boleh dilepas sesudah itu. */
     private val pensiun = ArrayList<Masukan>()

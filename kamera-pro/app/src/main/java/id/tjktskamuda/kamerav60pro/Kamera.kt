@@ -92,6 +92,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var templat: CaptureRequest.Builder? = null
 
     private var zoomKirim = 1f
+    private var terlambat = 0
     private var setelan = Setelan()
     private var setelanBaru: Setelan? = null
     private var titik: MeteringRectangle? = null
@@ -450,11 +451,11 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             val menyatu = t.menyatu(sebelumnya)
             val patokan = t.lensa.peran == Peran.UTAMA
             // Pajanan lensa lama menunjukkan seberapa gelap adegannya, dihitung menurut lensa utama
-            val lama = sebelumnya?.lensa
-            if (lama?.peran == Peran.UTAMA) { if (pajananOtomatis()) gelapMasuk = kegelapan(pantauan.iso, pantauan.rana) }
-            else if (lama?.depan == false) gelapMasuk += bedaCahaya
+            val asal = sebelumnya?.lensa
+            if (asal?.peran == Peran.UTAMA) { if (pajananOtomatis()) gelapMasuk = kegelapan(pantauan.iso, pantauan.rana) }
+            else if (asal?.depan == false) gelapMasuk += bedaCahaya
             bedaCahaya = 0f
-            dariUtama = menyatu && lama?.peran == Peran.UTAMA
+            dariUtama = menyatu && asal?.peran == Peran.UTAMA
             val ingat = if (patokan || t.lensa.depan) null else catatan(t.lensa.id, gelapMasuk)
             menungguCocok = menyatu
             saatCocok = null
@@ -483,6 +484,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(x: CameraCaptureSession) {
                         sibuk = false
+                        terlambat = 0
                         if (perangkat !== c) return
                         sesi = x
                         aktif = t
@@ -500,6 +502,12 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 })
             awal?.let { susunan.sessionParameters = it.build() }
             c.createCaptureSession(susunan)
+        } catch (e: MesinGambar.Terlambat) {
+            // Bukan lensanya yang menolak; utas GPU sedang sibuk. Coba lagi sebentar lagi dengan susunan yang sama.
+            Log.w(TAG, "GPU belum siap, menyusun lagi")
+            sibuk = false
+            if (++terlambat > 3) { terlambat = 0; tujuan = null; dengar.kameraGagal(t.lensa, "HP sedang sibuk", true) }
+            else h.postDelayed({ proses() }, 150)
         } catch (e: Exception) {
             Log.w(TAG, "Menyusun sesi ${t.lensa.id}", e)
             sibuk = false

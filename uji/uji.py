@@ -49,6 +49,14 @@ if MODE=='gaya':
     ketuk('Gaya Quiet',2); s('input keyevent 4'); time.sleep(1); ketuk('Video',6); ketuk(F,2); foto('10-video'); rana(5); ketuk('Gaya Dramatic',3); foto('11-rekam-dramatic'); ketuk('Gaya Hitam Putih',3); foto('12-rekam-hp'); rana(5)
     s('input keyevent 4'); time.sleep(1); ketuk('Sinematik',12); ketuk(F,2); ketuk('Gaya Cozy',3); foto('13-sinematik'); s('input keyevent 4')
     s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6); ketuk(F,2); foto('14-buka-lagi')
+elif MODE.startswith('dunia'):
+    a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    def bolak(): tap(a); time.sleep(4); tap(c); time.sleep(4)
+    rekamlayar('foto',bolak,11); foto('01'); ketuk('Video',5); ketuk('Penstabil',2); ketuk('Mati',4); s('input keyevent 4'); time.sleep(2)
+    for i in range(2): bolak()
+    a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
+    for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
+    rana(6)
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)
