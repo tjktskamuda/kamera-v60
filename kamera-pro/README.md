@@ -19,6 +19,8 @@ Zoom lewat tombol bergerak seperti iPhone: mulai pelan, cepat di tengah, berhent
 
 Lensa berikutnya dibuka selagi lensa lama masih mengirim gambar. Android tidak menyediakan cara untuk menanyakan apakah lensa V60 boleh berjalan bersamaan, jadi aplikasi mencobanya dan mengingat hasilnya per pasangan lensa. Bila ditolak, lensa lama ditutup dulu dan gambar terakhirnya digeser mengikuti giroskop selama jeda.
 
+Dua lensa 4K yang berjalan bersamaan membuat V60 melewatkan sekitar sepertiga gambarnya. Karena itu tumpang tindihnya dibuat sesingkat mungkin: lensa lama ditutup begitu peleburan dimulai, dan letak tiap pasangan lensa diingat supaya tidak perlu lama diukur lagi.
+
 Sebelum berganti, gambar kedua lensa dibandingkan untuk mengetahui selisih letak, skala, terang, dan warnanya. Gambar lensa yang lebih lebar digeser perlahan sampai pas, baru keduanya dilebur selama 0,14 detik. Peralihan yang sama masuk ke video. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
 
 Kamera depan juga bisa dipakai di tengah rekaman, pada semua resolusi. Pandangannya berlawanan arah, jadi tidak bisa di-zoom menuju lensa berikutnya. Sebagai gantinya gambar terakhir dibekukan dan memburam (`Kilas.kt`), suara tetap terekam, lalu gambar itu dilebur ke kamera berikutnya setelah terangnya pas. Cermin kamera depan dihitung per kamera pada sumbu yang sesuai dengan arah HP, sehingga satu petunjuk putar berlaku untuk seluruh video.
@@ -53,9 +55,13 @@ Android tidak menyediakan penstabil video untuk lensa V60, jadi aplikasi ini mem
 
 Supaya 4K tetap 30 bingkai per detik, bingkai yang tertunda **tidak disalin**. `Tangkapan.kt` menahannya di buffer kamera, dan `cpp/gambar.cpp` memasangnya langsung sebagai tekstur GPU. Letak gambarnya dihitung per titik kisi, bukan per piksel, dan sisa goyangan diukur di utas lain tanpa membuat GPU menunggu. Bila rekaman tetap kehilangan bingkai, susunan yang lebih ringan dipakai untuk rekaman berikutnya. Jumlah bingkai yang hilang tertulis di bagian bawah Pengaturan.
 
+Gambar yang tetap dilewatkan kamera **diisi**: dibuatkan gantinya dari gambar terdekat, dilihat dari arah kamera khayal dan zoom pada saat yang hilang itu (`isi` di `MesinGambar.kt`). Jarak antar bingkai di video tetap rata dan gerakan tangan tetap mengalir, tetapi benda yang bergerak sendiri tetap maju dua langkah sekaligus. Jumlah yang hilang dan yang diisi ditulis di bagian bawah Pengaturan. Isian ini dimatikan selama Uji kelancaran.
+
+Koreksi panjang fokus yang dipelajari penstabil hanya dipakai untuk melawan goyangan, tidak mengubah ukuran gambar. Kalau ikut mengubah ukuran, gambar melompat setiap kali lensa berganti.
+
 Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan tidak dilawan dua kali. Bila lensa menolak aliran 4:3 atau mengirimnya terlalu lambat, ukuran video biasa yang dipakai.
 
-**Uji kelancaran** (Pengaturan, saat di mode Video) mencoba beberapa cara menyusun kamera, GPU, dan perekam selama sekitar dua menit, menghitung gambar yang hilang dari berkas hasilnya, lalu menyimpan yang paling lancar. Daftar caranya ada di `UjiLancar.kt`. Baris pertamanya mengukur kamera tanpa beban apa pun, jadi terlihat apakah gambar hilang di kamera, di GPU, atau di perekam.
+**Uji kelancaran** (Pengaturan, saat di mode Video) mencoba beberapa cara menyusun kamera, GPU, dan perekam selama sekitar dua menit, menghitung gambar yang hilang dari berkas hasilnya, lalu menyimpan yang paling lancar. Hasilnya berlaku untuk lensa yang sedang dipakai saja, karena kesanggupan tiap lensa berbeda. Telefoto pada 4K mulai dari aliran 16:9, karena aliran 4:3-nya kehilangan sepertiga gambar. Daftar caranya ada di `UjiLancar.kt`. Baris pertamanya mengukur kamera tanpa beban apa pun, jadi terlihat apakah gambar hilang di kamera, di GPU, atau di perekam.
 
 Uji: `python3 alat/uji_stabil.py`.
 

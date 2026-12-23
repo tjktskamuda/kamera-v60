@@ -343,22 +343,25 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /**
-     * Letak tiap lensa terhadap lensa lain hampir tidak pernah berubah, jadi yang terakhir terukur diingat. Dengan begitu
-     * pergantian berikutnya sudah pas sejak gambar pertama, juga bila tidak sempat diukur lagi.
+     * Geseran lensa yang lebih lebar supaya cocok dengan lensa yang lebih sempit. Letaknya hampir tidak pernah berubah, jadi yang
+     * terakhir terukur diingat dan berlaku untuk dua arah. Dengan begitu pergantian berikutnya sudah pas sejak gambar pertama,
+     * juga bila tidak sempat diukur lagi.
      */
     private val letakLensa = HashMap<String, Sejajar>()
-    private fun pasangan(a: Masukan, m: Masukan) = "%s %.2f %.3f, %s %.2f %.3f".format(java.util.Locale.ROOT, a.lensa, a.besar, a.rasio, m.lensa, m.besar, m.rasio)
+    private fun pasangan(a: Masukan, m: Masukan) = listOf(a, m).sortedBy { it.besar }
+        .joinToString { "%s %.2f %.3f".format(java.util.Locale.ROOT, it.lensa, it.besar, it.rasio) }
 
     /** Pakai [s], letak gambar [m] terhadap [a]. Ukuran berulang dirata-rata supaya tujuannya tidak ikut bergetar. */
     private fun sejajarkanLensa(a: Masukan, m: Masukan, s: Sejajar) {
-        val k = letakLensa[pasangan(a, m)]?.takeIf { m.terukur }?.menuju(s, 0.5f) ?: s
-        letakLensa[pasangan(a, m)] = k
-        pasangLetak(a, m, k)
+        val banding = a.besar / m.besar
+        val ini = if (banding < 1f) s.kebalikan(banding * m.rasio / a.rasio, banding) else s
+        letakLensa[pasangan(a, m)] = letakLensa[pasangan(a, m)]?.takeIf { m.terukur }?.menuju(ini, 0.5f) ?: ini
+        pasangLetak(a, m)
     }
 
-    private fun pasangLetak(a: Masukan, m: Masukan, k: Sejajar) {
-        val banding = a.besar / m.besar
-        if (banding < 1f) a.tuju = k.kebalikan(banding * m.rasio / a.rasio, banding) else { m.sejajar = k; m.bobot = 1f }
+    private fun pasangLetak(a: Masukan, m: Masukan) {
+        val k = letakLensa[pasangan(a, m)] ?: return
+        if (a.besar < m.besar) a.tuju = k else { m.sejajar = k; m.bobot = 1f }
     }
 
     /** Pergeseran isi gambar [m] (bagian gambarnya) karena HP berputar di antara dua saat menurut jam sensor. */
@@ -594,7 +597,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 gerakZoom.lompat(gerakZoom.tujuan)
             } else {
                 calon = m
-                kini?.let { a -> mulaiSamakan(a, m); letakLensa[pasangan(a, m)]?.let { pasangLetak(a, m, it) } }
+                kini?.let { a -> mulaiSamakan(a, m); pasangLetak(a, m) }
             }
         }
         samakan(m)
