@@ -250,6 +250,9 @@ class Antrean<T : Any>(private val maks: Int, private val buang: (T) -> Unit, pr
     /** Buang yang paling lama sampai paling banyak [n] yang menunggu. Mengembalikan banyaknya yang dibuang. */
     @Synchronized fun sisakan(n: Int): Int { var b = 0; while (isi.size > n) { buang(isi.removeFirst()); b++ }; return b }
 
+    /** Yang paling lama menunggu, tanpa diambil. */
+    fun terlama(): T? = synchronized(this) { isi.firstOrNull() }
+
     /** Sebelumnya antrean penuh, jadi mungkin ada gambar yang belum sempat diambil. */
     val perluDiisi: Boolean @Synchronized get() = terhalang && !selesai
 
@@ -257,28 +260,38 @@ class Antrean<T : Any>(private val maks: Int, private val buang: (T) -> Unit, pr
 }
 
 /**
- * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh berdetik-detik, HP-nya memang tidak sanggup: antrean itu
- * hanya membuat layar tertinggal tanpa menyelamatkan satu gambar pun, jadi untuk sementara dipendekkan.
+ * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh berdetik-detik, atau isinya sudah basi, HP-nya memang
+ * tidak sanggup: antrean itu hanya membuat layar tertinggal tanpa menyelamatkan satu gambar pun, jadi untuk sementara
+ * dipendekkan. Setiap kali terulang, masa pendeknya digandakan.
  */
 class Penimbang {
     private var sejak = 0L
     private var sampai = 0L
+    private var masa = MASA
     /** Sedang memakai antrean pendek; gambar tambahan hanya memperparah. */
     var kewalahan = false
         private set
 
-    fun ulang() { sejak = 0L; sampai = 0L; kewalahan = false }
+    fun ulang() { sejak = 0L; sampai = 0L; masa = MASA; kewalahan = false }
 
-    /** Banyaknya gambar terlama yang sebaiknya dilewati. [penuh] = kamera sudah tidak kebagian tempat. */
-    fun lewatkan(jam: Long, menunggu: Int, penuh: Boolean): Int {
+    /**
+     * Banyaknya gambar terlama yang sebaiknya dilewati.
+     * @param penuh kamera sudah tidak kebagian tempat
+     * @param umur lamanya gambar terlama sudah menunggu (nanodetik)
+     */
+    fun lewatkan(jam: Long, menunggu: Int, penuh: Boolean, umur: Long): Int {
+        if (kewalahan && jam > sampai) { kewalahan = false; sejak = 0L }
         if (!kewalahan) {
             if (menunggu < 8) sejak = 0L else if (penuh && sejak == 0L) sejak = jam
-            if (sejak == 0L || jam - sejak < 3_000_000_000L) return 0
+            if (umur < 700_000_000L && (sejak == 0L || jam - sejak < 3_000_000_000L)) return 0
             kewalahan = true
-            sampai = jam + 10_000_000_000L
-        } else if (jam > sampai) { ulang(); return 0 }
-        return (menunggu - 3).coerceIn(0, 3)
+            sampai = jam + masa
+            masa = minOf(masa * 2, 8 * MASA)
+        }
+        return (menunggu - 2).coerceIn(0, maxOf(3, menunggu / 2))
     }
+
+    private companion object { const val MASA = 10_000_000_000L }
 }
 
 /** Ke mana waktu utas gambar habis. Dirangkum per detik, ditambah satu baris untuk tiap bingkai yang lamanya melewati [lama] ms. */

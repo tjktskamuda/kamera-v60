@@ -172,19 +172,19 @@ class LogikaTest {
         assertFalse(a.kembali()); assertTrue(a.habis)
     }
 
-    /** Kamera 30 gambar per detik, utas gambar butuh [lama] ms tiap gambar (menurut saatnya). Hasil: hilang, dan ketertinggalan terpanjang sesudah [mulai] detik. */
+    /** Kamera 30 gambar per detik, utas gambar butuh [lama] ms tiap gambar (menurut saatnya). Hasil: hilang, dan antrean terpanjang sesudah [mulai] detik. */
     private fun jalankan(detik: Int, mulai: Int, lama: (Double) -> Double): Pair<Int, Int> {
-        val p = Penimbang(); val antre = ArrayDeque<Int>()
-        var jam = 0.0; var datang = 0; var hilang = 0; var telat = 0
+        val p = Penimbang(); val antre = ArrayDeque<Double>()
+        var jam = 0.0; var datang = 0; var hilang = 0; var panjang = 0
         while (jam < detik * 1000) {
-            while (datang * 1000.0 / 30 <= jam) { if (antre.size < 12) antre += datang else hilang++; datang++ }
-            val n = p.lewatkan((jam * 1e6).toLong(), antre.size, antre.size >= 12)
+            while (datang * 1000.0 / 30 <= jam) { if (antre.size < 12) antre += datang * 1000.0 / 30 else hilang++; datang++ }
+            val n = p.lewatkan((jam * 1e6).toLong(), antre.size, antre.size >= 12, antre.firstOrNull()?.let { ((jam - it) * 1e6).toLong() } ?: 0L)
             repeat(n) { antre.removeFirst(); hilang++ }
             if (antre.removeFirstOrNull() == null) { jam = datang * 1000.0 / 30; continue }
             jam += lama(jam / 1000)
-            if (jam > mulai * 1000) telat = maxOf(telat, antre.size)
+            if (jam > mulai * 1000) panjang = maxOf(panjang, antre.size)
         }
-        return hilang to telat
+        return hilang to panjang
     }
 
     @Test fun antreanMeredamHambatanTetapiTidakMenumpuk() {
@@ -193,16 +193,23 @@ class LogikaTest {
         val (hilang, _) = jalankan(40, 0) { t -> if ((t / 2).toInt() != lalu) { lalu = (t / 2).toInt(); if (lalu % 5 == 0) 230.0 else 24.0 } else if (t in 13.0..13.9) 58.0 else 24.0 }
         assertEquals(0, hilang)
         // HP yang memang tidak sanggup: yang hilang tidak bisa dihindari, tetapi layarnya tidak boleh terus tertinggal
-        val (_, telat) = jalankan(12, 6) { 60.0 }
-        assertTrue("$telat", telat <= 5)
+        for (ms in listOf(45.0, 60.0, 120.0)) { val (_, panjang) = jalankan(12, 6) { ms }; assertTrue("$ms $panjang", panjang <= 5) }
+    }
+
+    @Test fun antreanPendekBilaHpTidakSanggup() {
+        val d = 1_000_000_000L
         val p = Penimbang()
-        assertEquals(0, p.lewatkan(1, 12, true)); assertEquals(0, p.lewatkan(2_900_000_000L, 12, true)); assertFalse(p.kewalahan)
-        assertEquals(3, p.lewatkan(3_100_000_000L, 12, true)); assertTrue(p.kewalahan)
-        assertEquals(1, p.lewatkan(3_200_000_000L, 4, false)); assertEquals(0, p.lewatkan(3_300_000_000L, 2, false))
-        assertEquals(0, p.lewatkan(13_200_000_000L, 9, false)); assertFalse(p.kewalahan)
+        assertEquals(0, p.lewatkan(1, 12, true, 0)); assertEquals(0, p.lewatkan(29 * d / 10, 12, true, 0)); assertFalse(p.kewalahan)
+        assertEquals(6, p.lewatkan(31 * d / 10, 12, true, 0)); assertTrue(p.kewalahan)
+        assertEquals(1, p.lewatkan(32 * d / 10, 3, false, 0)); assertEquals(0, p.lewatkan(33 * d / 10, 2, false, 0))
+        assertEquals(0, p.lewatkan(14 * d, 5, false, 0)); assertFalse(p.kewalahan)
+        // Isinya sudah basi: tidak perlu menunggu tiga detik. Kali kedua bertahan dua kali lebih lama
+        assertEquals(3, p.lewatkan(15 * d, 6, false, 8 * d / 10)); assertTrue(p.kewalahan)
+        p.lewatkan(34 * d, 2, false, 0); assertTrue(p.kewalahan)
+        p.lewatkan(36 * d, 2, false, 0); assertFalse(p.kewalahan)
         // Antrean panjang yang sedang menyusut bukan tanda kewalahan
-        p.ulang(); p.lewatkan(1, 12, true); p.lewatkan(1_500_000_000L, 7, false)
-        assertEquals(0, p.lewatkan(4_000_000_000L, 11, false)); assertFalse(p.kewalahan)
+        p.ulang(); p.lewatkan(1, 12, true, 0); p.lewatkan(3 * d / 2, 7, false, 0)
+        assertEquals(0, p.lewatkan(4 * d, 11, false, 0)); assertFalse(p.kewalahan)
     }
 
     @Test fun antreanDipendekkanDariYangTerlama() {

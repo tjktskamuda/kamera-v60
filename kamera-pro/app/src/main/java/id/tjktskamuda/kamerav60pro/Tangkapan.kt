@@ -63,6 +63,8 @@ class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean,
     val dipegang get() = antrean.dipegang
     val menunggu get() = antrean.menunggu
     val penuh get() = dipegang >= maks
+    /** Lamanya gambar terlama sudah menunggu diolah (nanodetik). */
+    val umurAntrean get() = antrean.terlama()?.let { System.nanoTime() - it.saat } ?: 0L
 
     private fun isiUlang() = repeat(antrean.isiUlang()) { h.post { masuk() } }
 

@@ -602,6 +602,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     private val penimbang = Penimbang()
+    private var dilewati = 0
     private var susulan = false
     /** Semua gambar sedang dipegang: kembalikan begitu GPU selesai membacanya, tanpa menunggu gambar berikutnya yang tidak bisa datang. */
     private fun susulkanKembali(p: Penampung) {
@@ -642,6 +643,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         fpsHitung = fps
         rincian.ulang()
         penimbang.ulang()
+        dilewati = 0
         hitungan = 0; hilang = 0; diisi = 0; hilangMula = 0; tertinggal = 0; pegang = 0
         perLensa.clear()
         kirimMs = 0f; tampilMs = 0f
@@ -655,7 +657,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         fun d(v: Float?) = v?.let { "%.1f".format(it) } ?: "?"
         val p = (calon ?: kini)?.penampung
         val rinci = "GPU ${d(pengukurGpu.rata(0))}+${d(pengukurGpu.rata(1))} ms, tunggu ${d(kirimMs / n)}+${d(tampilMs / n)} ms, antre ${tertinggal * 100 / n}%" +
-            (if (p != null) ", pegang $pegang/${p.maks}" else "") + (if (diisi > 0) ", diisi $diisi" else "") + (if (hilangMula > 0) ", $hilangMula hilang di awal" else "") +
+            (if (p != null) ", pegang $pegang/${p.maks}" else "") + (if (diisi > 0) ", diisi $diisi" else "") + (if (dilewati > 0) ", dilewati $dilewati" else "") + (if (hilangMula > 0) ", $hilangMula hilang di awal" else "") +
             (if (perLensa.size > 1) perLensa.entries.joinToString("") { (l, c) -> ", lensa $l hilang ${c[1]} dari ${c[0] + c[1]}" } else "")
         return HasilRekam(n, hilang, tertinggal.toFloat() / n, langsung, rinci, perLensa.mapValues { it.value[0] to it.value[1] })
     }
@@ -701,9 +703,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Tanpa rekaman tidak ada yang perlu diselamatkan: layar selalu mengejar gambar terbaru
             if (perekam == null) p.sisakan(2)
             else if (m === pemandu()) {
-                val n = penimbang.lewatkan(System.nanoTime(), p.menunggu, p.penuh)
-                if (n > 0) { p.sisakan(p.menunggu - n); buku.tulis("HP tertinggal, $n gambar dilewati") }
+                val dulu = penimbang.kewalahan
+                val n = penimbang.lewatkan(System.nanoTime(), p.menunggu, p.penuh, p.umurAntrean)
+                if (n > 0) dilewati += p.sisakan(p.menunggu - n)
+                if (penimbang.kewalahan != dulu) buku.tulis(if (dulu) "HP kembali mengejar, $dilewati gambar dilewati" else "HP tertinggal, antrean dipendekkan")
             }
+            // Lensa yang belum tampil cukup diikuti sejauh ketertinggalan lensa yang tampil, supaya waktunya tetap sejajar
+            else p.sisakan(maxOf(2, pemandu()?.sumber?.menunggu ?: 0))
         }
         if (!rincian.ukur("ambil") { ambil(m) }) return
         beku?.let { if (it.tahap == 1 && m in it.lama) { pengembalian.tandai(); return } } // gambarnya sudah dibekukan
