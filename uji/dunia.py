@@ -43,12 +43,14 @@ if baru:
     blok=s[i:j]; s=s[:i]+s[j:]; k=s.index('    init { kotlin.concurrent.thread'); s=s[:k]+blok+s[k:]; open(J+'Penstabil.kt','w').write(s)
 
 if stabil:
+    UKURNANTI=[x for x in ('if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(','if (dari != null && dari === m) p.ukurNanti(') if x in open(J+'MesinGambar.kt').read()][0]
+    DERAU=[x for x in ('uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
     ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
     ed('MesinGambar.kt',[('        m.waktu = waktuSensor(m)\n','        m.waktu = waktuSensor(m)\n        ujiDunia(m); m.gambar?.d = Uji.d.copyOf()\n',1),
      ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
-     ('if (dari != null && dari === m) p.ukurNanti(','if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (false) p.ukurNanti(',1),
+     (UKURNANTI,'if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (false) '+UKURNANTI[len('if (dari != null && dari === m) '):],1),
      ('it.pajanan = pajananNs; it.sapuan = sapuanNs.coerceIn(0L, 50_000_000L)','it.pajanan = 0L; it.sapuan = 0L',1)])
-    ed('Penstabil.kt',[('uniform bool uSamakan; uniform float uDerau;\n""" + WARNA','uniform bool uSamakan; uniform float uDerau;\n""" + DUNIA + WARNA',1),('\nvec3 ambil(vec2 s){\n','\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
+    ed('Penstabil.kt',[('uniform bool uSamakan; '+DERAU+'\n""" + WARNA','uniform bool uSamakan; '+DERAU+'\n""" + DUNIA + WARNA',1),('\nvec3 ambil(vec2 s){\n','\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
      ('uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\nvoid main(){\n','uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\n""" + DUNIA + """\nvoid main(){\n',1),
      ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
      ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),
@@ -61,7 +63,10 @@ if stabil:
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
     if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
     if 'isi' in sys.argv[1]:
-        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1),('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
+        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1)])
+        if 'get() = stabilMs > 900f' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
+    if 'hadang' in sys.argv[1]: # utas gambar tertahan 0,45 detik berulang kali selama merekam
+        ed('MesinGambar.kt',[('        lukisLalu = jam\n        egl.pakaiKosong()\n','        lukisLalu = jam\n        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(450)\n        egl.pakaiKosong()\n',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
 

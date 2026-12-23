@@ -59,11 +59,19 @@ Gambar yang tetap dilewatkan kamera **diisi**: dibuatkan gantinya dari gambar te
 
 Kamera khayal menempuh jalurnya dalam langkah kecil, delapan kali per bingkai. Kalau hanya sekali per bingkai, saat HP menoleh cepat ia bergantian diam lalu melompat, dan video terlihat patah-patah walau tidak ada gambar yang hilang. `uji_menoleh` di `alat/uji_stabil.py` menjaga hal ini.
 
+Bingkai pengisi memilih tetangga yang memuat bagian yang harus tampil, dan ditahan di tepi yang sama dengan bingkai asli yang seharusnya ada. Tanpa itu pengisi diam sesaat setiap kali HP berhenti menoleh.
+
+**Peredam bintik.** Peredam bintik di prosesor kamera mencampur gambar sebelumnya. Selama HP digoyang, sisa gambar lama tertinggal sebagai bayangan. Jadi begitu giroskop merasakan gerakan (`Guncangan` di `Logika.kt`), peredam itu dimatikan lewat permintaan kamera, dan bintik pada bingkai tersebut dihaluskan di GPU sesuai ISO-nya (`redam` di `Penstabil.kt`). Kaburnya gambar karena pajanan panjang di tempat gelap tidak bisa dihilangkan dengan cara ini.
+
 Koreksi panjang fokus yang dipelajari penstabil hanya dipakai untuk melawan goyangan, tidak mengubah ukuran gambar. Kalau ikut mengubah ukuran, gambar melompat setiap kali lensa berganti.
 
 Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan tidak dilawan dua kali. Bila lensa menolak aliran 4:3 atau mengirimnya terlalu lambat, ukuran video biasa yang dipakai.
 
 **Uji kelancaran** (Pengaturan, saat di mode Video) mencoba beberapa cara menyusun kamera, GPU, dan perekam selama sekitar dua menit, menghitung gambar yang hilang dari berkas hasilnya, lalu menyimpan yang paling lancar. Hasilnya berlaku untuk lensa yang sedang dipakai saja, karena kesanggupan tiap lensa berbeda. Telefoto pada 4K mulai dari aliran 16:9, karena aliran 4:3-nya kehilangan sepertiga gambar. Daftar caranya ada di `UjiLancar.kt`. Baris pertamanya mengukur kamera tanpa beban apa pun, jadi terlihat apakah gambar hilang di kamera, di GPU, atau di perekam.
+
+Pembacaan gambar kecil dari GPU (untuk warna, letak, dan sisa goyangan) tidak pernah ditunggu di utas gambar. Kalau utas itu tertahan, kamera kehabisan buffer dan melewatkan gambar.
+
+**Catatan rekaman** (Pengaturan, setelah merekam) memuat setiap gambar yang hilang beserta keadaannya, tahap pergantian lensa, dan saat utas gambar tertahan (`BukuRekam.kt`). Isinya hanya angka, tanpa gambar atau suara. Cara membacanya: "dipotret 0" berarti kamera tidak memotret sama sekali, sedangkan "dipotret 1" atau lebih berarti gambarnya sempat dipotret tetapi tidak sampai.
 
 Uji: `python3 alat/uji_stabil.py`.
 

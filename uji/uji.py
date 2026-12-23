@@ -40,7 +40,9 @@ def rekamlayar(n,aksi,dur=9):
     p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {dur} --size 540x1196 --bit-rate 8000000 /sdcard/{n}.mp4'])
     time.sleep(1.2); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
 def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
-if MODE=='gaya':
+if MODE.startswith('hadang'):
+    s(f'am force-stop {A}'); s(f'am start -W -n {A}/.UjiActivity'); time.sleep(50); print(s('logcat -d -s UjiHadang'))
+elif MODE=='gaya':
     F='Gaya dan filter warna'
     ketuk(F,3); foto('01-panel'); ketuk('Gaya Cozy',2); foto('02-cozy'); b=cari('Tone dan Color'); print('kotak',b)
     w,h=b[2]-b[0],b[3]-b[1]; s(f'input swipe {b[0]+w//2} {b[1]+h//2} {b[0]+int(w*.8)} {b[1]+int(h*.3)} 400'); time.sleep(2); foto('03-cozy-geser')

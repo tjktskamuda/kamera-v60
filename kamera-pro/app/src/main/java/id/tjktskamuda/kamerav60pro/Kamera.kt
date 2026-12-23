@@ -107,7 +107,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var terjadwal = false
     private var sedangFoto = false
     private var tahapKilat = 0
-    private var goyang = false
+    @Volatile private var goyang = false
     private var bingkaiKilat = 0
     private var sesudahKilat: (() -> Unit)? = null
     private var statusAe = 0
@@ -789,6 +789,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         aktif?.let { if (tanpaRedam(it) || !ya) { mesin.buku.tulis(if (ya) "HP digerakkan" else "HP tenang"); ulangi() } }
     }
 
+    val keadaanGerak get() = if (goyang) "HP sudah digerakkan" else "HP tenang"
     private fun tanpaRedam(k: Konfig) = goyang && k.video != null && k.stabil != Stabil.MATI && k.tahan > 1 && k.lensa.tanpaRedam != null
 
     private companion object {

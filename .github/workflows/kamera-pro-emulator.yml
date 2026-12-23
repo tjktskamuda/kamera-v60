@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [derau, lensa] }
+      matrix: { mode: [hadang, hadanglama, duniastabilisihadang, duniastabilisihadanglama, duniastabilisi, duniastabilisiintip, lensa, stabilputar, derau] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,12 +20,13 @@ jobs:
       - run: |
           if [[ "${{ matrix.mode }}" == *lama ]]; then git fetch -q --depth 1 origin main && rm -rf kamera-pro && git checkout -q FETCH_HEAD -- kamera-pro; fi
           if [[ "${{ matrix.mode }}" == dunia* ]]; then python3 uji/dunia.py ${{ matrix.mode }}; fi
+          if [[ "${{ matrix.mode }}" == hadang* ]]; then python3 uji/hadang.py; fi
           if [[ "${{ matrix.mode }}" == lensa* || "${{ matrix.mode }}" == dunia* ]]; then
             if [[ "${{ matrix.mode }}" == *gagal ]]; then python3 uji/gagal.py; fi
             if [[ "${{ matrix.mode }}" == *usir ]]; then python3 uji/usir.py; fi
             sed -i 's/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.TELE, c)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt
             sed -i 's/if (v.lebar >= 3840) 3600 else 1900/1200/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt
-          elif [[ "${{ matrix.mode }}" == balik* ]] || [ "${{ matrix.mode }}" = depan ] || [ "${{ matrix.mode }}" = laju ] || [ "${{ matrix.mode }}" = gaya ] || [ "${{ matrix.mode }}" = uji ] || [ "${{ matrix.mode }}" = ujibatal ] || [ "${{ matrix.mode }}" = derau ]; then echo asli
+          elif [[ "${{ matrix.mode }}" == balik* ]] || [ "${{ matrix.mode }}" = depan ] || [ "${{ matrix.mode }}" = laju ] || [ "${{ matrix.mode }}" = gaya ] || [ "${{ matrix.mode }}" = uji ] || [ "${{ matrix.mode }}" = ujibatal ] || [ "${{ matrix.mode }}" = derau ] || [[ "${{ matrix.mode }}" == hadang* ]]; then echo asli
           elif [ "${{ matrix.mode }}" = lajusalin ]; then sed -i "s/tanpaSalinMati = false/tanpaSalinMati = true/" kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MainActivity.kt
           else python3 uji/tambal.py ${{ matrix.mode }}; fi
           keytool -genkeypair -keystore /tmp/uji.p12 -storetype PKCS12 -storepass kamerav60 -keypass kamerav60 -alias kamerav60 -keyalg RSA -dname CN=uji

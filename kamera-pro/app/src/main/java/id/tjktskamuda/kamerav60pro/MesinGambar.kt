@@ -72,8 +72,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         /** Zoom bingkai ini terhadap lensa utama. */
         val besar get() = dasar * zoom
 
-        /** Jam HP saat bingkai terakhir datang, dan rata-rata lamanya perjalanan sejak dipotret (nanodetik). */
+        /** Jam HP saat bingkai terakhir mulai diolah, saat ia datang, dan rata-rata lamanya perjalanan sejak dipotret (nanodetik). */
         var tiba = 0L
+        var datang = 0L
         var perjalanan = 0L
         val masihJalan get() = tiba != 0L && System.nanoTime() - tiba < 100_000_000L
         /** Kameranya masih terbuka ketika lensa penggantinya tampil. */
@@ -244,6 +245,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (ms >= 25 && fpsHitung > 0) buku.tulis("utas gambar tertahan $ms ms: $nama")
         }
     }
+
+    /** Lama tiap tahap pengolahan selama merekam. */
+    private val rincian = Rincian(70, System::nanoTime, android.os.Debug::threadCpuTimeNanos) { buku.tulis(it) }
 
     /** Memberi tahu sistem lamanya pekerjaan tiap bingkai, supaya prosesornya tidak melambat di tengah rekaman. */
     fun pacu(p: Pemacu) { h.post { p.mulai(); pemacu = p } }
@@ -497,8 +501,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             bobotTerang = 1f
             bobotRona = 1f
             lateinit var m: Masukan
-            // Selain yang ditahan: satu tampil, dua masih dibaca GPU, sisanya boleh antre sebentar bila utas gambar terlambat
-            val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 7, untukVideo, h) { if (!m.penuh) { m.penuh = true; buku.tulis("L${m.lensa} gambar penuh pertama") }; bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
+            // Selain yang ditahan: satu tampil, dua masih dibaca GPU, sisanya (hampir 0,4 detik) boleh antre bila utas gambar terlambat.
+            // Memorinya baru dipakai saat dibutuhkan.
+            val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, untukVideo, h) { if (!m.penuh) { m.penuh = true; buku.tulis("L${m.lensa} gambar penuh pertama") }; bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
             val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, 5, false, h) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
             val t = if (penampung == null) teksturKamera() else 0
             val st = if (penampung == null) SurfaceTexture(t).apply { setDefaultBufferSize(lebar, tinggi) } else null
@@ -579,14 +584,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             m.stempel = st.timestamp
             return true
         }
-        if (p.penuh && !p.menunggu()) pengembalian.kembalikan(40_000_000L)
+        if (p.penuh && p.menunggu == 0) pengembalian.kembalikan(40_000_000L)
         val g = try { p.ambil() } catch (e: TanpaSalinGagal) {
             Log.w("KameraPro", "Buffer kamera ditolak GPU")
             p.tutup()
             tanpaSalinGagal?.invoke()
             null
         }
-        if (g == null) { if (p.penuh) h.postDelayed({ bingkai(m) }, 8); return false }
+        if (g == null) return false
         m.gambar?.let(pengembalian::lepas)
         m.gambar = g
         g.lensa = m.lensa
@@ -594,6 +599,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         m.stempel = g.waktu
         m.pandang.matriks.copyInto(m.matriks)
         return true
+    }
+
+    private var susulan = false
+    /** Semua gambar sedang dipegang: kembalikan begitu GPU selesai membacanya, tanpa menunggu gambar berikutnya yang tidak bisa datang. */
+    private fun susulkanKembali(p: Penampung) {
+        if (susulan || p.ditutup || !p.penuh) return
+        susulan = true
+        h.postDelayed({ susulan = false; pengembalian.kembalikan(); susulkanKembali(p) }, 8)
     }
 
     /** Aplikasi tidak tampil: kembalikan memori buffer yang sedang kosong. */
@@ -626,6 +639,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     private fun aturHitungan(fps: Int) {
         fpsHitung = fps
+        rincian.ulang()
         hitungan = 0; hilang = 0; diisi = 0; hilangMula = 0; tertinggal = 0; pegang = 0
         perLensa.clear()
         kirimMs = 0f; tampilMs = 0f
@@ -655,9 +669,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val n = Math.round((m.stempel - stempelLalu) * fps / 1e9).toInt()
             if (n in 2..fps) {
                 hilang += n - 1
-                val telat = ((m.tiba - waktuPerekam(m.stempel) - m.perjalanan) / 1_000_000).toInt()
-                buku.tulis("L${m.lensa} hilang ${n - 1}, dipotret ${dipotret(m.lensa, stempelLalu, m.stempel)}, pegang ${m.sumber?.dipegang}/${m.sumber?.maks}, telat $telat ms" +
-                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else "") + (if (kewalahan) ", kewalahan" else ""))
+                buku.tulis("L${m.lensa} hilang ${n - 1}, dipotret ${dipotret(m.lensa, stempelLalu, m.stempel)}, pegang ${m.sumber?.dipegang}/${m.sumber?.maks}, antre ${m.sumber?.menunggu}, diolah ${(m.tiba - m.datang) / 1_000_000} ms sesudah datang" +
+                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else ""))
             }
             // Sekitar pergantian lensa kameranya memang berat; itu bukan ukuran kesanggupan lensa ini
             if (calon == null && baru == null && SystemClock.elapsedRealtime() - m.sendiri > 3000)
@@ -667,7 +680,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         stempelLalu = m.stempel
         hitungan++
         if (hitungan + hilang <= 3 * fps) hilangMula = hilang
-        if (m.penampung?.menunggu() == true) tertinggal++
+        if ((m.penampung?.menunggu ?: 0) > 0) tertinggal++
         m.penampung?.let { pegang = maxOf(pegang, it.dipegang) }
     }
 
@@ -678,15 +691,17 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun pemandu(): Masukan? { val a = kini; val b = calon; return if (b != null && (pudar > 0f || a == null || !a.masihJalan)) b else a }
 
     private fun bingkai(m: Masukan) {
-        if (m !== baru && m !== kini && m !== calon) return
+        if (m !== baru && m !== kini && m !== calon) { m.sumber?.buang(); return }
+        if (fpsHitung > 0) rincian.mulai()
         egl.pakaiKosong()
-        pengembalian.kembalikan()
-        if (!ukurLama("ambil") { ambil(m) }) return
+        rincian.ukur("kembalikan") { pengembalian.kembalikan() }
+        if (!rincian.ukur("ambil") { ambil(m) }) return
         beku?.let { if (it.tahap == 1 && m in it.lama) { pengembalian.tandai(); return } } // gambarnya sudah dibekukan
         zoomBingkai(m)?.let { m.zoom = it }
         m.waktu = waktuSensor(m)
         m.tiba = System.nanoTime()
-        val perjalanan = m.tiba - waktuPerekam(m.stempel)
+        m.datang = m.gambar?.tiba ?: m.tiba
+        val perjalanan = m.datang - waktuPerekam(m.stempel)
         m.perjalanan = if (m.perjalanan == 0L || abs(perjalanan - m.perjalanan) > 60_000_000L) perjalanan else m.perjalanan + (perjalanan - m.perjalanan) / 16
         if (m === baru) {
             baru = null
@@ -703,7 +718,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 kini?.let { a -> mulaiSamakan(a, m); letakLensa[pasangan(a, m)]?.let { pasangLetak(a, m, it) } }
             }
         }
-        samakan(m)
+        rincian.ukur("samakan") { samakan(m) }
         bingkaiMasuk++
         val memandu = m === pemandu()
         if (memandu) { kameraLalu = SystemClock.elapsedRealtime(); catatHilang(m) }
@@ -712,10 +727,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val umur = SystemClock.elapsedRealtime() - m.sejak
             if (it.tahap == 1 && ((pajananSiap && umur > 60) || umur > 500)) { it.tahap = 2; penstabil?.mulaiLagi() }
         }
-        if (memandu && beban != Beban.KAMERA && beku?.tahap != 1) ukurLama("lukis") { val t = System.nanoTime(); lukis(m); pemacu?.lapor(System.nanoTime() - t) }
+        if (memandu && beban != Beban.KAMERA && beku?.tahap != 1) { val t = System.nanoTime(); lukis(m); pemacu?.lapor(System.nanoTime() - t) }
         beku?.let { if (it.tahap == 0 && it.tertangkap) bekukan(it) }
         pengembalian.tandai()
         if (!m.hidup) { m.hidup = true; bingkaiPertama() }
+        m.sumber?.let(::susulkanKembali)
+        rincian.selesai(m.sumber?.menunggu ?: 0)
         jadwalkan()
     }
 
@@ -975,8 +992,6 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         private set
     /** Seberapa sering bingkai berikutnya sudah menunggu sebelum yang ini selesai, 0..1. */
     @Volatile private var macet = 0f
-    /** Satu bingkai memakan waktu hampir selama jarak antar bingkai: HP ini tidak sanggup, dan gambar pengisi akan memperparahnya. */
-    private val kewalahan get() = stabilMs > 900f / (perekam?.fps ?: 30)
     private var layarDilewati = 0
 
     private fun siapkanPenstabil(): Penstabil? {
@@ -1051,12 +1066,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Kamera terlambat mengirim gambar untuk tempat berikutnya, dan tidak ada yang sedang menunggu diolah. */
     private fun sudahTelat(r: Irama, a: Masukan, jam: Long) = r.akhir != 0L &&
         jam - r.akhir - r.langkah - jedaZoom.coerceAtMost(150_000_000L) > r.langkah * 5 / 2 &&
-        listOfNotNull(a, calon).none { it.penampung?.menunggu() == true }
+        listOfNotNull(a, calon).none { (it.penampung?.menunggu ?: 0) > 0 }
 
     private fun stabilkan(a: Masukan, b: Masukan?, dari: Masukan?, jam: Long, irama: Irama?, tempat: Irama.Tempat?, geser: Long) {
         // Saat merekam, pengisi mengikuti jarak bingkai yang rata, dan baru dibuat bila gambar aslinya jelas tidak datang
         val pengisi = irama.takeIf { dari == null && a.gambar != null }
-        if (pengisi != null) { if (kewalahan || !sudahTelat(pengisi, a, jam)) return }
+        if (pengisi != null) { if (!sudahTelat(pengisi, a, jam)) return }
         else if (!perluBingkai(dari, jam)) return
         val waktu = tempat?.saat ?: pengisi?.isi() ?: if (dari != null) waktuPerekam(dari.stempel) else antreWaktu + (jam - antreJam)
         if (dari != null && tempat == null && perekam != null && terlaluDini(waktu, antreWaktu)) return
@@ -1078,13 +1093,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 return Lapisan(checkNotNull(x.gambar), x.matriks.copyOf(), l.bagianX * k * m.rasio / x.rasio / g.skala, l.bagianY * k / g.skala,
                     g.x / g.skala, g.y / g.skala, alfa, x.koreksi)
             }
-            p.periksaUkuran()
+            rincian.ukur("ukur") { p.periksaUkuran() }
             val ini = Jejak(if (b == null) listOf(satu(a, 1f)) else listOf(satu(a, 1f), satu(b, lebur)), l, tampil, waktu)
             // Tertinggal jauh berarti HP-nya yang kewalahan; gambar tambahan hanya memperparah
-            if (tempat != null && tempat.kosong > 0 && jam - waktu < 700_000_000L && !kewalahan) jejak?.let { isi(p, it, ini, tempat.kosong) }
-            p.tahan(l, waktu, ini.lapisan)
+            if (tempat != null && tempat.kosong in 1..12 && jam - waktu < 700_000_000L) jejak?.let { rincian.ukur("hitung") { isi(p, it, ini, tempat.kosong) } }
+            rincian.ukur("hitung") { p.tahan(l, waktu, ini.lapisan) }
             jejak = ini
-            if (dari != null && dari === m) p.ukurNanti(m.tekstur, m.matriks, UKUR, UKUR, l.cx, l.cy)
+            if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(m.tekstur, m.matriks, UKUR, UKUR, l.cx, l.cy) }
         } else { jejak = null; p.terima(l, waktu) { yuv, lebar, tinggi ->
             fun satu(x: Masukan, alfa: Float) {
                 // Luas penampung dibanding luas gambar lensa ini; bagian yang kosong tidak pernah ikut tampil
@@ -1098,9 +1113,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         } }
         kirimRekaman(p, beku?.tahap == 0)
         // Rekaman didahulukan: bila bingkai berikutnya sudah menunggu, layar boleh melewatkan satu atau dua gambar
-        val menunggu = dari?.penampung?.menunggu() == true
-        macet += ((if (menunggu) 1f else 0f) - macet) * 0.05f
-        if (menunggu && perekam != null && beku == null && layarDilewati < 2) layarDilewati++
+        val menunggu = dari?.penampung?.menunggu ?: 0
+        macet += ((if (menunggu > 0) 1f else 0f) - macet) * 0.05f
+        if (menunggu > 0 && perekam != null && beku == null && layarDilewati < (if (menunggu > 4) 4 else 2)) layarDilewati++
         else { layarDilewati = 0; layarStabil(p) }
         egl.pakaiKosong()
         val ms = (System.nanoTime() - jam) / 1e6f
@@ -1118,19 +1133,21 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val r = perekam ?: return
         p.keluarkan(habiskan) { waktu, gambar ->
             if ((beku?.tahap == 2 && terlaluDini(waktu)) || !egl.pakai(r.egl)) return@keluarkan
-            pengukurGpu.ukur(0) { gambar(r.lebar, r.tinggi, r.cerminDepan, filter, kuat, (SystemClock.elapsedRealtime() % 9973) / 7.31f) }
+            // Perintah gambar pertama menunggu perekam menyediakan tempat kosong; dipisah supaya ketahuan bila di situ macetnya
+            rincian.ukur("tunggu perekam") { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
+            rincian.ukur("gambar rekam") { pengukurGpu.ukur(0) { gambar(r.lebar, r.tinggi, r.cerminDepan, filter, kuat, (SystemClock.elapsedRealtime() % 9973) / 7.31f) } }
             waktuTerakhir = maxOf(waktu, waktuTerakhir + 1_000_000L)
             jamTerakhir = System.nanoTime()
             egl.waktu(r.egl, waktuTerakhir)
-            kirimMs += lamaTukar(r)
+            kirimMs += rincian.ukur("kirim rekam") { lamaTukar(r) }
         }
     }
 
     private fun layarStabil(p: Penstabil) {
         val l = layar ?: return
         if (egl.pakai(l.egl)) {
-            pengukurGpu.ukur(1) { p.gambarLayar(l.lebar, l.tinggi, filter, kuat, (SystemClock.elapsedRealtime() % 9973) / 7.31f) }
-            tampilMs += lamaTukar(l)
+            rincian.ukur("gambar layar") { pengukurGpu.ukur(1) { p.gambarLayar(l.lebar, l.tinggi, filter, kuat, (SystemClock.elapsedRealtime() % 9973) / 7.31f) } }
+            tampilMs += rincian.ukur("kirim layar") { lamaTukar(l) }
         }
     }
 
