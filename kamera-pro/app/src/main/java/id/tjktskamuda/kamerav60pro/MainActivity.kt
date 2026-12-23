@@ -51,6 +51,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
+/** Tingkat susunan video: lensa ini menolak aliran yang ditandai untuk perekam. */
+private const val TANPA_TANDA = 4
+
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
     private enum class Mode(val label: String) { FOTO("Foto"), VIDEO("Video"), SINEMATIK("Sinematik") }
@@ -85,7 +88,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val sinema get() = mode == Mode.SINEMATIK
     private var bukaan = 2.8f
     private var stabil = Stabil.STABIL
-    /** Susunan penstabil yang disederhanakan karena lensa atau HP tidak sanggup: 1 = gambar disalin, 2 = aliran ukuran biasa. */
+    /** Susunan yang disederhanakan karena lensa atau HP tidak sanggup: 1 = gambar disalin, 2 = aliran ukuran biasa, 4 = [TANPA_TANDA]. */
     private val sederhana = HashMap<String, Int>()
     private var tanpaSalinMati = false
     /** Penstabil yang benar-benar berlaku sekarang. */
@@ -105,6 +108,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var jeda = 0
     private var filter = DAFTAR_FILTER[0]
     private var kuat = 1f
+    private var gaya = SetelanGaya()
+    private var tabGaya = true
+    /** Gaya dan filter tidak ditumpuk: yang terakhir dipilih yang berlaku. */
+    private val filterPakai get() = if (filter.id != "none") filter else filterGaya(gaya)
+    private val kuatPakai get() = if (filter.id != "none") kuat else 1f
     private var panel = Panel.TIDAK_ADA
     private var param = Param.EV
     private var setelan = Setelan()
@@ -188,8 +196,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         kilat = Kilat.entries[simpanan.getInt("kilat", 0).coerceIn(0, 2)]
         bukaan = simpanan.getFloat("bukaan", 2.8f)
         stabil = Stabil.entries[simpanan.getInt("stabil", Stabil.STABIL.ordinal).coerceIn(0, 2)]
-        mesin.filter = filter
-        mesin.kuat = kuat
+        if (filter.id == "none") gaya = gayaTersimpan(simpanan.getString("gaya", null))
+        tabGaya = filter.id == "none"
+        terapkanWarna()
         mesin.bukaan = bukaan
     }
 
@@ -220,6 +229,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         ui.removeCallbacks(ulangKamera)
         ui.removeCallbacks(pengawas)
         kamera.lepas()
+        gerak.nyalakan(false)
         mesin.istirahat()
         konfig = null
         tirai.animate().cancel()
@@ -289,8 +299,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
         val r = v?.let { resepUntuk(it, st) }
         val aliran = if (langsung != null) Ukuran(1920, 1080) else if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
-        val tahan = if (v == null || st == Stabil.MATI || sinema || tingkat(l, v, st) and 1 != 0) 0 else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
-        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, r?.guna ?: 0, r?.ringan == true, langsung)
+        // Semua video ditandai untuk perekam; tanpa tanda itu V60 kadang memperlakukannya sebagai pratinjau dan melewatkan gambar
+        val guna = r?.guna ?: if (v != null && tingkat(l, v, st) and (1 or TANPA_TANDA) == 0) 1 else 0
+        val tahan = if (v == null || tingkat(l, v, st) and 1 != 0) 0
+            else if (st == Stabil.MATI || sinema) (if (guna > 0 && langsung == null) 1 else 0) // tidak ditahan, tetapi tandanya hanya ada di jalur ini
+            else susunStabil(st, rekaman ?: videoHasil(l, v), 0.75f, false).tunda
+        val k = Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, guna, r?.ringan == true, langsung)
         hematkanLayar(r?.hemat == true)
         val sama = k == konfig
         if (!sama) {
@@ -313,7 +327,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 aliranUntuk(x, vx, st)?.let { it.tinggi.toFloat() / it.lebar } ?: (vx.tinggi.toFloat() / vx.lebar)
             })
         }
-        gerak.nyalakan(st != Stabil.MATI)
+        gerak.nyalakan(true) // juga di mode foto, untuk pergantian lensa
         if (konfig?.lensa !== l) {
             sentuhan.hapusFokus()
             setelan = setelan.copy(fokus = null)
@@ -377,9 +391,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         }
         if (k != null && v != null && k.lensa === lensa) {
             val lama = tingkat(lensa, v, k.stabil)
-            val baru = if (sinema) 2 else minOf(3, lama + 1)
-            Log.w("KameraPro", "Lensa ${lensa.id} menolak susunan penstabil $lama, mencoba $baru")
-            sederhana[kunciAliran(lensa, v, k.stabil)] = baru
+            val kunci = kunciAliran(lensa, v, k.stabil)
+            val baru = if (k.guna > 0) lama or TANPA_TANDA else (lama and TANPA_TANDA) or (if (sinema) 2 else minOf(3, (lama and 3) + 1))
+            Log.w("KameraPro", "Lensa ${lensa.id} menolak susunan video $lama, mencoba $baru")
+            sederhana[kunci] = baru
         }
         konfig = null
         if (tampil) terapkan()
@@ -411,7 +426,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         percobaan = 0
         tirai.animate().alpha(0f).setDuration(160).start()
         ui.removeCallbacks(contohBerkala)
-        if (panel == Panel.FILTER) ui.post(contohBerkala)
+        if (panel == Panel.FILTER && !tabGaya) ui.post(contohBerkala)
     }
 
     /**
@@ -608,7 +623,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val l = konfig?.lensa ?: return
         if (rana.sibuk) return
         rana.sibuk = true
-        opsiFoto = Galeri.OpsiFoto(filter, kuat, rasio.nilai.takeIf { rasio != Rasio.EMPAT_TIGA },
+        opsiFoto = Galeri.OpsiFoto(filterPakai, kuatPakai, rasio.nilai.takeIf { rasio != Rasio.EMPAT_TIGA },
             l.depan && cermin, sudutHp % 180 != 0)
         kamera.ambilFoto(putarFoto(l.sudutSensor, sudutHp, l.depan), kilat)
     }
@@ -927,7 +942,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             background = kotak(Warna.KEPING, 24)
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
-        tFilter = TombolIkon(this, R.drawable.ic_filter, "Filter warna", true).apply { setOnClickListener { tukarPanel(Panel.FILTER) } }
+        tFilter = TombolIkon(this, R.drawable.ic_filter, "Gaya dan filter warna", true).apply { setOnClickListener { tukarPanel(Panel.FILTER) } }
         tManual = TombolIkon(this, R.drawable.ic_manual, "Kontrol manual", true).apply { setOnClickListener { tukarPanel(Panel.MANUAL) } }
         barLensa = FrameLayout(this).apply {
             addView(tFilter, flp(dp(56), dp(48), Gravity.START or Gravity.CENTER_VERTICAL))
@@ -1149,7 +1164,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tSetelan.visibility = if (merekam) (if (sinema) View.GONE else View.INVISIBLE) else View.VISIBLE
         lencanaRekam.visibility = if (merekam) View.VISIBLE else View.GONE
 
-        tFilter.menyala = panel == Panel.FILTER || filter.id != "none"
+        tFilter.menyala = panel == Panel.FILTER || filterPakai.id != "none"
         tManual.menyala = panel == Panel.MANUAL || manualAktif()
         rana.video = video
         rana.merekam = merekam
@@ -1206,7 +1221,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         barPanel.removeAllViews()
         when (p) {
             Panel.TIDAK_ADA -> Unit
-            Panel.FILTER -> { bangunFilter(); ui.post(contohBerkala) }
+            Panel.FILTER -> bangunWarna()
             Panel.MANUAL -> bangunManual()
             Panel.BUKAAN -> bangunBukaan()
             Panel.STABIL -> bangunStabil()
@@ -1217,10 +1232,113 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private val contohBerkala = object : Runnable {
         override fun run() {
-            if (panel != Panel.FILTER || !tampil) return
+            if (panel != Panel.FILTER || tabGaya || !tampil) return
             mesin.contohFilter { b -> ui.post { gambarContoh.forEachIndexed { i, v -> b.getOrNull(i)?.let(v::setImageBitmap) } } }
             ui.postDelayed(this, if (merekam) 4000 else 1500)
         }
+    }
+
+    private fun gayaTersimpan(id: String?) = bacaGaya(id, simpanan.getString("gaya_$id", null))
+
+    private fun terapkanWarna() {
+        mesin.filter = filterPakai
+        mesin.kuat = kuatPakai
+    }
+
+    /** Panel warna: tab Gaya atau tab Filter. */
+    private fun bangunWarna() {
+        ui.removeCallbacks(contohBerkala)
+        gambarContoh = emptyList()
+        barPanel.removeAllViews()
+        val tab = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
+        for ((nama, iniGaya) in listOf("Gaya" to true, "Filter" to false)) tab.addView(teks(14f, if (iniGaya == tabGaya) Warna.PUTIH else Warna.REDUP).apply {
+            text = nama
+            gravity = Gravity.CENTER
+            isSelected = iniGaya == tabGaya
+            background = if (iniGaya == tabGaya) kotak(0x33FFFFFF, 16) else null
+            contentDescription = "Tab $nama"
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            setOnClickListener { if (tabGaya != iniGaya) { tabGaya = iniGaya; bangunWarna(); aturTata() } }
+        }, lp(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(3); marginEnd = dp(3) })
+        barPanel.addView(tab, lp(MATCH_PARENT, WRAP_CONTENT))
+        if (tabGaya) bangunGaya() else { bangunFilter(); ui.post(contohBerkala) }
+    }
+
+    private fun bangunGaya() {
+        val angka = List(3) { teks(12f, Warna.REDUP).apply { fontFeatureSettings = "tnum"; setPadding(dp(18), dp(6), 0, dp(6)) } }
+        val baris = LinearLayout(this).apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
+        val gulir = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(baris) }
+        val kotakGaya = KotakGaya(this)
+        val kekuatan = Penggaris(this).apply { contentDescription = "Palette" }
+        val kembali = teks(13f, Warna.AMBER).apply { text = "Setel ulang"; gravity = Gravity.CENTER; setPadding(dp(10), dp(12), dp(10), dp(12)) }
+        val nama = ArrayList<TextView>()
+
+        fun tulis() {
+            listOf("TONE" to gaya.tone, "COLOR" to gaya.color, "PALETTE" to gaya.palette).forEachIndexed { i, (n, v) ->
+                val mati = n == "PALETTE" && gaya.standar
+                angka[i].text = if (mati) n else "$n $v"
+                angka[i].setTextColor(if (!mati && v != (if (i == 2) 100 else 0)) Warna.AMBER else Warna.REDUP)
+            }
+            kembali.visibility = if (gaya == SetelanGaya(gaya.id)) View.INVISIBLE else View.VISIBLE
+            kekuatan.alpha = if (gaya.standar) 0.3f else 1f
+            kekuatan.isEnabled = !gaya.standar
+            DAFTAR_GAYA.forEachIndexed { i, g ->
+                val pilih = filter.id == "none" && g.id == gaya.id
+                nama[i].setTextColor(if (pilih) Color.BLACK else Warna.PUTIH)
+                nama[i].background = kotak(if (pilih) Warna.PUTIH else Warna.KEPING, 18)
+                nama[i].isSelected = pilih
+            }
+        }
+        fun pasang(s: SetelanGaya) {
+            gaya = s
+            filter = DAFTAR_FILTER[0]
+            simpanan.edit().putString("filter", filter.id).putString("gaya", s.id).putString("gaya_${s.id}", s.tulis()).apply()
+            terapkanWarna()
+            tFilter.menyala = true
+            tulis()
+        }
+        fun aturKekuatan() = kekuatan.atur(21, gaya.palette / 5, 5, { "${it * 5}" }) { if (!gaya.standar) pasang(gaya.copy(palette = it * 5)) }
+        fun keTengah(halus: Boolean) {
+            val t = nama[DAFTAR_GAYA.indexOfFirst { it.id == gaya.id }.coerceAtLeast(0)]
+            val x = maxOf(0, t.left - (gulir.width - t.width) / 2)
+            if (halus) gulir.smoothScrollTo(x, 0) else gulir.scrollTo(x, 0)
+        }
+        fun muat(s: SetelanGaya) { pasang(s); kotakGaya.atur(s.tone, s.color); aturKekuatan(); keTengah(true) }
+
+        for (g in DAFTAR_GAYA) {
+            val t = teks(13f).apply {
+                text = g.nama
+                gravity = Gravity.CENTER
+                contentDescription = "Gaya ${g.nama}"
+                setPadding(dp(15), dp(9), dp(15), dp(9))
+                setOnClickListener { muat(gayaTersimpan(g.id)) }
+            }
+            nama += t
+            baris.addView(t, lp(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(3); marginEnd = dp(3) })
+        }
+        kotakGaya.atur(gaya.tone, gaya.color)
+        kotakGaya.berubah = { t, c -> pasang(gaya.copy(tone = t, color = c)) }
+        aturKekuatan()
+        kembali.setOnClickListener { muat(SetelanGaya(gaya.id)) }
+
+        barPanel.addView(gulir, lp(MATCH_PARENT, WRAP_CONTENT))
+        barPanel.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                for (a in angka) addView(a, lp(MATCH_PARENT, WRAP_CONTENT))
+            }, lp(0, WRAP_CONTENT, 1f))
+            addView(kotakGaya, lp(dp(172), dp(104)))
+            addView(kembali, lp(0, WRAP_CONTENT, 1f))
+        }, lp(MATCH_PARENT, WRAP_CONTENT))
+        barPanel.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), dp(2))
+            addView(teks(13f, Warna.REDUP, false).apply { text = "Palette" }, lp(dp(64), WRAP_CONTENT))
+            addView(kekuatan, lp(0, dp(42), 1f))
+        }, lp(MATCH_PARENT, WRAP_CONTENT))
+        tulis()
+        gulir.post { keTengah(false) }
     }
 
     private fun bangunFilter() {
@@ -1274,8 +1392,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             kolom.contentDescription = "Filter ${f.merek} ${f.nama}"
             kolom.setOnClickListener {
                 filter = f
-                mesin.filter = f
-                simpanan.edit().putString("filter", f.id).apply()
+                gaya = SetelanGaya()
+                terapkanWarna()
+                simpanan.edit().putString("filter", f.id).putString("gaya", gaya.id).apply()
                 tandai()
                 segarkan()
             }
@@ -1284,7 +1403,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         }
         geser.atur(21, (kuat * 20).roundToInt(), 5, { "${it * 5}%" }) {
             kuat = it / 20f
-            mesin.kuat = kuat
+            terapkanWarna()
             simpanan.edit().putFloat("kuat", kuat).apply()
             angka.text = "${it * 5}%"
         }

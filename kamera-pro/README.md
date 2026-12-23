@@ -15,9 +15,22 @@ ID 2 (kamera gabungan) sengaja tidak dipakai karena tidak mengirim gambar ke apl
 
 ## Pergantian lensa
 
-Android menutup lensa lama sebelum membuka yang baru. Selama jeda itu gambar terakhir di-zoom halus menuju lensa baru, lalu keduanya dilebur setelah pencahayaan lensa baru stabil. Peralihan yang sama masuk ke video, jadi lensa bisa diganti saat merekam. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
+Zoom lewat tombol bergerak seperti iPhone: mulai pelan, cepat di tengah, berhenti pelan, 2× dalam 0,7 detik (`GerakZoom` di `Logika.kt`). Posisinya dihitung dari waktu bingkai dipotret, jadi langkahnya rata di video. Zoom kamera sendiri baru menyusul setelah gerakannya selesai.
+
+Lensa berikutnya dibuka selagi lensa lama masih mengirim gambar. Android tidak menyediakan cara untuk menanyakan apakah lensa V60 boleh berjalan bersamaan, jadi aplikasi mencobanya dan mengingat hasilnya per pasangan lensa. Bila ditolak, lensa lama ditutup dulu dan gambar terakhirnya digeser mengikuti giroskop selama jeda.
+
+Sebelum berganti, gambar kedua lensa dibandingkan untuk mengetahui selisih letak, skala, terang, dan warnanya. Gambar lensa yang lebih lebar digeser perlahan sampai pas, baru keduanya dilebur selama 0,14 detik. Peralihan yang sama masuk ke video. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
 
 Kamera depan juga bisa dipakai di tengah rekaman, pada semua resolusi. Pandangannya berlawanan arah, jadi tidak bisa di-zoom menuju lensa berikutnya. Sebagai gantinya gambar terakhir dibekukan dan memburam (`Kilas.kt`), suara tetap terekam, lalu gambar itu dilebur ke kamera berikutnya setelah terangnya pas. Cermin kamera depan dihitung per kamera pada sumbu yang sesuai dengan arah HP, sehingga satu petunjuk putar berlaku untuk seluruh video.
+
+## Photographic Styles
+
+Delapan gaya (Standar, Vibrant, Natural, Luminous, Dramatic, Quiet, Cozy, Hitam Putih) dengan Tone, Color, dan Palette, meniru cara kerja di iPhone. Berlaku untuk foto, video, dan Sinematik, dan bisa diubah saat merekam.
+
+- Gaya diterjemahkan menjadi filter biasa (`Gaya.kt`), jadi semua jalur gambar memakainya tanpa perlakuan khusus.
+- Warna kulit dikenali dari ronanya. Kulit mengikuti terang gaya, tetapi rona dan kejenuhannya tetap milik kulit itu.
+- Angkanya disetel dengan membandingkan mata, bukan data resmi Apple. Gaya menyatu dengan hasil, tidak bisa diganti setelah foto diambil.
+- Gaya dan filter tidak ditumpuk; yang terakhir dipilih yang berlaku.
 
 ## Warna antar lensa
 

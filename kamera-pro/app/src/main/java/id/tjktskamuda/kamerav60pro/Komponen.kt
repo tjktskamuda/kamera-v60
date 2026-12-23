@@ -188,6 +188,7 @@ class Penggaris(ctx: Context) : View(ctx) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!isEnabled) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent.requestDisallowInterceptTouchEvent(true)
@@ -243,6 +244,97 @@ class Penggaris(ctx: Context) : View(ctx) {
         cat.strokeWidth = context.dp(2.5f)
         c.drawLine(cx, cy - context.dp(14f), cx, cy + context.dp(14f), cat)
     }
+}
+
+/** Kotak geser Photographic Styles: kiri-kanan mengatur Color, atas-bawah mengatur Tone. Ketuk dua kali untuk mengembalikannya ke nol. */
+@SuppressLint("ViewConstructor")
+class KotakGaya(ctx: Context) : View(ctx) {
+    private val cat = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val kotak = RectF()
+    private var tone = 0
+    private var color = 0
+    var berubah: ((tone: Int, color: Int) -> Unit)? = null
+    private val tepi = ctx.dp(13f)
+    private val ketukan = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDoubleTap(e: MotionEvent): Boolean { ubah(0, 0); return true }
+    })
+
+    init {
+        contentDescription = "Tone dan Color"
+        isFocusable = true
+    }
+
+    fun atur(tone: Int, color: Int) {
+        this.tone = tone
+        this.color = color
+        stateDescription = "Tone $tone, Color $color"
+        invalidate()
+    }
+
+    private fun ubah(t: Int, c: Int) {
+        val baruT = t.coerceIn(-100, 100)
+        val baruC = c.coerceIn(-100, 100)
+        if (baruT == tone && baruC == color) return
+        if ((baruT == 0 && tone != 0) || (baruC == 0 && color != 0)) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        atur(baruT, baruC)
+        berubah?.invoke(baruT, baruC)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        parent.requestDisallowInterceptTouchEvent(true)
+        if (ketukan.onTouchEvent(e)) return true
+        if (e.actionMasked != MotionEvent.ACTION_DOWN && e.actionMasked != MotionEvent.ACTION_MOVE) return true
+        val (c, t) = gayaDariKotak(((e.x - tepi) / (width - 2 * tepi)).coerceIn(0f, 1f), ((e.y - tepi) / (height - 2 * tepi)).coerceIn(0f, 1f))
+        ubah(t, c)
+        return true
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        for ((id, nama) in listOf(R.id.tone_naik to "Naikkan Tone", R.id.tone_turun to "Turunkan Tone", R.id.color_naik to "Naikkan Color", R.id.color_turun to "Turunkan Color"))
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, nama))
+    }
+
+    override fun performAccessibilityAction(aksi: Int, arg: android.os.Bundle?): Boolean {
+        when (aksi) {
+            R.id.tone_naik -> ubah(tone + 10, color)
+            R.id.tone_turun -> ubah(tone - 10, color)
+            R.id.color_naik -> ubah(tone, color + 10)
+            R.id.color_turun -> ubah(tone, color - 10)
+            else -> return super.performAccessibilityAction(aksi, arg)
+        }
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        kotak.set(0f, 0f, width.toFloat(), height.toFloat())
+        cat.color = 0x26FFFFFF
+        c.drawRoundRect(kotak, context.dp(14f), context.dp(14f), cat)
+        val l = width - 2 * tepi
+        val t = height - 2 * tepi
+        val px = tepi + (color + 100) / 200f * l
+        val py = tepi + (100 - tone) / 200f * t
+        for (j in 0 until BARIS) for (i in 0 until KOLOM) {
+            val x = i / (KOLOM - 1f)
+            val y = j / (BARIS - 1f)
+            val cx = tepi + x * l
+            val cy = tepi + y * t
+            // Kanan makin berwarna, atas makin terang: kotaknya menunjukkan sendiri arah pengaruhnya
+            val r = 255
+            val g = (255 - x * 55).toInt()
+            val b = (255 - x * 181).toInt()
+            val garis = abs(cx - px) < l / (KOLOM - 1) / 2 || abs(cy - py) < t / (BARIS - 1) / 2
+            cat.color = Color.argb(if (garis) 235 else (150 - 95 * y).toInt(), r, g, b)
+            c.drawCircle(cx, cy, context.dp(if (garis) 1.6f else 1.2f), cat)
+        }
+        cat.color = 0x66000000
+        c.drawCircle(px, py, context.dp(9f), cat)
+        cat.color = Warna.PUTIH
+        c.drawCircle(px, py, context.dp(6.5f), cat)
+    }
+
+    private companion object { const val KOLOM = 15; const val BARIS = 9 }
 }
 
 /** Lapisan di atas pratinjau: garis bantu, tanda fokus, dan semua gerakan jari. */

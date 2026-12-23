@@ -64,11 +64,114 @@ fun batasZoom(depan: Boolean, tersedia: Set<Peran>): ClosedFloatingPointRange<Fl
 
 // ---- Pergantian lensa ----
 
-/** Dekati [tujuan] secara halus pada skala zoom (logaritmik), supaya kecepatannya terasa rata. */
-fun dekati(kini: Float, tujuan: Float, dt: Float, tau: Float): Float {
-    if (kini <= 0f || abs(ln(tujuan / kini)) < 0.0025f) return tujuan
-    return kini * (tujuan / kini).pow(1f - exp(-dt / tau))
+/**
+ * Zoom yang tampil sebagai fungsi waktu: mulai pelan, cepat di tengah, lalu berhenti pelan, seperti iPhone (2x dalam 0,7 detik).
+ * Karena dihitung dari waktu bingkai dan bukan dari bingkai sebelumnya, bingkai yang terlambat diolah tidak membuatnya tersendat.
+ * Bila tujuannya berganti di tengah jalan, kecepatannya menyambung. Semua hitungan memakai logaritma zoom supaya lajunya terasa rata.
+ */
+class GerakZoom(awal: Float = 1f) {
+    private val c = DoubleArray(6).also { it[0] = ln(awal.toDouble()) } // polinom derajat lima terhadap (t - mulai)
+    private var mulai = 0.0
+    private var lama = 0.0
+    private var akhir = c[0]
+    private var jari = false
+    /** Zoom yang diminta; yang tampil bisa tertahan lebih sempit oleh batas pada [pada]. */
+    var tujuan = awal
+        private set
+
+    /** Posisi, kecepatan, dan percepatan pada [t]. */
+    private fun keadaan(t: Double): Triple<Double, Double, Double> {
+        val x = maxOf(0.0, t - mulai)
+        if (jari) {
+            val e = c[0] * exp(-x / TAU_JARI)
+            return Triple(akhir + e, -e / TAU_JARI, 0.0) // percepatannya tidak diteruskan, supaya tidak kebablasan
+        }
+        if (x >= lama) return Triple(akhir, 0.0, 0.0)
+        return Triple(c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * (c[4] + x * c[5])))),
+            c[1] + x * (2 * c[2] + x * (3 * c[3] + x * (4 * c[4] + x * 5 * c[5]))),
+            2 * c[2] + x * (6 * c[3] + x * (12 * c[4] + x * 20 * c[5])))
+    }
+
+    private fun arahkan(t: Double, ke: Double, denganJari: Boolean) {
+        val (p, v0, a) = keadaan(t)
+        val dariJari = jari
+        mulai = t
+        akhir = ke
+        jari = denganJari
+        if (denganJari) { c[0] = p - ke; return }
+        val d = ke - p
+        val v = v0.coerceIn(-4.0, 4.0)
+        val a0 = if (dariJari) 0.0 else a
+        val l = (0.5 + 0.2 * abs(d) / LN2).coerceIn(0.35, 1.1)
+        lama = l
+        // Jerk minimum dari keadaan sekarang sampai diam di tujuan
+        c[0] = p; c[1] = v; c[2] = a0 / 2
+        c[3] = (20 * d - 12 * v * l - 3 * a0 * l * l) / (2 * l * l * l)
+        c[4] = (-30 * d + 16 * v * l + 3 * a0 * l * l) / (2 * l * l * l * l)
+        c[5] = (12 * d - 6 * v * l - a0 * l * l) / (2 * l * l * l * l * l)
+    }
+
+    /** Minta zoom baru pada saat [t] (detik). [dariJari] = mengikuti cubitan, tanpa animasi. */
+    fun tuju(t: Double, z: Float, dariJari: Boolean) {
+        if (z == tujuan) return
+        tujuan = z
+        arahkan(t, ln(maxOf(z, 0.01f).toDouble()), dariJari)
+    }
+
+    /** Langsung di [z] tanpa gerakan. */
+    fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0 }
+
+    /** Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). */
+    fun pada(t: Double, batas: Float = 0f): Float {
+        val b = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
+        val ke = maxOf(ln(maxOf(tujuan, 0.01f).toDouble()), b)
+        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari)
+        return exp(maxOf(keadaan(t).first, b)).toFloat()
+    }
+
+    fun selesai(t: Double) = abs(keadaan(t).first - akhir) < 0.0008 && (jari || t - mulai >= lama)
+
+    private companion object {
+        const val TAU_JARI = 0.03
+        const val LN2 = 0.6931471805599453
+    }
 }
+
+/**
+ * Pergeseran dan skala yang membuat gambar sebuah lensa jatuh tepat di atas gambar lensa sebelumnya.
+ * [x], [y] dalam bagian gambar lensa itu (0..1, y ke atas).
+ */
+class Sejajar(val x: Float, val y: Float, val skala: Float) {
+    /** Sebagian saja: 1 = penuh, 0 = letak lensa yang sebenarnya. */
+    fun sebagian(b: Float) = Sejajar(x * b, y * b, 1f + (skala - 1f) * b)
+
+    /**
+     * Berapa kali gambar harus dibesarkan supaya tepinya tidak terlihat. [bagianX], [bagianY] = bagian gambar yang tampil
+     * bila lensa dipakai seutuhnya.
+     */
+    fun butuh(bagianX: Float, bagianY: Float) = maxOf(1f, bagianX / (skala - 2 * abs(x)).coerceAtLeast(0.1f), bagianY / (skala - 2 * abs(y)).coerceAtLeast(0.1f))
+
+    /**
+     * Kebalikannya: lensa ini tetap di tempatnya dan lensa lain yang digeser ke arahnya. [luasX], [luasY] = luas gambar lensa ini
+     * dibanding luas gambar lensa lain itu.
+     */
+    fun kebalikan(luasX: Float, luasY: Float) = Sejajar(-x * luasX / skala, -y * luasY / skala, 1f / skala)
+
+    fun menuju(k: Sejajar, t: Float) = Sejajar(x + (k.x - x) * t, y + (k.y - y) * t, skala + (k.skala - skala) * t)
+    fun jarak(k: Sejajar) = maxOf(abs(x - k.x), abs(y - k.y), abs(skala - k.skala) / 2)
+
+    companion object { val PAS = Sejajar(0f, 0f, 1f) }
+}
+
+/**
+ * [letak] diukur [PencocokWarna] pada cuplikan yang menampilkan [bagianX] x [bagianY] gambar lensa baru. [gerak] = pergeseran isi
+ * gambar karena HP bergerak sejak gambar lama diambil, supaya hanya selisih letak kedua lensa yang tersisa.
+ */
+fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, Float>) =
+    Sejajar(letak.x / Cuplikan.L * bagianX + gerak.first, -letak.y / Cuplikan.T * bagianY + gerak.second, letak.skala)
+
+/** 0 sampai 1, mulai dan berakhir pelan. */
+fun halus(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /**
  * Bagian gambar yang diambil (0..1) agar sebuah lensa tampak pada zoom [tampil].

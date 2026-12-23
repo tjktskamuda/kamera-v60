@@ -69,11 +69,44 @@ class Gerak(ctx: Context, private val buku: BukuWarna) : SensorEventListener {
         val beda = boot - System.nanoTime()
         val t = if (abs(boot - e.timestamp) <= abs(boot - (e.timestamp + beda))) e.timestamp else e.timestamp + beda
         val v = e.values
-        if (e.sensor.type == Sensor.TYPE_GYROSCOPE) IntiStabil.giroskop(inti, t, v[0], v[1], v[2])
+        if (e.sensor.type == Sensor.TYPE_GYROSCOPE) { catat(t, v[0], v[1]); IntiStabil.giroskop(inti, t, v[0], v[1], v[2]) }
         else IntiStabil.percepatan(inti, t, v[0], v[1], v[2])
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+
+    // Jumlah putaran sejak awal, untuk mengetahui seberapa jauh HP berputar di antara dua saat
+    private val saat = LongArray(1024)
+    private val putarX = DoubleArray(1024)
+    private val putarY = DoubleArray(1024)
+    private var ke = 0
+
+    private fun catat(t: Long, x: Float, y: Float) = synchronized(saat) {
+        val dt = (t - saat[ke]) / 1e9
+        val i = (ke + 1) and 1023
+        val sah = dt > 0 && dt < 0.1
+        putarX[i] = putarX[ke] + if (sah) x * dt else 0.0
+        putarY[i] = putarY[ke] + if (sah) y * dt else 0.0
+        saat[i] = t
+        ke = i
+    }
+
+    /**
+     * Perpindahan isi gambar (tangen; x ke kanan, y ke atas) karena HP berputar dari saat [dari] ke [sampai], menurut jam sensor.
+     * Nol bila giroskop tidak ada atau waktunya sudah terlalu lama.
+     */
+    fun geseran(dari: Long, sampai: Long): Pair<Float, Float> = synchronized(saat) {
+        fun cari(t: Long): Int {
+            var i = ke
+            repeat(1023) { if (saat[i] <= t || saat[i] == 0L) return i; i = (i - 1) and 1023 }
+            return i
+        }
+        if (dari <= 0L || saat[ke] == 0L || abs(saat[ke] - sampai) > 500_000_000L || abs(sampai - dari) > 2_000_000_000L) return 0f to 0f
+        val a = cari(dari)
+        val b = cari(sampai)
+        if (saat[a] == 0L || saat[b] == 0L) return 0f to 0f
+        (putarY[b] - putarY[a]).toFloat() to -(putarX[b] - putarX[a]).toFloat()
+    }
 
     /** Selisih jam dan panjang fokus sebenarnya dipelajari saat dipakai, lalu diingat untuk berikutnya. */
     fun kenali(lensa: Int) {
@@ -162,8 +195,11 @@ void main(){
   o = vec4(c/36.0, 1.0);
 }"""
 
-/** Gambar satu lensa pada sebuah bingkai, masih di buffer kameranya. [bagianX], [bagianY] = bagian gambar yang ditempati penampung. */
-class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val alfa: Float, val koreksi: Koreksi)
+/**
+ * Gambar satu lensa pada sebuah bingkai, masih di buffer kameranya. [bagianX], [bagianY] = bagian gambar yang ditempati penampung,
+ * [geserX], [geserY] = pergeseran isinya, lihat [Sejajar].
+ */
+class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi)
 
 /**
  * Menyimpan beberapa bingkai terakhir di GPU, lalu menggambarnya ulang dari arah kamera khayal yang halus.
@@ -411,6 +447,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
             GLES30.glUniform2f(p.u("uPotong"), l.bagianX, l.bagianY)
+            GLES30.glUniform2f(p.u("uGeser"), l.geserX, l.geserY)
             GLES30.glUniform1f(p.u("uAlfa"), l.alfa)
             GLES30.glUniform3f(p.u("uKoreksi"), l.koreksi.r, l.koreksi.g, l.koreksi.b)
             GLES30.glUniform1i(p.u("uSamakan"), if (l.koreksi == Koreksi.NETRAL) 0 else 1)
