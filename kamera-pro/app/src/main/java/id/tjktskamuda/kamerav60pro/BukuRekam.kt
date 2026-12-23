@@ -19,6 +19,9 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
     @Synchronized fun mulai(judul: String) { baris.clear(); terbuang = 0; mula = jam(); baris += judul }
     @Synchronized fun selesai(penutup: String) { if (mula != 0L) tambah(penutup); mula = 0L }
 
+    /** Keterangan yang baru diketahui sesudah rekaman selesai. */
+    @Synchronized fun susulan(isi: String) { if (mula == 0L && baris.isNotEmpty()) baris += isi }
+
     @Synchronized fun tulis(isi: String) { if (mula != 0L) tambah(isi) }
 
     private fun tambah(isi: String) {

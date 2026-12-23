@@ -62,6 +62,11 @@ class Galeri(private val ctx: Context) {
         null
     }
 
+    /** Lihat [Mp4.periksa]. */
+    fun periksaVideo(u: Uri, fps: Int): String? = try {
+        ctx.contentResolver.openFileDescriptor(u, "r")?.use { f -> java.io.FileInputStream(f.fileDescriptor).use { Mp4.periksa(it.channel, fps) } }
+    } catch (e: Exception) { Log.w("KameraPro", "Memeriksa video", e); null }
+
     fun gambarKecil(u: Uri): Bitmap? = try { ctx.contentResolver.loadThumbnail(u, Size(192, 192), null) } catch (_: Exception) { null }
 
     // ---- Foto ----

@@ -199,17 +199,52 @@ class LogikaTest {
     @Test fun antreanPendekBilaHpTidakSanggup() {
         val d = 1_000_000_000L
         val p = Penimbang()
-        assertEquals(0, p.lewatkan(1, 12, true, 0)); assertEquals(0, p.lewatkan(29 * d / 10, 12, true, 0)); assertFalse(p.kewalahan)
-        assertEquals(6, p.lewatkan(31 * d / 10, 12, true, 0)); assertTrue(p.kewalahan)
-        assertEquals(1, p.lewatkan(32 * d / 10, 3, false, 0)); assertEquals(0, p.lewatkan(33 * d / 10, 2, false, 0))
-        assertEquals(0, p.lewatkan(14 * d, 5, false, 0)); assertFalse(p.kewalahan)
-        // Isinya sudah basi: tidak perlu menunggu tiga detik. Kali kedua bertahan dua kali lebih lama
-        assertEquals(3, p.lewatkan(15 * d, 6, false, 8 * d / 10)); assertTrue(p.kewalahan)
-        p.lewatkan(34 * d, 2, false, 0); assertTrue(p.kewalahan)
-        p.lewatkan(36 * d, 2, false, 0); assertFalse(p.kewalahan)
+        assertEquals(0, p.lewatkan(1, 12, true, 0)); assertEquals(0, p.lewatkan(19 * d / 10, 12, true, 0)); assertFalse(p.kewalahan)
+        assertEquals(6, p.lewatkan(21 * d / 10, 12, true, 0)); assertTrue(p.kewalahan)
+        assertEquals(1, p.lewatkan(22 * d / 10, 3, false, 0)); assertEquals(0, p.lewatkan(23 * d / 10, 2, false, 0))
+        assertEquals(0, p.lewatkan(13 * d, 5, false, 0)); assertFalse(p.kewalahan)
+        // Kali kedua bertahan dua kali lebih lama
+        assertEquals(0, p.lewatkan(15 * d, 6, false, 8 * d / 10)); assertEquals(3, p.lewatkan(17 * d + 1, 6, false, 8 * d / 10)); assertTrue(p.kewalahan)
+        p.lewatkan(36 * d, 2, false, 0); assertTrue(p.kewalahan)
+        p.lewatkan(38 * d, 2, false, 0); assertFalse(p.kewalahan)
         // Antrean panjang yang sedang menyusut bukan tanda kewalahan
         p.ulang(); p.lewatkan(1, 12, true, 0); p.lewatkan(3 * d / 2, 7, false, 0)
         assertEquals(0, p.lewatkan(4 * d, 11, false, 0)); assertFalse(p.kewalahan)
+        // Seperti di V60 saat berganti lensa: tertahan 573 ms, lalu antreannya dikejar 10 ms tiap gambar
+        p.ulang()
+        for (i in 0..16) assertEquals(0, p.lewatkan(d + i * 10_000_000L, 17 - i, i == 0, maxOf(0L, 750_000_000L - i * 23_000_000L)))
+        assertFalse(p.kewalahan)
+    }
+
+    @Test fun gelapDinilaiTanpaBolakBalik() {
+        val p = PenilaiGelap()
+        val isoSerupa = { iso: Int -> kegelapan(iso, 33_333_333L) }
+        assertTrue(isoSerupa(640) > PenilaiGelap.MASUK); assertTrue(isoSerupa(560) < PenilaiGelap.MASUK)
+        assertFalse(p.terima(50, isoSerupa(1600))); assertFalse(p.terima(1000, isoSerupa(1600))); assertTrue(p.terima(1600, isoSerupa(1600))); assertTrue(p.gelap)
+        // Setelah 24 per detik, pajanannya lebih lama dan ISO-nya turun, tetapi adegannya sama gelapnya
+        assertFalse(p.terima(5000, kegelapan(1280, 41_666_667L))); assertTrue(p.gelap)
+        // Sedikit lebih terang belum cukup; terang sebentar juga tidak
+        assertFalse(p.terima(6000, isoSerupa(450))); assertFalse(p.terima(9000, isoSerupa(450))); assertTrue(p.gelap)
+        assertFalse(p.terima(10_000, isoSerupa(100))); assertFalse(p.terima(10_500, isoSerupa(1600))); assertFalse(p.terima(12_000, isoSerupa(100))); assertTrue(p.gelap)
+        assertTrue(p.terima(13_600, isoSerupa(100))); assertFalse(p.gelap)
+    }
+
+    @Test fun celahDibacaDariBerkas() {
+        fun k(nama: String, vararg isi: ByteArray): ByteArray { val n = isi.sumOf { it.size }; return java.nio.ByteBuffer.allocate(8 + n).putInt(8 + n).put(nama.toByteArray()).also { b -> isi.forEach(b::put) }.array() }
+        fun a(vararg v: Int): ByteArray = java.nio.ByteBuffer.allocate(v.size * 4).also { b -> v.forEach(b::putInt) }.array()
+        fun jalur(jenis: String, skala: Int, stts: ByteArray, elst: ByteArray? = null) = k("trak", *listOfNotNull(elst?.let { k("edts", k("elst", it)) }).toTypedArray(),
+            k("mdia", k("mdhd", a(0, 0, 0, skala, 0)), k("hdlr", a(0, 0), jenis.toByteArray(), a(0)), k("minf", k("stbl", k("stts", stts)))))
+        val moov = k("moov", k("mvhd", a(0, 0, 0, 1000, 0)),
+            jalur("soun", 48000, a(0, 1, 100, 1024)),
+            jalur("vide", 90000, a(0, 4, 10, 3000, 1, 6000, 5, 3000, 2, 15000), a(0, 2, 120, -1, 0x10000, 900, 0, 0x10000)))
+        val f = java.io.File.createTempFile("uji", ".mp4")
+        try {
+            f.writeBytes(k("ftyp", a(0)) + k("mdat", ByteArray(1000)) + moov)
+            java.io.FileInputStream(f).use {
+                assertEquals("berkas: 18 gambar, 0.90 s, gambar mulai 0.12, suara mulai 0.00, 3 celah (detik +ms): 0.40 +66, 0.73 +166, 0.90 +166", Mp4.periksa(it.channel, 30))
+            }
+            f.writeBytes(ByteArray(300)); java.io.FileInputStream(f).use { assertEquals(null, Mp4.periksa(it.channel, 30)) }
+        } finally { f.delete() }
     }
 
     @Test fun antreanDipendekkanDariYangTerlama() {
@@ -279,7 +314,7 @@ class LogikaTest {
 
     @Test fun aliranKecilSebangun() {
         val ada = listOf(Ukuran(4096, 3072), Ukuran(3840, 2160), Ukuran(1920, 1440), Ukuran(1920, 1080), Ukuran(1440, 1080), Ukuran(1280, 960), Ukuran(1280, 720), Ukuran(640, 480))
-        assertEquals(Ukuran(1280, 960), pilihIntip(ada, Ukuran(4096, 3072)))
+        assertEquals(ada.filter { it.lebar * 3 == it.tinggi * 4 && it.lebar in 960..1920 }.minBy { kotlin.math.abs(it.lebar - 1440) }, pilihIntip(ada, Ukuran(4096, 3072)))
         assertEquals(Ukuran(1280, 720), pilihIntip(ada, Ukuran(3840, 2160)))
         assertNull(pilihIntip(listOf(Ukuran(4096, 3072), Ukuran(1920, 1080), Ukuran(640, 480)), Ukuran(4096, 3072)))
     }

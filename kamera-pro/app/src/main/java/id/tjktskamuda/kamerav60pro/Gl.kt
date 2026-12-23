@@ -1,6 +1,10 @@
 package id.tjktskamuda.kamerav60pro
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.media.Image
+import android.media.ImageReader
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -10,9 +14,12 @@ import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLUtils
+import android.os.Handler
+import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentLinkedQueue
 
 private const val VERTEX = """#version 300 es
 in vec2 aPos; uniform int uArah; out vec2 vP;
@@ -353,23 +360,82 @@ class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tin
     }
 }
 
-/** Menerima gambar dari GPU tanpa membuat utas gambar menunggu: disalin GPU dulu, diambil setelah selesai. */
-class BacaanGpu(private val ukuran: Int) {
-    private val id = IntArray(1).also { GLES30.glGenBuffers(1, it, 0) }
-    val pbo get() = id[0]
-    init {
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
-        GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, ukuran, null, GLES30.GL_STREAM_READ)
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+/**
+ * Gambar kecil yang hasilnya dibaca prosesor di utas lain. glReadPixels tidak dipakai karena di GPU Adreno perintah itu menahan
+ * pemanggilnya sampai GPU selesai, juga bila tujuannya buffer GPU: di V60 14 sampai 21 ms untuk tiap bingkai 4K. Di sini gambarnya
+ * dikirim seperti ke layar, dan yang menunggu GPU adalah utas [baca].
+ *
+ * Android membuang kiriman yang belum sempat diambil saat kiriman berikutnya datang. Jadi dua gambar yang sama-sama dibutuhkan
+ * tidak boleh dikirim beruntun lewat kanvas yang sama.
+ */
+class KanvasKirim(private val egl: Egl, val lebar: Int, val tinggi: Int, baca: Handler) {
+    private class Pesanan(val nomor: Long, val ke: ByteBuffer, val saat: Long, val selesai: (Boolean) -> Unit)
+    @SuppressLint("WrongConstant")
+    private val pembaca = ImageReader.newInstance(lebar, tinggi, PixelFormat.RGBA_8888, MAKS + 1)
+    private val permukaan: EGLSurface? = egl.permukaan(pembaca.surface)
+    private val pesanan = ConcurrentLinkedQueue<Pesanan>()
+    private var nomor = 0L
+
+    init { pembaca.setOnImageAvailableListener({ terima() }, baca) }
+
+    /**
+     * [lukis] menggambar tegak (Arah.LAYAR). Isinya disalin ke [ke] sebagai RGBA rapat, baris pertama = atas, lalu [selesai] dipanggil
+     * dengan true, urut menurut pesanannya, dari utas pembaca. Pesanan yang gambarnya tidak pernah sampai diberi tahu dengan false.
+     * Mengembalikan false bila masih terlalu banyak yang antre. Permukaan yang sedang dipakai ikut berganti.
+     */
+    fun kirim(ke: ByteBuffer, selesai: (Boolean) -> Unit, lukis: () -> Unit): Boolean {
+        if (permukaan == null) return false
+        val kini = System.nanoTime()
+        if (pesanan.size >= MAKS) while (true) { val p = pesanan.peek() ?: break; if (kini - p.saat < 1_000_000_000L) break; if (pesanan.remove(p)) p.selesai(false) }
+        if (pesanan.size >= MAKS || !egl.pakai(permukaan)) return false
+        lukis()
+        val p = Pesanan(++nomor, ke, kini, selesai)
+        pesanan += p
+        egl.waktu(permukaan, p.nomor)
+        return egl.tampilkan(permukaan).also { if (!it) pesanan.remove(p) }
     }
 
-    fun ambil(isi: ByteBuffer): Boolean {
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
-        val p = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0, ukuran, GLES30.GL_MAP_READ_BIT) as? ByteBuffer
-        if (p != null) { isi.position(0); isi.put(p); isi.position(0); GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER) }
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
-        return p != null
+    private fun terima() {
+        while (true) {
+            val i = try { pembaca.acquireNextImage() } catch (e: IllegalStateException) { null } ?: return
+            val nomor = i.timestamp
+            var cocok: Pesanan? = null
+            var utuh = false
+            try {
+                while (true) {
+                    val p = pesanan.peek() ?: break
+                    if (p.nomor > nomor) break
+                    if (!pesanan.remove(p)) continue
+                    if (p.nomor == nomor) { cocok = p; break }
+                    p.selesai(false)
+                }
+                cocok?.let { salin(i.planes[0], it.ke); utuh = true }
+            } catch (e: RuntimeException) {
+                Log.w("KameraPro", "Membaca gambar kecil", e)
+            } finally { i.close() }
+            cocok?.selesai?.invoke(utuh)
+        }
     }
+
+    private fun salin(p: Image.Plane, ke: ByteBuffer) {
+        val dari = p.buffer
+        val baris = lebar * 4
+        ke.position(0)
+        for (y in 0 until tinggi) {
+            dari.limit(y * p.rowStride + baris)
+            dari.position(y * p.rowStride)
+            ke.put(dari)
+        }
+        ke.position(0)
+    }
+
+    fun tutup() {
+        pembaca.setOnImageAvailableListener(null, null)
+        permukaan?.let(egl::hapus)
+        pembaca.close()
+    }
+
+    private companion object { const val MAKS = 3 }
 }
 
 /** Kanvas di luar layar yang hasilnya dibaca menjadi Bitmap. */
@@ -395,16 +461,6 @@ class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
         lukis()
         isi.position(0)
         GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, isi)
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-    }
-
-    /** Seperti [baca], tetapi GPU menyalinnya sendiri ke [pbo] tanpa ditunggu. */
-    fun bacaNanti(pbo: Int, lukis: () -> Unit) {
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
-        lukis()
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
-        GLES30.glReadPixels(0, 0, lebar, tinggi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, 0)
-        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 

@@ -50,9 +50,9 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     }.map { Ukuran(it.width, it.height) }
 
     /** Aliran kecil sebangun dengan [u], untuk menyiapkan lensa ini tanpa membebani pengolah gambar. */
-    fun ukuranIntip(u: Size, fps: Int): Size? = pilihIntip(ukuranLancar(fps), Ukuran(u.width, u.height))?.let { Size(it.lebar, it.tinggi) }
+    fun ukuranIntip(u: Size, fps: Int): Size? = pilihIntip(ukuranLancar(maxOf(fps, 30)), Ukuran(u.width, u.height))?.let { Size(it.lebar, it.tinggi) }
 
-    fun aliranStabil(v: PilihanVideo, cara: Stabil, sinema: Boolean) = aliranStabil(ukuranLancar(v.fps), v, cara, sinema)
+    fun aliranStabil(v: PilihanVideo, cara: Stabil, sinema: Boolean) = aliranStabil(ukuranLancar(v.dasar().fps), v, cara, sinema)
 
     /** Setengah luas pandang sensor (tangen) pada sisi panjang dan sisi pendek, tanpa zoom. */
     val tanPanjang: Float
@@ -68,7 +68,11 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     /** Jam kamera sama dengan jam sensor gerak. */
     val jamNyata = c[CC.SENSOR_INFO_TIMESTAMP_SOURCE] == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
 
-    val bisa24 = rentangFps.any { it.lower == 24 && it.upper == 24 }
+    /** Rentang yang tepat untuk [fps]; bila tidak ada, yang sedikit lebih cepat. */
+    fun rentangUntuk(fps: Int): Range<Int> = rentangFps.filter { it.upper == fps }.maxByOrNull { it.lower }
+        ?: rentangFps.filter { it.upper > fps }.minWithOrNull(compareBy({ it.upper }, { -it.lower })) ?: Range(fps, fps)
+
+    val bisa24 = rentangFps.any { it.upper == 24 }
 
     /** Lensa mengenal kegunaan aliran "merekam video". */
     val gunaRekam = Build.VERSION.SDK_INT >= 33 && c[CC.SCALER_AVAILABLE_STREAM_USE_CASES]?.contains(CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()) == true
