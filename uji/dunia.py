@@ -58,6 +58,8 @@ if stabil:
      (' }; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) } }; Thread.sleep(3)',1)])
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
     ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
+    # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
+    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1)])
     if 'isi' in sys.argv[1]:
         ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('isiHilang && macet < 0.5f','isiHilang',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
