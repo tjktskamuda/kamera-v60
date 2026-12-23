@@ -72,6 +72,7 @@ if stabil:
 if 'pelan' in sys.argv[1]:
     ed('Kamera.kt',[('        isi(b, konfig, foto)\n        return b\n','        isi(b, konfig, foto)\n        if (!foto) { b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF); b.set(CaptureRequest.SENSOR_FRAME_DURATION, 166_666_667L); b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 10_000_000L); b.set(CaptureRequest.SENSOR_SENSITIVITY, 400) }\n        return b\n',1)])
     ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, 10)','Keluaran(it, lebar, tinggi, cerminDepan, 6)',1),('Irama(10)','Irama(6)',1),('aturHitungan(fps)\n        buku','aturHitungan(6)\n        buku',1)])
+    ed('MesinGambar.kt',[('jam - waktu < 2_000_000_000L','jam - waktu < 5_000_000_000L',1)])
     if 'umur < 700_000_000L' in open(J+'Logika.kt').read(): ed('Logika.kt',[('umur < 700_000_000L','umur < 3_500_000_000L',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450'); open(J+f,'w').write(t)
