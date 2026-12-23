@@ -1225,6 +1225,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         tampilSlot = tampil
         // Layar digambar pada detak berikutnya. Bila beberapa gambar diolah beruntun, hanya yang terbaru yang ditampilkan.
         if (beku == null) mintaLayar() else layarStabil(p)
+        // Saat perekamnya disiagakan, gambar kameranya mungkin belum datang
+        if (rekamAda && perekam == null && !(perekamHangat && pencocokHangat)) { hangatkanPerekam(); hangatkanPencocok() }
         egl.pakaiKosong()
         val ms = (System.nanoTime() - jam) / 1e6f
         stabilMs += (ms - stabilMs) * 0.1f

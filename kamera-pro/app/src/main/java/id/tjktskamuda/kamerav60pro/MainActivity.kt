@@ -792,7 +792,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val panas = mesin.panaskan(alat.permukaan)
             pemanas = panas
             var ke = -1
-            while (panas != null && panas.isAlive && panas.ke > ke) { ke = panas.ke; panas.join(1000) }
+            while (panas != null && panas.isAlive && panas.ke > ke) { ke = panas.ke; panas.join(2000) }
             pemanas = null
             if (panas != null && panas.isAlive) { // perekamnya tidak membuang gambar yang terlalu dini
                 siagaDitolak = ingin
