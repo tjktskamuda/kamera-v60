@@ -133,6 +133,9 @@ class GerakZoom(awal: Float = 1f) {
         return exp(maxOf(keadaan(t).first, b)).toFloat()
     }
 
+    /** Zoom pada saat [t] untuk layar, yang digambar di antara gambar kamera. Gerakannya sendiri tidak berubah. */
+    fun lihat(t: Double, batas: Float = 0f): Float = maxOf(exp(keadaan(t).first).toFloat(), batas)
+
     fun selesai(t: Double) = abs(keadaan(t).first - akhir) < 0.0008 && (jari || t - mulai >= lama)
 
     private companion object {
@@ -322,6 +325,7 @@ class Penimbang {
     private var sejak = 0L
     private var sampai = 0L
     private var masa = MASA
+    private var puncak = 0L
     /** Sedang memakai antrean pendek; gambar tambahan hanya memperparah. */
     var kewalahan = false
         private set
@@ -338,7 +342,11 @@ class Penimbang {
         if (!kewalahan) {
             // Satu hambatan panjang belum berarti apa-apa: sesudahnya antrean itu habis dikejar dalam sekejap
             val basi = umur >= 700_000_000L
-            if (menunggu < 8 && !basi) sejak = 0L else if ((penuh || basi) && sejak == 0L) sejak = jam
+            if (menunggu < 8 && !basi) sejak = 0L
+            // Selama tertinggalnya terus menyusut, HP-nya sedang mengejar dan tidak perlu dibantu dengan membuang gambar
+            else if (sejak != 0L && umur < puncak * 9 / 10) { sejak = jam; puncak = umur }
+            else if ((penuh || basi) && sejak == 0L) { sejak = jam; puncak = umur }
+            puncak = maxOf(puncak, umur)
             if (sejak == 0L || jam - sejak < 2_000_000_000L) return 0
             kewalahan = true
             sampai = jam + masa
@@ -348,6 +356,25 @@ class Penimbang {
     }
 
     private companion object { const val MASA = 10_000_000_000L }
+}
+
+/** Mencatat seberapa rata layar digambar selama zoom bergerak. Satu baris untuk tiap gerakan. */
+class CatatanLayar(private val tulis: (String) -> Unit) {
+    private var mula = 0L
+    private var lalu = 0L
+    private var banyak = 0
+    private var terlama = 0L
+
+    fun ulang() { mula = 0L; lalu = 0L; banyak = 0; terlama = 0L }
+
+    /** Dipanggil setiap kali layar digambar pada saat [jam] (nanodetik). */
+    fun catat(jam: Long, bergerak: Boolean) {
+        if (mula != 0L) { banyak++; terlama = maxOf(terlama, jam - lalu) }
+        lalu = jam
+        if (bergerak) { if (mula == 0L) mula = jam; return }
+        if (mula != 0L && jam > mula && banyak > 2) tulis("zoom di layar: ${(banyak * 1_000_000_000L + (jam - mula) / 2) / (jam - mula)} gambar/detik, jeda terlama ${terlama / 1_000_000} ms")
+        ulang()
+    }
 }
 
 /** Ke mana waktu utas gambar habis. Dirangkum per detik, ditambah satu baris untuk tiap bingkai yang lamanya melewati [lama] ms. */

@@ -59,6 +59,44 @@ data class Koreksi(val r: Float, val g: Float, val b: Float) {
     }
 }
 
+/**
+ * Sebagian aliran kamera menyimpan terangnya di rentang yang lebih sempit (16 sampai 235), tetapi GPU membacanya seolah penuh (0 sampai
+ * 255). Hitamnya jadi kelabu dan gambarnya pucat. Nilai yang benar = (nilai yang terbaca - [geser]) x [kali].
+ */
+data class Nada(val geser: Float, val kali: Float) {
+    fun terapkan(c: Float) = ((c - geser) * kali).coerceIn(0f, 1f)
+    fun pada(c: Cuplikan) = if (this == SAMA) c else Cuplikan(FloatArray(c.rgb.size) { val v = terapkan(sqrt(c.rgb[it])); v * v })
+    fun menuju(n: Nada, t: Float) = Nada(geser + (n.geser - geser) * t, kali + (n.kali - kali) * t)
+    fun jarak(n: Nada) = maxOf(abs(geser - n.geser), abs(kali - n.kali) / 2)
+    fun tulis() = "$geser;$kali"
+
+    companion object {
+        val SAMA = Nada(0f, 1f)
+        val TERBATAS = Nada(16f / 255, 255f / 219)
+
+        private fun wajar(n: Nada) = n.geser in -0.03f..0.2f && n.kali in 0.9f..1.5f
+        fun baca(s: String?): Nada? = s?.split(';')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 2 && it.all(Float::isFinite) }?.let { Nada(it[0], it[1]) }?.takeIf(::wajar)
+
+        /**
+         * Bandingkan gambar aliran [kecil] dan [penuh] dari lensa yang sama pada saat yang hampir sama. Yang dibandingkan sebaran
+         * terangnya, bukan titik demi titik, supaya gerakan tangan di antara keduanya tidak berpengaruh. Null bila tidak meyakinkan.
+         */
+        fun ukur(kecil: Cuplikan, penuh: Cuplikan): Nada? {
+            fun sebaran(c: Cuplikan): FloatArray { val a = FloatArray(c.rgb.size) { sqrt(c.rgb[it]) }; a.sort(); return FloatArray(46) { a[((0.05f + it * 0.02f) * (a.size - 1)).toInt()] } }
+            val y = sebaran(kecil); val x = sebaran(penuh)
+            if (x.last() - x.first() < 0.25f) return null
+            val mx = x.average().toFloat(); val my = y.average().toFloat()
+            var a = 0f; var b = 0f
+            for (i in x.indices) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) * (x[i] - mx) }
+            val s = a / b
+            val d = my - s * mx
+            if (s <= 0f || x.indices.any { abs(y[it] - d - s * x[it]) > 0.03f }) return null
+            val n = Nada(d, 1f / s)
+            return if (!wajar(n)) null else if (abs(n.geser) < 0.012f && abs(n.kali - 1f) < 0.025f) SAMA else n
+        }
+    }
+}
+
 /** Gambar mungil dari satu lensa untuk dibandingkan. [rgb] linear, tiga nilai per titik, baris pertama = atas. */
 class Cuplikan(val rgb: FloatArray) {
     /** Terang dalam skala log-peluang: penguatan hanya menggesernya, sehingga bentuknya sama di semua lensa. */
@@ -107,8 +145,11 @@ data class Letak(val x: Float, val y: Float, val skala: Float) {
     companion object { val PAS = Letak(0f, 0f, 1f) }
 }
 
-/** [pasti] = letaknya benar-benar terbaca dari gambar, bukan dianggap pas karena adegannya polos. */
-class HasilCocok(val koreksi: Koreksi, val letak: Letak, val pasti: Boolean)
+/**
+ * [pasti] = letaknya benar-benar terbaca dari gambar, bukan dianggap pas karena adegannya polos. [galat] = seberapa berbeda koreksi yang
+ * diminta bagian gelap dan bagian terang; kecil bila satu koreksi memang cukup untuk semuanya.
+ */
+class HasilCocok(val koreksi: Koreksi, val letak: Letak, val pasti: Boolean, val galat: Float)
 
 object PencocokWarna {
     private const val L = Cuplikan.L
@@ -151,8 +192,9 @@ object PencocokWarna {
         if (n < 120) return null
         val t = tengah(terang, n)
         for (i in 0 until n) terang[i] = abs(terang[i] - t)
-        if (tengah(terang, n) > 0.3f) return null
-        return HasilCocok(Koreksi(exp(tengah(rasio[0], n)), exp(tengah(rasio[1], n)), exp(tengah(rasio[2], n))).batasi(), letak, !polos)
+        val galat = tengah(terang, n)
+        if (galat > 0.3f) return null
+        return HasilCocok(Koreksi(exp(tengah(rasio[0], n)), exp(tengah(rasio[1], n)), exp(tengah(rasio[2], n))).batasi(), letak, !polos, galat)
     }
 
     /** Jalankan sekali di awal: Android baru mempercepat kode setelah dipakai, dan pergantian lensa pertama tidak boleh terlambat. */

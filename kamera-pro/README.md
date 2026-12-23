@@ -23,6 +23,8 @@ Dua aliran 4K yang berjalan bersamaan membuat V60 melewatkan sebagian besar gamb
 
 Sebelum berganti, gambar kedua lensa dibandingkan untuk mengetahui selisih letak, skala, terang, dan warnanya. Cuplikan yang dibandingkan harus memuat luas pandang yang sama walau bentuk alirannya berbeda (`potonganCuplik`). Dulu lensa utama 4:3 dibandingkan dengan telefoto 16:9 pada luas yang berbeda, sehingga lensa utama dibesarkan 17% sebelum lebur dan gambarnya berbayang. Letaknya baru dipercaya setelah dua ukuran sepakat, lalu disimpan permanen. Gambar lensa yang lebih lebar digeser perlahan sampai pas (`GeserHalus`), baru keduanya dilebur selama 0,14 detik. Bila letaknya tidak pasti atau HP sedang diayun, lensanya langsung berganti tanpa dilebur. Zoom yang masih berjalan tidak dipotong saat lensa berikutnya siap; ia hanya diarahkan sampai ke zoom lensa itu. Peralihan yang sama masuk ke video. Video 4K yang berpindah ke 0,6× memakai gambar 1080p yang diperbesar.
 
+Aliran kecil sebagian lensa memakai rentang terang yang berbeda dari aliran penuhnya (hitamnya 35, bukan 7), sehingga gambarnya pucat sekejap setiap kali lensa berganti. Perbedaannya diukur saat aliran kecil diganti aliran penuh, lalu dibetulkan di shader (`Nada` di `Warna.kt`). Hasilnya disimpan per lensa; satu ukuran yang menyimpang jauh harus terulang dulu sebelum dipercaya.
+
 Kamera depan juga bisa dipakai di tengah rekaman, pada semua resolusi. Pandangannya berlawanan arah, jadi tidak bisa di-zoom menuju lensa berikutnya. Sebagai gantinya gambar terakhir dibekukan dan memburam (`Kilas.kt`), suara tetap terekam, lalu gambar itu dilebur ke kamera berikutnya setelah terangnya pas. Cermin kamera depan dihitung per kamera pada sumbu yang sesuai dengan arah HP, sehingga satu petunjuk putar berlaku untuk seluruh video.
 
 ## Photographic Styles
@@ -55,9 +57,13 @@ Android tidak menyediakan penstabil video untuk lensa V60, jadi aplikasi ini mem
 
 Supaya 4K tetap 30 bingkai per detik, bingkai yang tertunda **tidak disalin**. `Tangkapan.kt` menahannya di buffer kamera, dan `cpp/gambar.cpp` memasangnya langsung sebagai tekstur GPU. Letak gambarnya dihitung per titik kisi, bukan per piksel, dan sisa goyangan diukur di utas lain tanpa membuat GPU menunggu. Bila rekaman tetap kehilangan bingkai, susunan yang lebih ringan dipakai untuk rekaman berikutnya. Jumlah bingkai yang hilang tertulis di bagian bawah Pengaturan.
 
-Gambar kamera diambil di **utas tersendiri** (`Penampung` di `Tangkapan.kt`, `Antrean` di `Logika.kt`). Android tidak mengantrekan aliran yang dibaca GPU: gambar yang belum diambil saat gambar berikutnya datang akan ditimpa. Dulu pengambilannya dikerjakan utas gambar, jadi setiap kali utas itu tertahan lebih dari 33 ms (misalnya saat lensa lain dibuka), gambar yang sudah dipotret ikut hilang. Sekarang gambarnya menunggu di antrean sampai hampir 0,4 detik, lalu diolah satu per satu menurut saat datangnya (`Pompa`), sehingga pekerjaan lain seperti menyiapkan lensa berikutnya bisa menyela. Bila antrean itu penuh atau basi terus selama dua detik, HP memang tidak sanggup, dan antreannya dipendekkan supaya layar tidak tertinggal (`Penimbang`). Di luar rekaman, layar selalu memakai gambar terbaru.
+Gambar kamera diambil di **utas tersendiri** (`Penampung` di `Tangkapan.kt`, `Antrean` di `Logika.kt`). Android tidak mengantrekan aliran yang dibaca GPU: gambar yang belum diambil saat gambar berikutnya datang akan ditimpa. Dulu pengambilannya dikerjakan utas gambar, jadi setiap kali utas itu tertahan lebih dari 33 ms (misalnya saat lensa lain dibuka), gambar yang sudah dipotret ikut hilang. Sekarang gambarnya menunggu di antrean sampai hampir 0,4 detik, lalu diolah satu per satu menurut saat datangnya (`Pompa`), sehingga pekerjaan lain seperti menyiapkan lensa berikutnya bisa menyela. Bila antrean itu penuh atau basi terus selama dua detik, HP memang tidak sanggup, dan antreannya dipendekkan supaya layar tidak tertinggal (`Penimbang`). Selama antrean itu terus menyusut, HP dianggap sedang mengejar dan tidak ada gambar yang dibuang. Di luar rekaman, layar selalu memakai gambar terbaru.
 
 Gambar yang tetap dilewatkan kamera **diisi**: dibuatkan gantinya dari gambar terdekat, dilihat dari arah kamera khayal dan zoom pada saat yang hilang itu (`isi` di `MesinGambar.kt`). Tiap bingkai rekaman mendapat tempat berjarak rata (`Irama` di `Logika.kt`), juga saat lensa berganti. Gerakan kamera jadi tetap mengalir, tetapi benda yang bergerak sendiri tetap maju dua langkah sekaligus. Jumlah yang hilang dan yang diisi ditulis di bagian bawah Pengaturan. Isian ini dimatikan selama Uji kelancaran.
+
+Video digambar di **utas perekam** dengan konteks GPU sendiri (`Rekam.kt`). Perekam kadang menahan penggambarnya ratusan milidetik, terutama saat lensa lain dibuka. Dulu yang tertahan adalah utas gambar, sehingga layar ikut berhenti dan antrean kamera penuh. Bingkai kameranya baru dikembalikan setelah GPU selesai membacanya. Bingkai Sinematik dan pertukaran kamera depan-belakang tetap digambar di utas gambar.
+
+**Layar** digambar mengikuti detak layar, bukan mengikuti datangnya gambar kamera (`detakLayar` di `MesinGambar.kt`). Selama zoom bergerak, zoomnya dihitung untuk saat itu juga, paling banyak 60 kali per detik, dan turun ke 30 kali selama perekam tertinggal. Isi gambarnya tetap berganti 30 kali per detik. Seberapa rata zoom di layar ditulis di catatan rekaman: "zoom di layar: N gambar/detik, jeda terlama X ms".
 
 Kamera khayal menempuh jalurnya dalam langkah kecil, delapan kali per bingkai. Kalau hanya sekali per bingkai, saat HP menoleh cepat ia bergantian diam lalu melompat, dan video terlihat patah-patah walau tidak ada gambar yang hilang. `uji_menoleh` di `alat/uji_stabil.py` menjaga hal ini.
 
@@ -105,6 +111,7 @@ Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis. Ang
 - `Lensa.kt`: mencari lensa dan membaca kemampuannya.
 - `Kamera.kt`: membuka, mengganti, dan mengatur kamera.
 - `Gl.kt`, `MesinGambar.kt`: filter warna di GPU untuk layar dan video.
+- `Rekam.kt`: utas yang menggambar bingkai ke perekam.
 - `Sinematik.kt`: tepi halus dan bokeh di GPU.
 - `Filter.kt`: nilai filter, sama dengan Kamera V60.
 - `Penyimpanan.kt`: foto dan video ke galeri.
