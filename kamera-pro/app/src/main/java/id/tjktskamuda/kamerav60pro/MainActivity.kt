@@ -231,6 +231,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         ui.removeCallbacks(contohBerkala)
         ui.removeCallbacks(ulangKamera)
         ui.removeCallbacks(pengawas)
+        ui.removeCallbacks(aturSiaga)
+        kerjaRekam.execute { samakanSiaga(null); siagaDitolak = null }
         kamera.lepas()
         gerak.nyalakan(false)
         mesin.istirahat()
@@ -265,6 +267,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val d = try { DaftarLensa(getSystemService(CameraManager::class.java)) } catch (e: Exception) {
                 Log.e("KameraPro", "Membaca lensa", e); null
             }
+            galeri.buangSisa()
             val akhir = galeri.terakhir()
             val kecil = akhir?.let { galeri.gambarKecil(it) }
             ui.post {
@@ -342,6 +345,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         setelan = setelan.copy(zoom = zoomLokal(l.peran, zoom, d.banding), senter = video && setelan.senter && l.adaKilat)
         kamera.atur(k, setelan)
         mesin.tampilkan(k.zoomDasar * setelan.zoom, ringan)
+        if (!(ringan && sama)) jadwalkanSiaga()
         if (ringan && sama) {
             segarkanKeping()
             tManual.menyala = panel == Panel.MANUAL || manualAktif()
@@ -701,6 +705,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
         kamera.siapMerekam()
+        pemanas?.cukup = true
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
         merekam = true
@@ -708,16 +713,24 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         segarkan()
         kerjaRekam.execute {
             try {
-                val r = Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } }
-                kamera.gagalTangkap = 0
-                kamera.gambarHilang = 0
-                // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
-                // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
-                mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
-                mesin.buku.tulis(kamera.keadaanGerak)
-                try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
-                mesin.buku.tulis("perekam mulai")
-                perekam = r
+                val bentuk = BentukRekam(p, h265, adaSuara, putar)
+                val disiapkan = siaga?.bentuk == bentuk
+                samakanSiaga(bentuk)
+                fun coba(r: Perekam): Perekam {
+                    kamera.gagalTangkap = 0
+                    kamera.gambarHilang = 0
+                    // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
+                    // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
+                    mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
+                    mesin.buku.tulis(kamera.keadaanGerak)
+                    try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
+                    return r
+                }
+                val siap = siaga?.alat
+                siaga = null
+                perekam = try { siap?.let(::coba) } catch (e: Exception) { Log.w("KameraPro", "Perekam siaga ditolak", e); null }
+                    ?: coba(Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } })
+                mesin.buku.tulis(if (siap == null) "perekam mulai" else "perekam mulai, ${if (disiapkan) "sudah siaga" else "baru disiapkan"} ($catatanSiaga)")
                 diUi {
                     rana.sibuk = false
                     mulaiRekam = SystemClock.elapsedRealtime()
@@ -734,6 +747,67 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     segarkan()
                 }
             }
+        }
+    }
+
+    // ---- Perekam siaga ----
+
+    private data class BentukRekam(val ukuran: PilihanVideo, val hevc: Boolean, val suara: Boolean, val putar: Int)
+    private class Siaga(val bentuk: BentukRekam, val alat: Perekam)
+    /**
+     * Selama mode video terbuka, perekam berikutnya sudah disiapkan beserta bak gambarnya. Menyiapkannya saat tombol ditekan membuat
+     * detik pertama video 4K tersendat. Hanya dipakai dari [kerjaRekam].
+     */
+    private var siaga: Siaga? = null
+    private var siagaDitolak: BentukRekam? = null
+    private var catatanSiaga = ""
+    @Volatile private var pemanas: Egl.Pemanas? = null
+
+    private val aturSiaga: Runnable = Runnable {
+        if (merekam || ujian != null) return@Runnable // dijadwalkan lagi setelah selesai
+        if (rana.sibuk) { jadwalkanSiaga(); return@Runnable }
+        val k = konfig
+        val p = if (tampil && k != null) k.video?.let { videoHasil(k.lensa, it) } else null
+        val ingin = p?.let { BentukRekam(it, hevc, punyaIzin(Manifest.permission.RECORD_AUDIO), putarVideo(sudutHp)) }
+        kerjaRekam.execute { if (perekam == null) samakanSiaga(ingin) }
+    }
+
+    private fun jadwalkanSiaga() { ui.removeCallbacks(aturSiaga); ui.postDelayed(aturSiaga, 600) }
+
+    private fun samakanSiaga(ingin: BentukRekam?) {
+        if (siaga?.bentuk == ingin) return
+        siaga?.let { siaga = null; mesin.lepasSiaga(); it.alat.batal() }
+        if (ingin == null || ingin == siagaDitolak) return
+        try {
+            var ini: Perekam? = null
+            val alat = Perekam(applicationContext, galeri, ingin.ukuran, ingin.hevc, ingin.suara, ingin.putar) {
+                // Android boleh mengambil penyandinya selagi menunggu
+                diUi { if (merekam) berhentiRekam() else if (!kerjaRekam.isShutdown) kerjaRekam.execute { if (ini != null && siaga?.alat === ini) samakanSiaga(null) } }
+            }
+            ini = alat
+            if (!mesin.siagakan(alat.permukaan)) { alat.batal(); return }
+            val mula = SystemClock.elapsedRealtime()
+            IntiGambar.siapkanBak(alat.permukaan)
+            val bak = SystemClock.elapsedRealtime()
+            val panas = mesin.panaskan(alat.permukaan)
+            pemanas = panas
+            var ke = -1
+            while (panas != null && panas.isAlive && panas.ke > ke) { ke = panas.ke; panas.join(1000) }
+            pemanas = null
+            if (panas != null && panas.isAlive) { // perekamnya tidak membuang gambar yang terlalu dini
+                siagaDitolak = ingin
+                alat.batal() // melepaskan utas yang tertahan
+                panas.join(1000)
+                mesin.lepasSiaga()
+                Log.w("KameraPro", "Perekam siaga macet, tidak dipakai")
+                return
+            }
+            siaga = Siaga(ingin, alat)
+            catatanSiaga = "bak ${bak - mula} ms, ${panas?.ke} gambar ${SystemClock.elapsedRealtime() - bak} ms"
+            Log.i("KameraPro", "Perekam siaga: $catatanSiaga")
+        } catch (e: Exception) {
+            Log.w("KameraPro", "Menyiagakan perekam", e)
+            siagaDitolak = ingin // perekaman biasa masih akan dicoba saat tombolnya ditekan
         }
     }
 
@@ -767,6 +841,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 if (u != null) { mediaTerakhir = u; pasangGambarKecil(kecil) }
                 else if (ada && tampil) beriPesan("Video terlalu pendek, jadi tidak disimpan.")
                 nilaiRekaman(k, hasil)
+                jadwalkanSiaga()
             }
         }
         sesuaikanArah()
@@ -917,6 +992,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (baru == sudutHp) return
         sudutHp = baru
         mesin.sudut = baru
+        jadwalkanSiaga()
         putarIkon()
     }
 
@@ -1680,7 +1756,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         saklar("Garis bantu 3×3", null, garis) { garis = it; sentuhan.garis = it }
         saklar("Bunyi rana", null, bunyi) { bunyi = it }
         saklar("Selfie seperti cermin", "Kalau mati, tulisan di selfie tetap terbaca benar.", cermin) { cermin = it }
-        saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it }
+        saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it; jadwalkanSiaga() }
         val bisaLambat = daftar?.semua?.any { it.bisa24 } == true
         saklar("Fps cahaya rendah otomatis", if (bisaLambat) "Rekam video pada 24 fps di lingkungan gelap untuk mendapatkan kualitas terbaik. Gerakannya sedikit kurang halus daripada 30 fps." else "Lensa HP ini tidak menyediakan 24 fps.", fpsGelap && bisaLambat) { if (bisaLambat) { fpsGelap = it; nilaiGelap(SystemClock.elapsedRealtime()) } }
         if (video && !sinema) lensaUji()?.let { l -> cocokkanVideo(l.video, pilihanVideo)?.let { v ->
@@ -1775,6 +1851,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val jumlah = RESEP_UJI.size + 2
         kemajuanUji(v, 0, jumlah)
         kerjaRekam.execute {
+            samakanSiaga(null)
             val hasil = ArrayList<HasilUji>()
             fun satu(r: Resep) {
                 if (u.batal) return

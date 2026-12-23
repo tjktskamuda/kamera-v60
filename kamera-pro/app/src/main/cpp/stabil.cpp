@@ -93,6 +93,8 @@ struct Bingkai {
     float luasGanti[4] = {1, 1, 1, 1}; // hx, hy, lx, ly
 };
 
+constexpr int LAMPAUNYA = 48;              // cukup untuk 0,5 detik pada 60 bingkai/detik
+
 struct Jalur {
     bool ada = false;
     int cara = 0;
@@ -101,6 +103,27 @@ struct Jalur {
     Q halus;               // arah HP yang sudah dihaluskan pada bingkai sebelumnya
     double miring = 0;     // kemiringan acuan yang sedang dipakai (radian)
     double t = 0;
+    Q lampau[LAMPAUNYA];   // letak kamera khayal pada bingkai-bingkai sebelumnya
+    double saat[LAMPAUNYA];
+    int banyak = 0, akhir = 0;
+
+    void simpan(double t, bool baru) {
+        if (baru) banyak = 0;
+        akhir = (akhir + 1) % LAMPAUNYA;
+        lampau[akhir] = v;
+        saat[akhir] = t;
+        banyak = std::min(banyak + 1, LAMPAUNYA);
+    }
+    /** Letak kamera khayal di sekitar saat [t] yang sudah lewat. */
+    bool pada(double t, Q& q) const {
+        double dekat = 0.04;
+        for (int n = 0, i = akhir; n < banyak; n++, i = (i + LAMPAUNYA - 1) % LAMPAUNYA) {
+            const double e = std::fabs(saat[i] - t);
+            if (e < dekat) { dekat = e; q = lampau[i]; }
+            if (saat[i] < t) break;
+        }
+        return dekat < 0.04;
+    }
 };
 
 struct Hasil { M3 m[BARIS]; float sapu = 0, hx = 1, hy = 1, sisi = -1, ax = 1, ay = 1; bool ada = false, ganti = false; };
@@ -366,22 +389,42 @@ struct Stabil {
         // dipotong di puncaknya. Untuk rekaman, kebutuhannya sudah terlihat sebelum terjadi.
         float ikut;
         if (depan > 0.2) {
-            constexpr int W = 7; // langkah 1/30 detik, bukan bingkai, supaya bingkai yang hilang tidak menggeser jendelanya
-            float perlu[4 * W + 1];
-            for (int k = -2 * W; k <= 2 * W; k++) {
-                const double x = b.tampil + k / 30.0;
+            // Kamera khayal dijalankan dulu sampai ujung yang sudah terlihat, supaya kebutuhan tiap saat diukur dari letaknya yang
+            // sebenarnya nanti. Jendelanya setengah dari yang terlihat, jadi kebutuhan baru selalu masuk sedikit demi sedikit.
+            // Langkahnya 1/30 detik, bukan bingkai, supaya bingkai yang hilang tidak menggeser jendelanya.
+            const int W = jepit(int(depan * 15), 2, WMAKS);
+            float perlu[4 * WMAKS + 1];
+            Jalur maju = j;
+            for (int k = 0; k <= 4 * W; k++) {
+                const int n = k - 2 * W;
+                const double x = b.tampil + n / 30.0;
+                perlu[k] = 0;
                 const Bingkai* c = nullptr;
                 for (int64_t i = std::max<int64_t>(0, id - NB / 2); i <= akhirId && i < id + NB / 2; i++) {
                     const Bingkai* p = cari(i);
                     if (p && (!c || std::fabs(p->tampil - x) < std::fabs(c->tampil - x))) c = p;
                 }
-                perlu[k + 2 * W] = 0;
                 if (!c || std::fabs(c->tampil - x) > 0.12) continue;
                 Bingkai d = *c; // luas gambar bingkai terdekat, pada saat yang diminta
                 d.id = -9; // tanpa tetangga
-                d.t += x - c->tampil;
-                d.tampil = x;
-                perlu[k + 2 * W] = butuh(d, j, horizon, depan - k / 30.0, axAsli * d.fokus, ayAsli * d.fokus);
+                // Bingkai pengisi pun dianggap dipotret pada saat tayangnya, supaya jalurnya sama dengan rekaman yang lengkap
+                d.t = d.tampil = x;
+                // Selama zoom berjalan, luas keluaran bingkai itu berbeda dari bingkai ini. Penampungnya selalu sebanding dengan
+                // keluarannya, jadi dari situlah luasnya diketahui. Kalau luas bingkai ini yang dipakai, tetangganya tampak kehabisan
+                // ruang dan penstabilnya lepas mendadak di awal dan akhir setiap zoom.
+                const float zoom = (d.hx / d.fokus) / (b.hx / b.fokus), kx = axAsli * zoom * d.fokus, ky = ayAsli * zoom * d.fokus;
+                const double tx = d.t + geserWaktu;
+                Q v = j.v;
+                if (n < 0) { if (!j.pada(tj + n / 30.0, v)) continue; }
+                else if (n > 0) {
+                    const Q ke = rata(tj + n / 30.0, std::max(0.0, depan - n / 30.0), lebar, horizon, j.miring), dari = maju.halus;
+                    for (int q = 1; q <= PECAH; q++) ikuti(d, maju, antara(dari, ke, q / double(PECAH)), 1 / 30.0 / PECAH, horizon, putarMiring, kx, ky);
+                    maju.halus = ke;
+                    v = maju.v;
+                }
+                Hasil u;
+                isi(d, khayal(v), kx, ky, u);
+                if (pakai(u, d) > 0.97f) perlu[k] = cariIkut(d, v, arahJalur(std::min(tx, terbaru()), horizon, j.miring), putarMiring, horizon, kx, ky, u);
             }
             ikut = 0;
             for (int k = -W; k <= W; k++) ikut += *std::max_element(perlu + k + W, perlu + k + 3 * W + 1);
@@ -421,10 +464,12 @@ struct Stabil {
         j.ada = true;
         j.cara = cara;
         j.t = tj;
+        j.simpan(tj, baru);
         return true;
     }
 
     static constexpr int PECAH = 8;
+    static constexpr int WMAKS = 7;
 
     /**
      * Gerakkan kamera khayal selama [dt] detik menuju arah halus [s]. Selama masih jauh dari batas, ia nyaris diam seperti di
@@ -461,14 +506,6 @@ struct Stabil {
         Q q = antara(v, aman, hi);
         isi(b, horizon ? q * putarMiring : q, ax, ay, h);
         return hi;
-    }
-
-    float butuh(const Bingkai& b, const Jalur& j, bool horizon, double depan, float ax, float ay) const {
-        double t = b.t + geserWaktu;
-        Q v = rata(t + (b.tampil - b.t), std::max(0.0, depan), 0.24, horizon, j.miring), m = dariPutaran({0, 0, j.miring});
-        Hasil h;
-        isi(b, horizon ? v * m : v, ax, ay, h);
-        return pakai(h, b) > 0.95f ? cariIkut(b, v, arahJalur(t, horizon, j.miring), m, horizon, ax, ay, h) : 0;
     }
 
     /** Pada kunci horizon ruang geraknya bergantung pada kemiringan HP; ukur sebagai sudut terhadap ruang yang tersisa. */

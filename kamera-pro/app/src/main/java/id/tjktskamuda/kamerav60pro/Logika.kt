@@ -122,10 +122,13 @@ class GerakZoom(awal: Float = 1f) {
     /** Langsung di [z] tanpa gerakan. */
     fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0 }
 
-    /** Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). */
-    fun pada(t: Double, batas: Float = 0f): Float {
+    /**
+     * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
+     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika.
+     */
+    fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f): Float {
         val b = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
-        val ke = maxOf(ln(maxOf(tujuan, 0.01f).toDouble()), b)
+        val ke = maxOf(ln(maxOf(tujuan, sasaran, 0.01f).toDouble()), b)
         if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari)
         return exp(maxOf(keadaan(t).first, b)).toFloat()
     }
@@ -160,9 +163,60 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
 
     fun menuju(k: Sejajar, t: Float) = Sejajar(x + (k.x - x) * t, y + (k.y - y) * t, skala + (k.skala - skala) * t)
     fun jarak(k: Sejajar) = maxOf(abs(x - k.x), abs(y - k.y), abs(skala - k.skala) / 2)
+    /** Masih mungkin untuk dua lensa di HP yang sama; di luar itu ukurannya pasti keliru. */
+    val wajar get() = abs(x) < 0.06f && abs(y) < 0.06f && abs(skala - 1f) < 0.1f
+    fun tulis() = "$x;$y;$skala"
+    val ringkas get() = "%.3f %.3f skala %.3f".format(java.util.Locale.ROOT, x, y, skala)
 
-    companion object { val PAS = Sejajar(0f, 0f, 1f) }
+    companion object {
+        val PAS = Sejajar(0f, 0f, 1f)
+        fun baca(s: String?): Sejajar? = s?.split(';')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all(Float::isFinite) }?.let { Sejajar(it[0], it[1], it[2]) }?.takeIf { it.wajar }
+    }
 }
+
+/**
+ * Menggeser gambar menuju letak yang diminta seperti pegas tanpa pantulan: mulai pelan, dan kecepatannya menyambung bila tujuannya
+ * diperbaiki di tengah jalan. Hasilnya hanya bergantung pada lamanya, bukan pada banyaknya bingkai.
+ */
+class GeserHalus {
+    private val x = floatArrayOf(0f, 0f, 1f)
+    private val v = FloatArray(3)
+
+    fun mulai(dari: Sejajar) { x[0] = dari.x; x[1] = dari.y; x[2] = dari.skala; v.fill(0f) }
+
+    fun maju(ke: Sejajar, dt: Float): Sejajar {
+        val e = exp(-LAJU * dt)
+        for ((i, k) in floatArrayOf(ke.x, ke.y, ke.skala).withIndex()) {
+            val d = x[i] - k
+            val w = v[i] + LAJU * d
+            x[i] = k + (d + w * dt) * e
+            v[i] = (v[i] - LAJU * w * dt) * e
+        }
+        return Sejajar(x[0], x[1], x[2])
+    }
+
+    private companion object { const val LAJU = 13f } // 90% dalam 0,3 detik
+}
+
+/**
+ * Berapa bagian penampung penstabil yang masih tertutup gambar lensa penggantinya saat ia mulai tampil. [rasio] = sisi pendek / sisi
+ * panjang gambarnya, [besar] = zoom terlebarnya, [luasX] = lebar penampung, [tujuan] = zoom yang diminta.
+ */
+fun ruangLensa(rasio: Float, besar: Float, luasX: Float, tujuan: Float): Float = minOf(1f, rasio / luasX * maxOf(tujuan, besar) / besar)
+
+// ---- Cuplikan untuk membandingkan dua lensa ----
+
+private const val BENTUK_CUPLIK = Cuplikan.L.toFloat() / Cuplikan.T
+
+/** Zoom terlebar yang cuplikannya masih tertutup seluruhnya oleh gambar lensa ini. Gambar 16:9 lebih sempit daripada cuplikannya. */
+fun zoomCuplik(besar: Float, rasio: Float): Float = besar * maxOf(1f, BENTUK_CUPLIK / rasio)
+
+/**
+ * Bagian gambar (lebar, tinggi) yang dibaca supaya cuplikan semua lensa memuat luas pandang yang sama pada [zoom], apa pun bentuk
+ * alirannya. Bila luasnya berbeda, letak yang terukur salah dan kedua gambar terlihat berbayang saat dilebur.
+ */
+fun potonganCuplik(besar: Float, rasio: Float, zoom: Float): Pair<Float, Float> =
+    (besar / zoom * BENTUK_CUPLIK / rasio).coerceIn(0.02f, 1f) to (besar / zoom).coerceIn(0.02f, 1f)
 
 /**
  * [letak] diukur [PencocokWarna] pada cuplikan yang menampilkan [bagianX] x [bagianY] gambar lensa baru. [gerak] = pergeseran isi
@@ -172,7 +226,7 @@ fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, 
     Sejajar(letak.x / Cuplikan.L * bagianX + gerak.first, -letak.y / Cuplikan.T * bagianY + gerak.second, letak.skala)
 
 /** Dua ukuran letak berturut-turut sepakat, dan selisihnya masih masuk akal untuk dua lensa di HP yang sama. */
-fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && listOf(lalu, ini).all { abs(it.x) < 0.06f && abs(it.y) < 0.06f && abs(it.skala - 1f) < 0.1f }
+fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && lalu.wajar && ini.wajar
 
 /**
  * Irama rekaman: tiap bingkai mendapat tempat berjarak rata (nanodetik), walau kamera melewatkan gambar atau lensanya berganti

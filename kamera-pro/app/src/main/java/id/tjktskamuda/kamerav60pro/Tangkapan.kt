@@ -19,6 +19,7 @@ object IntiGambar {
     init { System.loadLibrary("fokus") }
     external fun pasang(buffer: HardwareBuffer, tekstur: Int): Long
     external fun lepas(gambar: Long)
+    external fun siapkanBak(permukaan: Surface)
 }
 
 /** GPU menolak memakai buffer kamera secara langsung. */

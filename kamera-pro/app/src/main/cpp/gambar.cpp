@@ -6,9 +6,21 @@
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 #include <GLES2/gl2ext.h>
+#include <android/native_window_jni.h>
 #include <jni.h>
 
 extern "C" {
+
+/**
+ * Buat semua bak gambar sebuah permukaan sekarang juga. Tanpa ini tiap bak baru dibuat saat pertama kali diisi, dan pada video 4K
+ * itu menahan utas gambar sampai 0,3 detik, berkali-kali di detik pertama rekaman.
+ */
+JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_IntiGambar_siapkanBak(JNIEnv* env, jobject, jobject permukaan) {
+    if (ANativeWindow* w = ANativeWindow_fromSurface(env, permukaan)) {
+        ANativeWindow_tryAllocateBuffers(w);
+        ANativeWindow_release(w);
+    }
+}
 
 /** Pasang isi HardwareBuffer pada tekstur eksternal. Mengembalikan EGLImage, atau 0 bila GPU menolak. */
 JNIEXPORT jlong JNICALL Java_id_tjktskamuda_kamerav60pro_IntiGambar_pasang(JNIEnv* env, jobject, jobject buffer, jint tekstur) {

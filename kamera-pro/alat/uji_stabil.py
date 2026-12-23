@@ -200,7 +200,41 @@ def uji_menoleh(derajat, cara=1, tunda=8):
     print(f"menoleh {derajat:3} derajat, cara {cara}: tercepat {np.abs(gerak).max():.0f} piksel per bingkai, perubahan laju paling kasar {kasar:.1f} (HP-nya {wajar:.1f})")
     assert kasar < max(8, wajar * 1.6), "gambar tersendat saat HP menoleh"
 
+def uji_zoom(cara=1, lensa=False, batas=8):
+    """Selama zoom 1x -> 3x -> 1x gambarnya harus tetap meluncur rata, juga saat pindah ke lensa yang ruang geraknya lebih sempit."""
+    jerk = lambda x: (lambda c: c ** 3 * (10 - 15 * c + 6 * c * c))(np.clip(x, 0, 1))
+    kasar = []
+    for benih in range(6):
+        acak = np.random.default_rng(benih); t = np.arange(0, 9, .001)
+        getar = lambda a, lo, hi: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(lo, hi, 14))
+        v = lambda a, s: Rot.from_rotvec(np.outer(np.radians(a), s))
+        arah = Slerp(t, v(getar(.6, .15, 1.2) + getar(.12, 1.5, 7) + 2.5 * (benih % 2) * t, [0, 0, 1]) * TEGAK * v(getar(.5, .15, 1.2) + getar(.12, 1.5, 7), [1, 0, 0]) * v(getar(.4, .15, 3), [0, 0, 1]))
+        a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 8.9, 1 / 400); i = 0
+        w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
+        ay = SY / 1.15 if cara == 1 else .92 * SX * 16 / np.hypot(16, 9); ax = ay * 9 / 16
+        keluar, jalur, zoom = np.zeros(88, np.float32), [], []
+        for n in range(200):
+            s = .5 + n / 30; z = np.exp(np.log(3.17) * (jerk((s - 3) / .83) - jerk((s - 4.7) / .83))); zoom.append(z); lx = SX / z
+            while tg[i] < s + .05:
+                ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+            if lensa: # ruangnya disempitkan perlahan oleh MesinGambar sebelum lensa 16:9 tampil, dan lega lagi sesudahnya
+                x = np.clip((s - 3.4) / .45, 0, 1); lx *= 1 - .25 * x * x * (3 - 2 * x) * (s < 4.7)
+            tele = lensa and 3.9 <= s < 4.7
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX / z, SY / z, lx, SY / z, -SX, -1], np.float32)), 4 if tele else 0, None, C.c_float(0), C.c_float(0))
+            if n < 8: continue
+            m = n - 8
+            assert lib.stabil_hitung(a, 1, C.c_int64(m), cara, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax / zoom[m]), C.c_float(ay / zoom[m]), P(keluar))
+            d = arah(.5 + m / 30).as_matrix() @ (keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.])); d /= np.linalg.norm(d)
+            jalur.append((np.arctan2(d[0], d[1]), np.arcsin(d[2])))
+        laju = np.diff(np.unwrap(np.array(jalur), axis=0), axis=0) * 270 / ax * np.array(zoom[1:len(jalur)])[:, None]
+        kasar.append(np.linalg.norm(np.diff(laju, axis=0), axis=1)[20:].max())
+    print(f"zoom 1x-3x-1x cara {cara}{', pindah lensa' if lensa else ''}: perubahan laju paling kasar {np.median(kasar):.1f}, terparah {max(kasar):.1f} piksel per bingkai")
+    assert max(kasar) < batas, "gambar melompat saat zoom"
+
 uji_lensa()
+uji_zoom()
+uji_zoom(lensa=True, batas=16)
+uji_zoom(cara=2)
 for derajat in (10, 30, 60, 90): uji_menoleh(derajat)
 for derajat in (10, 30, 60): uji_menoleh(derajat, 2)
 uji_menoleh(60, tunda=16)
