@@ -1,0 +1,51 @@
+name: Uji Emulator Kamera Pro
+on:
+  push:
+    branches: [cek-lensa]
+permissions:
+  contents: write
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: { mode: [balik, balikdepan, balikmati, balikhorizon, baliksinema, lensa] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: |
+          if [ "${{ matrix.mode }}" = lensa ]; then
+            sed -i 's/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.TELE, c)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt
+            sed -i 's/if (v.lebar >= 3840) 3600 else 1900/1200/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt
+          elif [[ "${{ matrix.mode }}" == balik* ]] || [ "${{ matrix.mode }}" = depan ] || [ "${{ matrix.mode }}" = laju ] || [ "${{ matrix.mode }}" = uji ] || [ "${{ matrix.mode }}" = ujibatal ]; then echo asli
+          elif [ "${{ matrix.mode }}" = lajusalin ]; then sed -i "s/tanpaSalinMati = false/tanpaSalinMati = true/" kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MainActivity.kt
+          else python3 uji/tambal.py ${{ matrix.mode }}; fi
+          keytool -genkeypair -keystore /tmp/uji.p12 -storetype PKCS12 -storepass kamerav60 -keypass kamerav60 -alias kamerav60 -keyalg RSA -dname CN=uji
+      - run: KAMERA_ABI=x86_64 KAMERA_KEYSTORE_FILE=/tmp/uji.p12 gradle assembleRelease --no-daemon -q
+        working-directory: kamera-pro
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 -u uji/uji.py keluaran ${{ matrix.mode }} | tee uji-log.txt
+      - if: always()
+        run: |
+          cp uji-log.txt keluaran/
+          U="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          for i in 1 2 3 4 5 6 7 8; do
+            rm -rf /tmp/o && git clone -q --depth 1 -b cek-lensa-hasil "$U" /tmp/o && cd /tmp/o && LAMA=$(git rev-parse HEAD) && git checkout -q --orphan x && git rm -rfq --cached . 
+            find . -maxdepth 1 -type f -delete; rm -rf ${{ matrix.mode }}; cp -r "$GITHUB_WORKSPACE/keluaran" ${{ matrix.mode }}
+            git add -A && git -c user.name=bot -c user.email=bot@localhost commit -qm hasil && git push -q --force-with-lease=cek-lensa-hasil:$LAMA origin x:cek-lensa-hasil && break
+            sleep $((RANDOM % 12 + 3)); cd /
+          done

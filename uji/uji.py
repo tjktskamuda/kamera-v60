@@ -1,0 +1,119 @@
+import subprocess, time, re, sys, os, xml.etree.ElementTree as ET
+A='id.tjktskamuda.kamerav60pro'; O=sys.argv[1]; os.makedirs(O,exist_ok=True); MODE=sys.argv[2]
+def sh(*a,t=60): 
+    try: return subprocess.run(['adb',*a],capture_output=True,timeout=t).stdout
+    except Exception as e: print('ERR',a,e); return b''
+def s(c,t=60): return sh('shell',c,t=t).decode(errors='replace')
+def foto(n): open(f'{O}/{n}.png','wb').write(sh('exec-out','screencap','-p'))
+def pohon():
+    for _ in range(3):
+        s('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml'); x=sh('exec-out','cat','/sdcard/u.xml')
+        try: return ET.fromstring(x)
+        except Exception: time.sleep(1)
+    return ET.Element('x')
+def cari(t):
+    for n in pohon().iter('node'):
+        if t in (n.get('content-desc') or '') or t==(n.get('text') or ''):
+            return list(map(int,re.findall(r'\d+',n.get('bounds'))))
+def ketuk(t,tunggu=1.5):
+    b=cari(t); print('ketuk',t,b)
+    if b: s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
+    time.sleep(tunggu); return b
+def geser(t,dx,rul=False):
+    b=None
+    for n in pohon().iter('node'):
+        if t in (n.get('content-desc') or ''): b=list(map(int,re.findall(r'\d+',n.get('bounds'))))
+    print('geser',t,b)
+    if b: y=(b[1]+b[3])//2; x=(b[0]+b[2])//2; s(f'input swipe {x} {y} {max(20,min(1060,x+dx))} {y} 500')
+    time.sleep(1.5)
+def rana(w=3): s('input keyevent 25'); time.sleep(w)
+def mulai(): s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6)
+s('settings put global hide_error_dialogs 1'); s('wm size 1080x2392'); s('wm density 480'); s('settings put system screen_off_timeout 1800000')
+s('cmd overlay enable com.android.internal.display.cutout.emulation.hole'); time.sleep(6)
+s('am force-stop com.google.android.apps.nexuslauncher')
+sh('install','-r','kamera-pro/app/build/outputs/apk/release/app-release.apk',t=200); sh('logcat','-c')
+if MODE=='a':
+    s(f'am start -W -n {A}/.MainActivity'); time.sleep(4); foto('00-izin'); s(f'am force-stop {A}')
+s(f'pm grant {A} android.permission.CAMERA'); s(f'pm grant {A} android.permission.RECORD_AUDIO')
+mulai(); foto('01-foto')
+def rekamlayar(n,aksi,dur=9):
+    p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {dur} --size 540x1196 --bit-rate 8000000 /sdcard/{n}.mp4'])
+    time.sleep(1.2); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
+def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
+if MODE=='lensa':
+    a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)
+    rekamlayar('90-foto',bolak); foto('71-foto')
+    tap(a); time.sleep(.15); s('input keyevent 25'); time.sleep(5); foto('72-foto-saat-ganti')
+    tap(c); time.sleep(2); ketuk('Video',4); a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    s('input keyevent 25'); time.sleep(4); tap(a); time.sleep(4); foto('73-rekam-tele'); tap(c); time.sleep(4); s('input keyevent 25'); time.sleep(4); foto('74')
+    ketuk('Sinematik',5); foto('75-sinematik'); a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    s('input keyevent 25'); time.sleep(3); tap(a); time.sleep(4); tap(c); time.sleep(3); s('input keyevent 25'); time.sleep(4)
+    for i in range(5): tap(a); time.sleep(.25); tap(c); time.sleep(.25)
+    time.sleep(3); foto('76-cepat'); ketuk('Foto',4); foto('77-foto')
+elif MODE in ('uji','ujibatal'):
+    ketuk('Video',6); ketuk('Pengaturan',2); foto('70-setelan'); ketuk('Uji kelancaran',12); foto('71-berjalan')
+    if MODE=='ujibatal':
+        time.sleep(25); s('input keyevent 4'); time.sleep(8); foto('72-batal'); rana(6); rana(6); foto('73-rekam'); ketuk('Pengaturan',2); ketuk('Uji kelancaran',20); s('input keyevent 3'); time.sleep(5); s(f'am start -W -n {A}/.MainActivity'); time.sleep(8); foto('74-kembali')
+    else:
+        for i in range(60):
+            time.sleep(5)
+            if cari('Salin hasil'): break
+        foto('72-hasil'); ketuk('Salin hasil',2); foto('73-salin'); s('input swipe 500 1800 500 700 300'); time.sleep(1); foto('74-bawah'); ketuk('Tutup',4); foto('75-tutup'); rana(8); rana(6); ketuk('Pengaturan',2); foto('76-setelan')
+elif MODE.startswith('balik'):
+    ketuk('Sinematik' if MODE=='baliksinema' else 'Video',6)
+    if MODE=='baliksinema': time.sleep(15)
+    if MODE in ('balikhorizon','balikmati'): ketuk('Penstabil',2); ketuk('Kunci horizon' if MODE=='balikhorizon' else 'Mati',4); s('input keyevent 4'); time.sleep(1)
+    b=cari('Ganti kamera'); print('tombol',b)
+    if MODE=='balikdepan': tap(b); time.sleep(6)
+    foto('90-awal'); L=40 if MODE=='baliksinema' else 8
+    def rekam():
+        rana(L); foto('91-merekam'); tap(b); time.sleep(.5); foto('92-beku'); time.sleep(L); foto('93-berpindah'); tap(b); time.sleep(L); foto('94-kembali')
+    rekam(); rana(10); foto('95-selesai')
+    if MODE=='balik':
+        # pindah lalu langsung berhenti, ketukan beruntun, dan keluar aplikasi di tengah pertukaran
+        rana(5); tap(b); time.sleep(.2); rana(8); foto('96-berhenti-cepat'); rana(4)
+        for i in range(6): tap(b); time.sleep(.3)
+        time.sleep(6); foto('97-beruntun'); rana(6); rana(4); tap(b); s('input keyevent 3'); time.sleep(5); s(f'am start -W -n {A}/.MainActivity'); time.sleep(8); foto('98-kembali'); ketuk('Foto',4); tap(b); time.sleep(4); foto('99-foto')
+elif MODE.startswith('laju'):
+    ketuk('Video',8); foto('80-video'); ketuk('Pengaturan',2); foto('81-setelan'); s('input keyevent 4'); time.sleep(1); rana(12); foto('82-rekam'); rana(6); foto('83-selesai'); ketuk('Pengaturan',2); foto('84-setelan'); s('input keyevent 4'); time.sleep(1); print('memori video', re.findall(r'(?:TOTAL PSS|Graphics|GL mtrack|EGL mtrack|Native Heap).*', s(f'dumpsys meminfo {A}'))[:8]); ketuk('Foto',5); foto('85-foto'); print('memori foto', re.findall(r'(?:TOTAL PSS|Graphics|GL mtrack|EGL mtrack).*', s(f'dumpsys meminfo {A}'))[:8]); s('input keyevent 3'); time.sleep(4); mulai2=s(f'am start -W -n {A}/.MainActivity'); time.sleep(6); foto('86-kembali'); ketuk('Video',6); foto('87-video'); ketuk('Sinematik',12); foto('88-sinematik'); ketuk('Video',6); foto('89-video')
+elif MODE=='depan':
+    ketuk('Video',5); ketuk('Pengaturan',2); foto('50-setelan'); s('input keyevent 4'); time.sleep(1); ketuk('Ganti kamera',5); foto('51-depan'); ketuk('Penstabil',2); ketuk('Kunci horizon',5); foto('52-horizon')
+    s('input keyevent 4'); time.sleep(1); rana(8); s('input tap 500 900'); time.sleep(3); foto('53-rekam'); rana(5); ketuk('Penstabil',2); ketuk('Mati',5); foto('54-mati'); s('input keyevent 4'); time.sleep(1); rana(5); rana(5); ketuk('Foto',4); foto('55-foto'); ketuk('Video',4); foto('56-video')
+elif MODE.startswith('stabil') or MODE.startswith('salin'):
+    ketuk('Sinematik' if MODE=='stabilsinema' else 'Video',5); foto('60-awal')
+    if MODE=='stabilsinema': time.sleep(15)
+    ketuk('Penstabil',2); foto('61-panel')
+    if MODE=='stabilputar': ketuk('Kunci horizon',5); foto('62-horizon')
+    if MODE=='stabilmati': ketuk('Mati',4); foto('62-mati')
+    s('input keyevent 4'); time.sleep(2); rana(45 if MODE!='stabilsinema' else 120); foto('63-merekam'); rana(8); foto('64-selesai')
+    ketuk('Pengaturan',2); foto('65-setelan'); s('input keyevent 4')
+elif MODE in ('orang','benda','anjing','kucing'):
+    ketuk('Sinematik',3); foto('80-awal'); time.sleep(20); foto('81-otomatis')
+    s('input tap 200 420'); time.sleep(6); foto('82-latar')
+    s(f"input tap 540 {900 if MODE!='orang' else 700}"); time.sleep(6); foto('83-objek')
+    ketuk('Bukaan',2); geser('Bukaan',250); geser('Bukaan',250); foto('84-f14'); s('input keyevent 4'); time.sleep(1)
+    rana(14); foto('85-merekam'); s('input tap 200 420'); time.sleep(8); rana(7); foto('86')
+    ketuk('Pengaturan',3); foto('87-kinerja'); s('input keyevent 4'); time.sleep(1)
+    if MODE=='orang': ketuk('Filter warna',3); foto('88-filter'); ketuk('Filter warna'); ketuk('Foto',4); foto('89-foto'); ketuk('Sinematik',6); foto('90-lagi')
+elif MODE.startswith('mulai'):
+    sh('root'); time.sleep(3)
+    import zlib,struct
+    def hitam():
+        d=sh('exec-out','screencap'); w,h=struct.unpack('<II',d[:8]); o=16; t=0;n=0
+        for y in range(140,h-100,40):
+            for x in range(20,w,60): i=o+(y*w+x)*4; t+=max(d[i],d[i+1],d[i+2]); n+=1
+        return t/n<4
+    for k in range(14):
+        s(f'am force-stop {A}'); sh('logcat','-c'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5)
+        g=hitam(); print('mulai',k,'HITAM' if g else 'baik')
+        if g:
+            time.sleep(4); g2=hitam(); print('   9 detik','HITAM' if g2 else 'baik'); foto(f'hitam{k}')
+            pid=s(f'pidof {A}').strip(); open(f'{O}/utas{k}.txt','w').write(s(f'debuggerd -b {pid}',t=60)); open(f'{O}/sf{k}.txt','w').write(s('debuggerd -b $(pidof surfaceflinger)',t=60)); open(f'{O}/logcat{k}.txt','wb').write(sh('logcat','-d'))
+        ketuk('Video',3); g=hitam(); print('   video','HITAM' if g else 'baik')
+else: # macet: lensa telefoto terbuka tetapi tidak mengirim gambar
+    ketuk('Lensa Telefoto',2); foto('95-macet'); time.sleep(4); foto('96-pulih'); time.sleep(3); foto('97-pulih'); print([n.get('text') for n in pohon().iter('node') if n.get('text')][:12])
+L=s('ls "/sdcard/DCIM/Kamera V60"').split('\n')
+os.makedirs(f'{O}/media',exist_ok=True); sh('pull','/sdcard/DCIM/Kamera V60/.',f'{O}/media',t=200); print(L)
+log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
+i=log.find('FATAL EXCEPTION'); open(f'{O}/crash.txt','w').write(log[i:i+4000] if i>=0 else '')

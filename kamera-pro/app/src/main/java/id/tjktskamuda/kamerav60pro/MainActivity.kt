@@ -211,6 +211,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun onPause() {
         tampil = false
+        bertukar = false
         ujian?.batal = true
         arahHp.disable()
         batalHitungan()
@@ -293,7 +294,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         hematkanLayar(r?.hemat == true)
         val sama = k == konfig
         if (!sama) {
-            if (!k.menyatu(konfig) && kamera.susunanAktif != k) tutupTirai()
+            // Selama merekam, mesin gambar menampilkan gambar terakhir yang memburam sebagai gantinya
+            if (!k.menyatu(konfig) && kamera.susunanAktif != k && !merekam) tutupTirai()
             bingkaiLalu = -1
             diamSejak = SystemClock.elapsedRealtime()
             lajuDari = mesin.bingkaiMasuk
@@ -404,6 +406,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun gambarMasuk() {
+        bertukar = false
         if (!tampil) return
         percobaan = 0
         tirai.animate().alpha(0f).setDuration(160).start()
@@ -482,6 +485,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 terapkan()
             }
             else -> {
+                if (merekam && lensa.depan) { // rekaman yang dimulai dari belakang tetap diselamatkan
+                    beriPesan("Kamera depan tidak bisa dibuka. Rekaman dilanjutkan dengan kamera belakang.")
+                    tukarKamera()
+                    return@diUi
+                }
+                bertukar = false
                 if (merekam) berhentiRekam()
                 beriPesan("$pesan. Tutup aplikasi lain, lalu buka lagi kamera ini.", 5000)
             }
@@ -635,8 +644,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (rana.sibuk) return
         rana.sibuk = true
         val adaSuara = punyaIzin(Manifest.permission.RECORD_AUDIO)
-        val pakaiCermin = k.lensa.depan && cermin
-        val putar = putarVideo(sudutHp, pakaiCermin, k.lensa.depan)
+        val putar = putarVideo(sudutHp)
+        val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
@@ -647,7 +656,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             try {
                 val r = Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } }
                 r.mulai()
-                mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, k.lensa.depan && !pakaiCermin)
+                mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
                 perekam = r
                 diUi {
                     rana.sibuk = false
@@ -723,9 +732,18 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         petunjuk.visibility = if (belumSiap >= 2) View.VISIBLE else View.GONE
     }
 
+    private var bertukar = false // kamera depan dan belakang sedang ditukar di tengah rekaman
+
     private fun balikKamera() {
-        if (merekam) return
-        if (!depan && daftar?.ambil(Peran.DEPAN) == null) { beriPesan("Kamera depan tidak tersedia."); return }
+        if (bertukar || (video && rana.sibuk)) return
+        val tujuan = daftar?.ambil(if (depan) Peran.UTAMA else Peran.DEPAN)
+        if (tujuan == null || (video && tujuan.video.isEmpty())) { beriPesan("Kamera ${if (depan) "belakang" else "depan"} tidak tersedia."); return }
+        if (!merekam) { tukarKamera(); return }
+        bertukar = true
+        mesin.beralih { diUi { if (tampil) tukarKamera() else bertukar = false } }
+    }
+
+    private fun tukarKamera() {
         lepasFokus()
         depan = !depan
         sentuhan.lacak(-1f, -1f)
@@ -1133,7 +1151,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         rana.merekam = merekam
         barMode.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         tGaleri.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
-        tBalik.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         for ((i, t) in tMode.withIndex()) {
             val pilih = i == mode.ordinal
             t.setTextColor(if (pilih) Warna.AMBER else Warna.PUTIH)
@@ -1664,7 +1681,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             }
             p = rekam()
             p.mulai()
-            mesin.pasangPerekam(p.permukaan, v.lebar, v.tinggi, v.fps, false)
+            mesin.pasangPerekam(p.permukaan, v.lebar, v.tinggi, v.fps, 0)
             tungguUji(u, 5000)
             mesin.lepasPerekam()
             val h = mesin.hasilRekam

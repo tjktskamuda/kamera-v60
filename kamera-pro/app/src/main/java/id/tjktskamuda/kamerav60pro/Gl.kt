@@ -39,7 +39,7 @@ void main(){
   vec2 b = aPos*0.5 + 0.5;
   vP = uArah == 1 ? vec2(b.y, 1.0 - b.x) : uArah == 2 ? vec2(b.x, 1.0 - b.y) : b;
   vec2 s = vP;
-  if (uCermin > 0.5) s.x = 1.0 - s.x;
+  if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 d = vec3((s*2.0 - 1.0)*uKeluar, uSisi);
   vec2 p = proyeksi(uM[4]*d);
   // Baris gambar dibaca pada saat yang berbeda, jadi tiap baris memakai arah HP pada saatnya sendiri
@@ -101,7 +101,7 @@ private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     "uniform mat4 uSumber; uniform vec2 uPotong; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5;
-  if (uCermin > 0.5) s.x = 1.0 - s.x;
+  if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
   // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
   vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l));
@@ -257,13 +257,13 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Boolean, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0,
+        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
         GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
-        GLES30.glUniform1f(u("uCermin"), if (cermin) 1f else 0f)
+        GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(u("uAlfa"), alfa)
         GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)
         GLES30.glUniform1i(u("uYuv"), yuv)
