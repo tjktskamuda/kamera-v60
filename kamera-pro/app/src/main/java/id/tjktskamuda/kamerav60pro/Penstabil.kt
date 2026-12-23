@@ -173,11 +173,14 @@ private const val LANGSUNG = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float; precision highp int;
 in vec2 vP; in vec2 vT; out vec4 o;
-uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform bool uSamakan; uniform float uDerau;
+uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform bool uSamakan; uniform float uDerau; uniform float uJauh;
 """ + WARNA + """
-/** Haluskan bintik dengan tetangga yang terangnya mirip; warnanya dihaluskan lebih kuat. uDerau = besar bintik di gambar ini. */
+/**
+ * Haluskan bintik dengan tetangga yang terangnya mirip; warnanya dihaluskan lebih kuat. uDerau = besar bintik di gambar ini.
+ * Pada gambar yang diperbesar, gumpalan bintiknya ikut membesar dan terlihat, jadi jangkauannya (uJauh) dilebarkan.
+ */
 vec3 redam(vec2 s){
-  vec2 d = 1.0/vec2(textureSize(uGambar, 0)); const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+  vec2 d = uJauh/vec2(textureSize(uGambar, 0)); const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
   vec3 c = texture(uGambar, s).rgb; float y = dot(c, Y), ny = y, wy = 1.0, wk = 1.0; vec3 nk = c - y;
   for (int i = 0; i < 8; i++) {
     vec2 o = i < 4 ? vec2(i % 2 == 0 ? 1.3 : -1.3, i < 2 ? 1.3 : -1.3) : i < 6 ? vec2(i == 4 ? 3.0 : -3.0, 0.0) : vec2(0.0, i == 6 ? 3.0 : -3.0);
@@ -489,6 +492,8 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             p.mulai(lebar, tinggi, arah)
             // Layar kecil tidak memperlihatkan bintiknya, jadi hanya rekaman yang dihaluskan
             GLES30.glUniform1f(p.u("uDerau"), if (arah == Arah.PEREKAM) derau?.invoke(l.gambar) ?: 0f else 0f)
+            val n = 9 * IntiStabil.BARIS
+            GLES30.glUniform1f(p.u("uJauh"), jangkauanRedam(maxOf(lebar, tinggi) / (l.gambar.asal.lebar * l.bagianY * h[n + 5] / h[n + 2])))
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
             GLES30.glUniform2f(p.u("uPotong"), l.bagianX, l.bagianY)

@@ -211,6 +211,141 @@ class Irama(fps: Int) {
 }
 
 /**
+ * Antrean gambar dari kamera ke utas gambar. Diisi dari utas pengambil begitu gambarnya datang; kamera menimpa gambar yang
+ * dibiarkan lebih lama daripada jarak antar bingkai, jadi pengambilannya tidak boleh menunggu utas gambar yang sedang sibuk.
+ * Paling banyak [maks] gambar dipegang sekaligus, termasuk yang sudah dipakai tetapi belum dikembalikan.
+ */
+class Antrean<T : Any>(private val maks: Int, private val buang: (T) -> Unit, private val ambilBaru: () -> T?) {
+    private val isi = ArrayDeque<T>()
+    private var dipakai = 0
+    private var terhalang = false
+    private var selesai = false
+
+    /** Yang sudah diambil dari kamera dan menunggu diolah. */
+    val menunggu: Int @Synchronized get() = isi.size
+    val dipegang: Int @Synchronized get() = dipakai + isi.size
+    /** Sudah ditutup dan semua gambarnya sudah kembali. */
+    val habis: Boolean @Synchronized get() = selesai && dipakai == 0
+
+    /** Ambil semua yang sudah dikirim kamera. Mengembalikan banyaknya yang baru masuk. */
+    @Synchronized fun isiUlang(): Int {
+        var n = 0
+        while (!selesai) {
+            terhalang = dipakai + isi.size >= maks
+            if (terhalang) break
+            isi += ambilBaru() ?: break
+            n++
+        }
+        return n
+    }
+
+    @Synchronized fun ambil(): T? = isi.removeFirstOrNull()?.also { dipakai++ }
+
+    /** Satu gambar dikembalikan. True bila tadinya antrean penuh, jadi mungkin ada gambar yang belum sempat diambil: panggil [isiUlang]. */
+    @Synchronized fun kembali(): Boolean { dipakai--; return terhalang && !selesai }
+
+    /** Buang yang menunggu. True bila perlu [isiUlang], seperti pada [kembali]. */
+    @Synchronized fun kosongkan(): Boolean { isi.forEach(buang); isi.clear(); return terhalang && !selesai }
+
+    /** Buang yang paling lama sampai paling banyak [n] yang menunggu. Mengembalikan banyaknya yang dibuang. */
+    @Synchronized fun sisakan(n: Int): Int { var b = 0; while (isi.size > n) { buang(isi.removeFirst()); b++ }; return b }
+
+    /** Yang paling lama menunggu, tanpa diambil. */
+    fun terlama(): T? = synchronized(this) { isi.firstOrNull() }
+
+    /** Sebelumnya antrean penuh, jadi mungkin ada gambar yang belum sempat diambil. */
+    val perluDiisi: Boolean @Synchronized get() = terhalang && !selesai
+
+    @Synchronized fun tutup() { selesai = true; kosongkan() }
+}
+
+/**
+ * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh berdetik-detik, atau isinya sudah basi, HP-nya memang
+ * tidak sanggup: antrean itu hanya membuat layar tertinggal tanpa menyelamatkan satu gambar pun, jadi untuk sementara
+ * dipendekkan. Setiap kali terulang, masa pendeknya digandakan.
+ */
+class Penimbang {
+    private var sejak = 0L
+    private var sampai = 0L
+    private var masa = MASA
+    /** Sedang memakai antrean pendek; gambar tambahan hanya memperparah. */
+    var kewalahan = false
+        private set
+
+    fun ulang() { sejak = 0L; sampai = 0L; masa = MASA; kewalahan = false }
+
+    /**
+     * Banyaknya gambar terlama yang sebaiknya dilewati.
+     * @param penuh kamera sudah tidak kebagian tempat
+     * @param umur lamanya gambar terlama sudah menunggu (nanodetik)
+     */
+    fun lewatkan(jam: Long, menunggu: Int, penuh: Boolean, umur: Long): Int {
+        if (kewalahan && jam > sampai) { kewalahan = false; sejak = 0L }
+        if (!kewalahan) {
+            if (menunggu < 8) sejak = 0L else if (penuh && sejak == 0L) sejak = jam
+            if (umur < 700_000_000L && (sejak == 0L || jam - sejak < 3_000_000_000L)) return 0
+            kewalahan = true
+            sampai = jam + masa
+            masa = minOf(masa * 2, 8 * MASA)
+        }
+        return (menunggu - 2).coerceIn(0, maxOf(3, menunggu / 2))
+    }
+
+    private companion object { const val MASA = 10_000_000_000L }
+}
+
+/** Ke mana waktu utas gambar habis. Dirangkum per detik, ditambah satu baris untuk tiap bingkai yang lamanya melewati [lama] ms. */
+class Rincian(private val lama: Int, private val jam: () -> Long, private val prosesor: () -> Long, private val tulis: (String) -> Unit) {
+    private val ini = LinkedHashMap<String, Long>()
+    private val detik = LinkedHashMap<String, Long>()
+    private var mula = 0L
+    private var mulaProsesor = 0L
+    private var sejak = 0L
+    private var banyak = 0
+    private var total = 0L
+    private var totalProsesor = 0L
+    private var terlama = 0L
+    private var antre = 0
+
+    fun ulang() { ini.clear(); detik.clear(); mula = 0L; sejak = 0L; banyak = 0; total = 0L; totalProsesor = 0L; terlama = 0L; antre = 0 }
+
+    fun mulai() {
+        ini.clear()
+        mula = jam()
+        mulaProsesor = prosesor()
+        if (sejak == 0L) sejak = mula
+    }
+
+    fun <T> ukur(tahap: String, aksi: () -> T): T {
+        val t = jam()
+        try { return aksi() } finally { if (mula != 0L) ini[tahap] = (ini[tahap] ?: 0L) + jam() - t }
+    }
+
+    /** @param menunggu banyaknya gambar yang menunggu diolah sesudah bingkai ini */
+    fun selesai(menunggu: Int) {
+        if (mula == 0L) return
+        val kini = jam()
+        val ns = kini - mula
+        val cpu = prosesor() - mulaProsesor
+        mula = 0L
+        if (ns >= lama * 1_000_000L) tulis("satu gambar ${ms(ns)} ms (prosesor ${ms(cpu)}): ${sebut(ini, 1, ns)}, antre $menunggu")
+        for ((k, v) in ini) detik[k] = (detik[k] ?: 0L) + v
+        banyak++
+        total += ns
+        totalProsesor += cpu
+        terlama = maxOf(terlama, ns)
+        antre = maxOf(antre, menunggu)
+        if (kini - sejak < 1_000_000_000L) return
+        tulis("$banyak gambar, rata ${ms(total / banyak)} terlama ${ms(terlama)} ms (prosesor ${ms(totalProsesor / banyak)}): ${sebut(detik, banyak, total)}, antre $antre")
+        ulang()
+    }
+
+    private fun ms(ns: Long) = ((ns + 500_000L) / 1_000_000L).toString()
+    private fun sebut(m: Map<String, Long>, n: Int, semua: Long) =
+        (m.entries.map { it.key to it.value } + ("lain" to semua - m.values.sum())).filter { it.second / n >= 500_000L }.joinToString { "${it.first} ${ms(it.second / n)}" }
+}
+
+/**
  * Mengenali HP yang sedang digerakkan dari laju putarannya (radian per detik). Mulainya cepat dikenali, berhentinya ditunggu
  * dulu supaya tidak bolak-balik di antara dua ayunan.
  */
@@ -236,6 +371,9 @@ class Guncangan {
 
 /** Besar bintik (0..1) pada gambar yang tidak diredam kamera, kira-kira sebanding dengan akar ISO. */
 fun besarBintik(iso: Int) = (0.008f * sqrt(iso / 100f)).coerceIn(0.006f, 0.05f)
+
+/** Jarak ketukan peredam bintik pada gambar yang diperbesar [perbesaran] kali. Lebih dari 1,6 meninggalkan pola garis halus. */
+fun jangkauanRedam(perbesaran: Float) = 1f + 0.6f * ((perbesaran - 1.3f) / 0.9f).coerceIn(0f, 1f)
 
 /** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1280. */
 fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada

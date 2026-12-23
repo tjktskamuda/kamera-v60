@@ -7,9 +7,12 @@ import android.media.ImageReader
 import android.opengl.GLES30
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import android.util.Log
 import android.view.Surface
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Lihat cpp/gambar.cpp. */
 object IntiGambar {
@@ -25,7 +28,7 @@ class TanpaSalinGagal : RuntimeException("Buffer kamera ditolak GPU")
  * Satu gambar kamera yang ditahan di memori aslinya. Selama [pemakai] belum nol, kamera tidak boleh menimpanya.
  * Hanya dipakai dari utas GPU.
  */
-class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: Int, private val egl: Long) {
+class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: Int, private val egl: Long, /** Jam HP saat gambar ini datang. */ val tiba: Long) {
     var pemakai = 1
     val waktu: Long = image.timestamp
     /** Lensa pengirimnya. */
@@ -39,70 +42,99 @@ class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: I
 }
 
 /**
- * Antrean gambar dari satu lensa. Berbeda dengan SurfaceTexture, beberapa gambar bisa ditahan sekaligus, sehingga
- * penstabil bisa menunda rekaman tanpa menyalin tiap bingkai 4K.
+ * Menyerahkan gambar dari semua lensa ke utas gambar, satu per satu menurut saat datangnya. Di antara dua gambar, utas itu
+ * sempat mengerjakan hal lain; kalau tidak, lensa berikutnya baru disiapkan setelah seluruh antrean habis diolah.
  */
-class Penampung(lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, h: Handler, masuk: () -> Unit) {
+class Pompa(private val h: Handler) {
+    private val daftar = ArrayList<Penampung>() // hanya dari utas gambar
+    private val terjadwal = AtomicBoolean()
+
+    fun tambah(p: Penampung) { daftar += p }
+    fun lepas(p: Penampung) { daftar -= p }
+
+    /** Ada gambar yang menunggu. Boleh dipanggil dari utas mana pun. */
+    fun bangunkan() { if (terjadwal.compareAndSet(false, true)) h.post(::satu) }
+
+    private fun satu() {
+        terjadwal.set(false) // sebelum antreannya dibaca, supaya gambar yang datang sesudah ini tetap membangunkan
+        daftar.filter { it.menunggu > 0 }.maxByOrNull { it.umurAntrean }?.masuk?.invoke()
+        if (daftar.any { it.menunggu > 0 }) bangunkan()
+    }
+}
+
+/**
+ * Gambar dari satu lensa. Berbeda dengan SurfaceTexture, beberapa gambar bisa ditahan sekaligus, sehingga penstabil bisa
+ * menunda rekaman tanpa menyalin tiap bingkai 4K.
+ *
+ * Android menjalankan aliran yang dibaca GPU tanpa antrean: gambar yang belum diambil saat gambar berikutnya datang akan
+ * ditimpa. Karena itu pengambilannya dikerjakan utas tersendiri, dan utas gambar boleh tertahan sebentar tanpa ada yang
+ * hilang. [masuk] dipanggil di utas gambar selama masih ada yang menunggu, dan setiap kali harus mengambil atau membuangnya.
+ */
+class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, private val pompa: Pompa, val masuk: () -> Unit) {
     // Ditandai juga untuk perekam, sebagian HP menjalankan kameranya dengan jalur video, bukan jalur pratinjau
     private val pembaca = ImageReader.newInstance(lebar, tinggi, ImageFormat.PRIVATE, maks,
         HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or if (untukVideo) HardwareBuffer.USAGE_VIDEO_ENCODE else 0L)
-        .apply { setOnImageAvailableListener({ masuk() }, h) }
-    val surface: Surface get() = pembaca.surface
-    private var berikut: Image? = null
-    private var ditahan = 0
-    private var selesai = false
-
-    /** Banyaknya gambar yang sedang dipegang aplikasi. */
-    val dipegang get() = ditahan + if (berikut != null) 1 else 0
-    val penuh get() = ditahan + (if (berikut != null) 1 else 0) >= maks
-
-    private fun terima(): Image? = if (penuh) null else try { pembaca.acquireNextImage() } catch (e: IllegalStateException) { null }
-
-    /** Sudah ada gambar lain yang menunggu, artinya pekerjaan tertinggal dari kamera. */
-    fun menunggu(): Boolean {
-        if (berikut == null && !selesai) berikut = terima()
-        return berikut != null
+    private class Datang(val gambar: Image, val saat: Long)
+    private val antrean = Antrean<Datang>(maks, { it.gambar.close() }) {
+        try { pembaca.acquireNextImage()?.let { Datang(it, System.nanoTime()) } } catch (e: IllegalStateException) { null }
     }
+    init { pompa.tambah(this); pembaca.setOnImageAvailableListener({ isiUlang() }, PENGAMBIL) }
+    val surface: Surface get() = pembaca.surface
+
+    /** Banyaknya gambar yang sedang dipegang aplikasi, dan yang di antaranya menunggu diolah. */
+    val dipegang get() = antrean.dipegang
+    val menunggu get() = antrean.menunggu
+    val penuh get() = dipegang >= maks
+    /** Lamanya gambar terlama sudah menunggu diolah (nanodetik). */
+    val umurAntrean get() = antrean.terlama()?.let { System.nanoTime() - it.saat } ?: 0L
+
+    private fun isiUlang() { if (antrean.isiUlang() > 0) pompa.bangunkan() }
 
     /** Gambar berikutnya menurut urutan datang, atau null bila belum ada. */
     fun ambil(): GambarKamera? {
-        if (selesai) return null
-        val i = berikut ?: terima() ?: return null
-        berikut = null
+        val d = antrean.ambil() ?: return null
+        val i = d.gambar
         if (Build.VERSION.SDK_INT >= 33) try { i.fence.use { it.await(Duration.ofMillis(60)) } } catch (e: Exception) { Log.w("KameraPro", "Pagar kamera", e) }
         val t = teksturKamera()
         val egl = i.hardwareBuffer?.use { IntiGambar.pasang(it, t) } ?: 0L
         if (egl == 0L) {
             GLES30.glDeleteTextures(1, intArrayOf(t), 0)
             i.close()
+            kembali()
             throw TanpaSalinGagal()
         }
-        ditahan++
-        return GambarKamera(this, i, t, egl)
+        return GambarKamera(this, i, t, egl, d.saat)
     }
 
-    fun kosongkan() { if (!selesai) pembaca.discardFreeBuffers() }
+    fun kosongkan() { if (!ditutup) pembaca.discardFreeBuffers() }
 
     /** Gambar yang datang tidak dibutuhkan lagi. */
-    fun buang() { while (!selesai) { berikut?.close(); berikut = null; berikut = terima() ?: return } }
+    fun buang() { if (antrean.kosongkan()) PENGAMBIL.post { isiUlang() } }
 
-    fun kembali() { ditahan--; if (selesai && ditahan == 0) tutupPembaca() }
+    /** Lewati yang paling lama sampai paling banyak [n] yang menunggu. Mengembalikan banyaknya yang dilewati. */
+    fun sisakan(n: Int): Int = antrean.sisakan(n).also { if (it > 0 && antrean.perluDiisi) PENGAMBIL.post { isiUlang() } }
+
+    fun kembali() { if (antrean.kembali()) PENGAMBIL.post { isiUlang() }; if (antrean.habis) tutupPembaca() }
 
     /** Melepas belasan buffer 4K memakan waktu; jangan sampai menahan utas gambar. */
     private fun tutupPembaca() { PENUTUP.execute { pembaca.close() } }
 
+    var ditutup = false
+        private set
+
     /** Tutup setelah semua gambar yang masih dipakai dikembalikan. */
     fun tutup() {
-        if (selesai) return
-        selesai = true
+        if (ditutup) return
+        ditutup = true
+        pompa.lepas(this)
         pembaca.setOnImageAvailableListener(null, null)
-        berikut?.close()
-        berikut = null
-        if (ditahan == 0) tutupPembaca()
+        antrean.tutup()
+        if (antrean.habis) tutupPembaca()
     }
 
     private companion object {
         val PENUTUP: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "penutup").apply { isDaemon = true } }
+        val PENGAMBIL by lazy { Handler(HandlerThread("pengambil", Process.THREAD_PRIORITY_AUDIO).apply { start() }.looper) }
     }
 }
 

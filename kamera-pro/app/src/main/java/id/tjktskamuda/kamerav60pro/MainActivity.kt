@@ -694,6 +694,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 kamera.gagalTangkap = 0
                 kamera.gambarHilang = 0
                 mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
+                mesin.buku.tulis(kamera.keadaanGerak)
                 perekam = r
                 diUi {
                     rana.sibuk = false

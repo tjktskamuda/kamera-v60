@@ -110,6 +110,13 @@ class LogikaTest {
         assertEquals(0.05f, besarBintik(12800), 1e-6f)
     }
 
+    @Test fun peredamMelebarSaatDiperbesar() {
+        assertEquals(1f, jangkauanRedam(0.95f), 1e-6f)
+        assertEquals(1f, jangkauanRedam(1.3f), 1e-6f)
+        assertEquals(1.6f, jangkauanRedam(2.9f), 1e-6f)
+        assertTrue(jangkauanRedam(1.8f) in 1.2f..1.5f)
+    }
+
     @Test fun bukuRekamHanyaMencatatSelamaMerekam() {
         var jam = 5_000_000_000L
         val b = BukuRekam { jam }
@@ -122,8 +129,120 @@ class LogikaTest {
         b.tulis("sesudah")
         assertEquals("Rekaman\n1.23 L0 hilang 2\n1.23 selesai", b.isi())
         b.mulai("Lagi")
-        repeat(600) { b.tulis("x") }
+        repeat(800) { b.tulis("x") }
         assertTrue(b.isi().endsWith("(101 baris lagi tidak dimuat)"))
+    }
+
+    /** Kamera Android hanya menyimpan satu gambar yang belum diambil; yang berikutnya menimpanya. */
+    private class KameraTiruan { var kini: Int? = null; var tertimpa = 0; fun kirim(i: Int) { if (kini != null) tertimpa++; kini = i }; fun ambil() = kini.also { kini = null } }
+
+    @Test fun gambarTidakHilangSaatUtasGambarTertahan() {
+        val k = KameraTiruan()
+        val dibuang = ArrayList<Int>()
+        val a = Antrean(20, { i: Int -> dibuang += i }, k::ambil)
+        // 11 gambar ditahan penstabil dan GPU, lalu utas gambar tertahan 0,3 detik: 9 gambar datang tanpa ada yang diolah
+        val dipakai = ArrayList<Int>()
+        for (i in 0 until 11) { k.kirim(i); assertEquals(1, a.isiUlang()); dipakai += a.ambil()!! }
+        for (i in 11 until 20) { k.kirim(i); assertEquals(1, a.isiUlang()) }
+        assertEquals(0, k.tertimpa); assertEquals(9, a.menunggu); assertEquals(20, a.dipegang)
+        // Lebih lama lagi: antreannya penuh, dan baru di sini ada yang tertimpa
+        k.kirim(20); assertEquals(0, a.isiUlang()); k.kirim(21); assertEquals(0, a.isiUlang())
+        assertEquals(1, k.tertimpa)
+        // Begitu satu dikembalikan, yang tertunda langsung diambil, dan urutannya tetap
+        assertTrue(a.kembali()); assertEquals(1, a.isiUlang())
+        // Masih penuh, jadi satu kali lagi diperiksa; ternyata tidak ada lagi
+        assertTrue(a.kembali()); assertEquals(0, a.isiUlang())
+        assertFalse(a.kembali())
+        assertEquals((11..19).toList() + 21, generateSequence { a.ambil() }.toList())
+        assertEquals(emptyList<Int>(), dibuang)
+    }
+
+    @Test fun antreanDitutupDanDikosongkan() {
+        val k = KameraTiruan()
+        val dibuang = ArrayList<Int>()
+        val a = Antrean(3, { i: Int -> dibuang += i }, k::ambil)
+        for (i in 0..2) { k.kirim(i); a.isiUlang() }
+        k.kirim(3); a.isiUlang()
+        assertEquals(0, a.ambil())
+        assertTrue(a.kosongkan()); assertEquals(listOf(1, 2), dibuang); assertEquals(1, a.isiUlang())
+        a.tutup()
+        assertEquals(listOf(1, 2, 3), dibuang)
+        k.kirim(4); assertEquals(0, a.isiUlang()); assertEquals(null, a.ambil())
+        assertFalse(a.habis) // satu masih dipakai
+        assertFalse(a.kembali()); assertTrue(a.habis)
+    }
+
+    /** Kamera 30 gambar per detik, utas gambar butuh [lama] ms tiap gambar (menurut saatnya). Hasil: hilang, dan antrean terpanjang sesudah [mulai] detik. */
+    private fun jalankan(detik: Int, mulai: Int, lama: (Double) -> Double): Pair<Int, Int> {
+        val p = Penimbang(); val antre = ArrayDeque<Double>()
+        var jam = 0.0; var datang = 0; var hilang = 0; var panjang = 0
+        while (jam < detik * 1000) {
+            while (datang * 1000.0 / 30 <= jam) { if (antre.size < 12) antre += datang * 1000.0 / 30 else hilang++; datang++ }
+            val n = p.lewatkan((jam * 1e6).toLong(), antre.size, antre.size >= 12, antre.firstOrNull()?.let { ((jam - it) * 1e6).toLong() } ?: 0L)
+            repeat(n) { antre.removeFirst(); hilang++ }
+            if (antre.removeFirstOrNull() == null) { jam = datang * 1000.0 / 30; continue }
+            jam += lama(jam / 1000)
+            if (jam > mulai * 1000) panjang = maxOf(panjang, antre.size)
+        }
+        return hilang to panjang
+    }
+
+    @Test fun antreanMeredamHambatanTetapiTidakMenumpuk() {
+        // Seperti di V60: 24 ms tiap gambar, tertahan 230 ms tiap sepuluh detik, dan 58 ms selama hampir sedetik saat dua lensa berjalan
+        var lalu = 0
+        val (hilang, _) = jalankan(40, 0) { t -> if ((t / 2).toInt() != lalu) { lalu = (t / 2).toInt(); if (lalu % 5 == 0) 230.0 else 24.0 } else if (t in 13.0..13.9) 58.0 else 24.0 }
+        assertEquals(0, hilang)
+        // HP yang memang tidak sanggup: yang hilang tidak bisa dihindari, tetapi layarnya tidak boleh terus tertinggal
+        for (ms in listOf(45.0, 60.0, 120.0)) { val (_, panjang) = jalankan(10, 6) { ms }; assertTrue("$ms $panjang", panjang <= 5) }
+    }
+
+    @Test fun antreanPendekBilaHpTidakSanggup() {
+        val d = 1_000_000_000L
+        val p = Penimbang()
+        assertEquals(0, p.lewatkan(1, 12, true, 0)); assertEquals(0, p.lewatkan(29 * d / 10, 12, true, 0)); assertFalse(p.kewalahan)
+        assertEquals(6, p.lewatkan(31 * d / 10, 12, true, 0)); assertTrue(p.kewalahan)
+        assertEquals(1, p.lewatkan(32 * d / 10, 3, false, 0)); assertEquals(0, p.lewatkan(33 * d / 10, 2, false, 0))
+        assertEquals(0, p.lewatkan(14 * d, 5, false, 0)); assertFalse(p.kewalahan)
+        // Isinya sudah basi: tidak perlu menunggu tiga detik. Kali kedua bertahan dua kali lebih lama
+        assertEquals(3, p.lewatkan(15 * d, 6, false, 8 * d / 10)); assertTrue(p.kewalahan)
+        p.lewatkan(34 * d, 2, false, 0); assertTrue(p.kewalahan)
+        p.lewatkan(36 * d, 2, false, 0); assertFalse(p.kewalahan)
+        // Antrean panjang yang sedang menyusut bukan tanda kewalahan
+        p.ulang(); p.lewatkan(1, 12, true, 0); p.lewatkan(3 * d / 2, 7, false, 0)
+        assertEquals(0, p.lewatkan(4 * d, 11, false, 0)); assertFalse(p.kewalahan)
+    }
+
+    @Test fun antreanDipendekkanDariYangTerlama() {
+        val k = KameraTiruan(); val dibuang = ArrayList<Int>()
+        val a = Antrean(4, { i: Int -> dibuang += i }, k::ambil)
+        for (i in 0..4) { k.kirim(i); a.isiUlang() }
+        assertTrue(a.perluDiisi)
+        assertEquals(2, a.sisakan(2)); assertEquals(listOf(0, 1), dibuang); assertEquals(1, a.isiUlang())
+        assertEquals(0, a.sisakan(3)); assertEquals(2, a.ambil())
+    }
+
+    @Test fun antreanAmanDipakaiDuaUtas() {
+        val datang = java.util.concurrent.LinkedBlockingQueue<Int>()
+        val a = Antrean<Int>(6, {}) { datang.poll() }
+        val pengambil = Thread { for (i in 0 until 20000) { datang += i; a.isiUlang() }; while (datang.isNotEmpty()) a.isiUlang() }
+        pengambil.start()
+        val hasil = ArrayList<Int>()
+        while (hasil.size < 20000) { val g = a.ambil() ?: continue; hasil += g; assertTrue(a.dipegang <= 6); a.kembali() }
+        pengambil.join()
+        assertEquals((0 until 20000).toList(), hasil)
+        assertEquals(0, a.dipegang)
+    }
+
+    @Test fun rincianMerangkumTiapDetik() {
+        var jam = 0L; var cpu = 0L
+        val b = ArrayList<String>()
+        val r = Rincian(70, { jam }, { cpu }) { b += it }
+        fun lewat(ms: Int) { jam += ms * 1_000_000L; cpu += 1_000_000L }
+        r.ukur("diabaikan") { lewat(5) } // tidak sedang mengolah bingkai
+        jam = 1_000_000_000L
+        for (i in 0 until 30) { val t = 1_000_000_000L + (i + 1) * 34_000_000L; r.mulai(); r.ukur("tunggu perekam") { lewat(if (i == 9) 80 else 20) }; r.ukur("gambar") { lewat(4) }; lewat(2); r.selesai(if (i == 10) 3 else 0); jam = maxOf(jam, t) }
+        assertEquals(listOf("satu gambar 86 ms (prosesor 3): tunggu perekam 80, gambar 4, lain 2, antre 0",
+            "30 gambar, rata 28 terlama 86 ms (prosesor 3): tunggu perekam 22, gambar 4, lain 2, antre 3"), b)
     }
 
     @Test fun iramaRekamanRata() {

@@ -27,7 +27,7 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
 
     @Synchronized fun isi() = baris.joinToString("\n") + if (terbuang > 0) "\n($terbuang baris lagi tidak dimuat)" else ""
 
-    private companion object { const val BATAS = 500 }
+    private companion object { const val BATAS = 700 }
 }
 
 /** Melaporkan lamanya pekerjaan tiap bingkai ke Android, supaya kecepatan prosesor dijaga selama utas ini masih dikejar waktu. */
