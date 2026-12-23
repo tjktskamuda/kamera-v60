@@ -80,6 +80,21 @@ class LogikaTest {
         assertEquals(1f, u.last(), 0.001f)
     }
 
+    @Test fun gambarYangHilangDiisiDenganJarakRata() {
+        val b = 1_000_000_000L / 30
+        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b, 30))              // tidak ada yang hilang
+        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b + 9_000_000, 30)) // hanya terlambat sedikit
+        assertEquals(listOf(6 * b), saatIsian(5 * b, 7 * b, 30))
+        assertEquals(4, saatIsian(0, 5 * b, 30).size)
+        assertEquals(emptyList<Long>(), saatIsian(0, 60 * b, 30))                 // terlalu lama untuk ditutupi
+        assertEquals(1, saatIsian(0, 2 * b / 2, 60).size)
+        // Pola yang terekam di V60 saat dua lensa berjalan bersamaan menjadi rata
+        val datang = listOf(0, 1, 3, 4, 6, 7, 14, 18, 23, 24).map { it * b }
+        val semua = (datang + datang.zipWithNext().flatMap { (x, y) -> saatIsian(x, y, 30) }).sorted()
+        assertEquals(25, semua.size)
+        assertTrue(semua.zipWithNext().all { (x, y) -> kotlin.math.abs(y - x - b) < 10 })
+    }
+
     @Test fun lensaDisejajarkan() {
         // Titik yang sama terlihat di (0,30; 0,60) pada cuplikan lensa baru dan (0,36; 0,57) pada cuplikan lama (y ke bawah)
         val l = Letak(0.05f * Cuplikan.L, -0.02f * Cuplikan.T, 1.02f)

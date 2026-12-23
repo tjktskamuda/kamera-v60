@@ -83,6 +83,7 @@ struct Bingkai {
     float lx = 1, ly = 1;  // luas yang benar-benar berisi gambar
     float sensor = 0.4f;   // setengah sisi pendek sensor, bertanda menurut arah baca
     float sensorAsli = 0.4f; // sebelum dikoreksi panjang fokusnya
+    float fokus = 1;       // koreksi panjang fokus yang sudah dikalikan ke semua luas di atas
     float sisi = -1;
     float ox = 0, oy = 0;  // geseran gambar yang tidak terbaca giroskop (penstabil lensa, langkah kaki)
     int lensa = 0;
@@ -195,6 +196,7 @@ struct Stabil {
         std::lock_guard<std::mutex> k(kunci);
         float s = 1 / skala[b.lensa & 15];
         b.sensorAsli = b.sensor;
+        b.fokus = s;
         b.hx *= s; b.hy *= s; b.lx *= s; b.ly *= s; b.sensor *= s;
         b.ox = sisaX; b.oy = sisaY;
         cincin[b.id % NB] = b;
@@ -322,6 +324,9 @@ struct Stabil {
         const Bingkai* pb = cari(id);
         if (!pb || !jumlah) return false;
         const Bingkai& b = *pb;
+        // Luas keluaran ikut koreksi fokus lensanya. Kalau tidak, ukuran gambar melompat setiap kali lensa berganti.
+        const float axAsli = ax, ayAsli = ay;
+        ax *= b.fokus; ay *= b.fokus;
         double t = b.t + geserWaktu, tj = t + (b.tampil - b.t);
         Q r = arah(t);
         if (cara == 0) { j.ada = false; isi(b, r, ax, ay, h); for (auto& m : h.m) m = matriks(Q{}); return true; }
@@ -381,7 +386,7 @@ struct Stabil {
                 d.id = -9; // tanpa tetangga
                 d.t += x - c->tampil;
                 d.tampil = x;
-                perlu[k + 2 * W] = butuh(d, j, horizon, depan - k / 30.0, ax, ay);
+                perlu[k + 2 * W] = butuh(d, j, horizon, depan - k / 30.0, axAsli * d.fokus, ayAsli * d.fokus);
             }
             ikut = 0;
             for (int k = -W; k <= W; k++) ikut += *std::max_element(perlu + k + W, perlu + k + 3 * W + 1);
@@ -638,7 +643,7 @@ struct Stabil {
         geserWaktu += (tau - geserWaktu) * std::min(1.0, dt / 1.5);
         if (syy < 0.01 || nilai < 0.95) return;
         float& s = skala[b.lensa & 15];
-        s = jepit(s * (1 + float((sxy[baik] / sxx[baik] - 1) * std::min(1.0, dt / 3))), 0.93f, 1.07f);
+        s = jepit(s * (1 + float((sxy[baik] / sxx[baik] - 1) * std::min(1.0, dt / 3))), 0.85f, 1.18f);
     }
 };
 
@@ -696,7 +701,7 @@ void stabil_balikkan(void* a, float* p) {
     p[0] = (gx / h.ax + 1) / 2;
     p[1] = (1 - gy / h.ay) / 2;
 }
-void stabil_ingat(void* a, int lensa, float jam, float skala) { Stabil& s = ((Alat*) a)->s; std::lock_guard<std::mutex> k(s.kunci); s.geserWaktu = jepit(jam, -20.f, 20.f) / 1000; s.skala[lensa & 15] = jepit(skala, 0.93f, 1.07f); }
+void stabil_ingat(void* a, int lensa, float jam, float skala) { Stabil& s = ((Alat*) a)->s; std::lock_guard<std::mutex> k(s.kunci); s.geserWaktu = jepit(jam, -20.f, 20.f) / 1000; s.skala[lensa & 15] = jepit(skala, 0.85f, 1.18f); }
 // {selisih jam (ms), kecocokan, skala fokus, geseran x, geseran y, sampel giroskop per detik}
 void stabil_keadaan(void* a, int lensa, float* k) {
     Stabil& s = ((Alat*) a)->s;

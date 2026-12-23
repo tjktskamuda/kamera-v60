@@ -120,6 +120,9 @@ class Gerak(ctx: Context, private val buku: BukuWarna) : SensorEventListener {
         for (l in dikenal) { IntiStabil.keadaan(inti, l, k); buku.tulis("stabil_$l", "${k[0]};${k[2]}") }
     }
 
+    /** Koreksi panjang fokus yang sudah dipelajari untuk lensa ini. */
+    fun fokus(lensa: Int): Float { if (!ada) return 1f; val k = FloatArray(6); IntiStabil.keadaan(inti, lensa, k); return k[2] }
+
     fun catatan(lensa: Int): String {
         val k = FloatArray(6)
         IntiStabil.keadaan(inti, lensa, k)
@@ -199,7 +202,10 @@ void main(){
  * Gambar satu lensa pada sebuah bingkai, masih di buffer kameranya. [bagianX], [bagianY] = bagian gambar yang ditempati penampung,
  * [geserX], [geserY] = pergeseran isinya, lihat [Sejajar].
  */
-class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi)
+class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi) {
+    /** Gambar yang sama pada zoom [r] kali lebih besar. */
+    fun untuk(r: Float) = Lapisan(gambar, matriks, bagianX / r, bagianY / r, geserX, geserY, alfa, koreksi)
+}
 
 /**
  * Menyimpan beberapa bingkai terakhir di GPU, lalu menggambarnya ulang dari arah kamera khayal yang halus.
@@ -226,7 +232,13 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         val sensor: Float, val sisi: Float, val lensa: Int, val kecil: ByteBuffer?, val cx: Float, val cy: Float, val ax: Float, val ay: Float,
         /** Bagian gambar lensa yang ditempati penampung, untuk memetakan ketukan. */
         val bagianX: Float, val bagianY: Float,
-    )
+        /** Luas yang berisi gambar, terlepas dari ukuran penampungnya. */
+        val batasX: Float, val batasY: Float,
+    ) {
+        /** Gambar yang sama, ditayangkan pada saat [tampil] dengan zoom [r] kali lebih besar. */
+        fun untuk(r: Float, tampil: Double) = Letak(waktu, tampil, sapuan, hx / r, hy / r, minOf(hx / r, batasX), minOf(hy / r, batasY),
+            sensor, sisi, lensa, null, cx, cy, ax / r, ay / r, bagianX / r, bagianY / r, batasX, batasY)
+    }
 
     private companion object { val SATUAN = FloatArray(16) { if (it % 5 == 0) 1f else 0f } }
 

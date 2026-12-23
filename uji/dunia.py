@@ -25,7 +25,7 @@ ed('Gl.kt',[('  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n
 hit='''
     /** Goyangan tangan buatan: sudut (tangen) ke kiri dan ke atas pada saat t. */
     private fun ujiSudut(ns: Long): Pair<Float, Float> { val t = ns / 1e9 % 1000.0; return (AMPX * kotlin.math.sin(2 * Math.PI * 0.55 * t)).toFloat() to (AMPY * kotlin.math.sin(2 * Math.PI * 0.8 * t + 1)).toFloat() }
-    private fun ujiDunia(m: Masukan) { val tele = m.lensa == "1"; val (y, x) = ujiSudut(m.waktu); val p = (if (tele) 0.376f * 1.02f else 0.752f) / m.zoom
+    private fun ujiDunia(m: Masukan) { val tele = m.lensa == "1"; val (y, x) = ujiSudut(m.waktu); val p = (if (tele) 0.376f * 1.02f else 0.752f / 1.07f) / m.zoom
         Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), if (tele) 1.35f else 1f) }
 '''
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
@@ -57,5 +57,8 @@ if stabil:
      ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
      (' }; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) } }; Thread.sleep(3)',1)])
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
+    ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
+    if 'isi' in sys.argv[1]:
+        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('isiHilang && macet < 0.5f','isiHilang',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
