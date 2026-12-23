@@ -55,6 +55,8 @@ Android tidak menyediakan penstabil video untuk lensa V60, jadi aplikasi ini mem
 
 Supaya 4K tetap 30 bingkai per detik, bingkai yang tertunda **tidak disalin**. `Tangkapan.kt` menahannya di buffer kamera, dan `cpp/gambar.cpp` memasangnya langsung sebagai tekstur GPU. Letak gambarnya dihitung per titik kisi, bukan per piksel, dan sisa goyangan diukur di utas lain tanpa membuat GPU menunggu. Bila rekaman tetap kehilangan bingkai, susunan yang lebih ringan dipakai untuk rekaman berikutnya. Jumlah bingkai yang hilang tertulis di bagian bawah Pengaturan.
 
+Gambar kamera diambil di **utas tersendiri** (`Penampung` di `Tangkapan.kt`, `Antrean` di `Logika.kt`). Android tidak mengantrekan aliran yang dibaca GPU: gambar yang belum diambil saat gambar berikutnya datang akan ditimpa. Dulu pengambilannya dikerjakan utas gambar, jadi setiap kali utas itu tertahan lebih dari 33 ms (misalnya saat lensa lain dibuka), gambar yang sudah dipotret ikut hilang. Sekarang gambarnya menunggu di antrean sampai hampir 0,4 detik. Bila antrean itu penuh terus, HP memang tidak sanggup, dan antreannya dipendekkan supaya layar tidak tertinggal (`Penimbang`). Di luar rekaman, layar selalu memakai gambar terbaru.
+
 Gambar yang tetap dilewatkan kamera **diisi**: dibuatkan gantinya dari gambar terdekat, dilihat dari arah kamera khayal dan zoom pada saat yang hilang itu (`isi` di `MesinGambar.kt`). Tiap bingkai rekaman mendapat tempat berjarak rata (`Irama` di `Logika.kt`), juga saat lensa berganti. Gerakan kamera jadi tetap mengalir, tetapi benda yang bergerak sendiri tetap maju dua langkah sekaligus. Jumlah yang hilang dan yang diisi ditulis di bagian bawah Pengaturan. Isian ini dimatikan selama Uji kelancaran.
 
 Kamera khayal menempuh jalurnya dalam langkah kecil, delapan kali per bingkai. Kalau hanya sekali per bingkai, saat HP menoleh cepat ia bergantian diam lalu melompat, dan video terlihat patah-patah walau tidak ada gambar yang hilang. `uji_menoleh` di `alat/uji_stabil.py` menjaga hal ini.
@@ -69,9 +71,9 @@ Penstabil optik (OIS) dimatikan selama penstabil ini bekerja, supaya goyangan ti
 
 **Uji kelancaran** (Pengaturan, saat di mode Video) mencoba beberapa cara menyusun kamera, GPU, dan perekam selama sekitar dua menit, menghitung gambar yang hilang dari berkas hasilnya, lalu menyimpan yang paling lancar. Hasilnya berlaku untuk lensa yang sedang dipakai saja, karena kesanggupan tiap lensa berbeda. Telefoto pada 4K mulai dari aliran 16:9, karena aliran 4:3-nya kehilangan sepertiga gambar. Daftar caranya ada di `UjiLancar.kt`. Baris pertamanya mengukur kamera tanpa beban apa pun, jadi terlihat apakah gambar hilang di kamera, di GPU, atau di perekam.
 
-Pembacaan gambar kecil dari GPU (untuk warna, letak, dan sisa goyangan) tidak pernah ditunggu di utas gambar. Kalau utas itu tertahan, kamera kehabisan buffer dan melewatkan gambar.
+Pembacaan gambar kecil dari GPU (untuk warna, letak, dan sisa goyangan) tidak pernah ditunggu di utas gambar. Utas yang tertahan terlalu lama tetap bisa membuat antreannya penuh.
 
-**Catatan rekaman** (Pengaturan, setelah merekam) memuat setiap gambar yang hilang beserta keadaannya, tahap pergantian lensa, dan saat utas gambar tertahan (`BukuRekam.kt`). Isinya hanya angka, tanpa gambar atau suara. Cara membacanya: "dipotret 0" berarti kamera tidak memotret sama sekali, sedangkan "dipotret 1" atau lebih berarti gambarnya sempat dipotret tetapi tidak sampai.
+**Catatan rekaman** (Pengaturan, setelah merekam) memuat setiap gambar yang hilang beserta keadaannya, tahap pergantian lensa, dan ringkasan per detik ke mana waktu utas gambar habis (`BukuRekam.kt`, `Rincian` di `Logika.kt`). Isinya hanya angka, tanpa gambar atau suara. Cara membacanya: "dipotret 0" berarti kamera tidak memotret sama sekali, sedangkan "dipotret 1" atau lebih berarti gambarnya sempat dipotret tetapi tidak sampai. Pada ringkasannya, "tunggu perekam" adalah lama menunggu perekam menyediakan tempat, "prosesor" adalah waktu yang benar-benar dipakai menghitung, dan "antre" adalah gambar yang sedang menunggu diolah.
 
 Uji: `python3 alat/uji_stabil.py`.
 
