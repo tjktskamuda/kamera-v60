@@ -557,6 +557,10 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     var derau: (GambarKamera) -> Float = { 0f }
     /** Banyaknya gambar tetangga yang boleh ikut dicampur; dikurangi bila GPU-nya kewalahan. */
     var campur = CAMPUR
+    private var dicampur = 0
+    private var direkam = 0
+    /** Rata-rata banyaknya gambar tetangga yang benar-benar dicampur ke tiap bingkai rekaman, untuk catatan. */
+    val campurRata get() = if (direkam == 0) 0f else dicampur.toFloat() / direkam
 
     /** Gambar bingkai terakhir ke layar. [r] = berapa kali lebih besar zoomnya sekarang dibanding saat bingkai itu diterima. */
     fun gambarLayar(lebar: Int, tinggi: Int, filter: Filter, kuat: Float, waktu: Float, r: Float = 1f) {
@@ -590,7 +594,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     // ---- Rekaman ----
 
-    fun mulaiRekam() { merekam = true; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
+    fun mulaiRekam() { merekam = true; dicampur = 0; direkam = 0; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
 
     /** Satu bingkai yang siap direkam. [lapisan] null bila bingkainya berupa salinan, yang hanya bisa digambar lewat [gambar]. */
     inner class Siap(private val slot: Slot, val waktu: Long, val h: FloatArray, /** Dari kamera depan, jadi cerminnya berlaku. */ val depan: Boolean, val tetangga: List<Tetangga> = emptyList()) {
@@ -638,6 +642,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             if (!ada) netral(l)
             val h = hasil.copyOf()
             val b = Siap(s, s.waktu, h, l.sisi > 0f, if (ada) tetangga(s, h) else emptyList())
+            direkam++; dicampur += b.tetangga.size
             s.dikirim = kirim(b)
             if (!s.dikirim) b.lepasTetangga()
             antre.removeFirst()

@@ -451,8 +451,17 @@ fun jangkauanRedam(perbesaran: Float) = 1f + 0.6f * ((perbesaran - 1.3f) / 0.9f)
 /** Layar lebih kecil daripada gambar kameranya, jadi satu titiknya mewakili beberapa titik gambar. */
 fun jangkauanLayar(perbesaran: Float) = (0.9f / perbesaran.coerceAtLeast(0.1f)).coerceIn(1f, 3f)
 
+/** Banyaknya gambar tetangga yang paling banyak dicampur, lihat VERTEX_CAMPUR. */
+const val CAMPUR = 4
+
 /** Mulai bintik sebesar ini (kira-kira ISO 300) beberapa gambar dicampur; di bawahnya satu gambar sudah cukup bersih. */
 const val BINTIK_CAMPUR = 0.014f
+
+/**
+ * Banyaknya gambar tetangga yang dicampur saat mulai merekam. 4K empat kali lebih berat daripada 1080p dan bintiknya empat kali
+ * lebih kecil di layar, jadi dua sudah cukup.
+ */
+fun campurAwal(lebar: Int, tinggi: Int, fps: Int) = if (lebar.toLong() * tinggi * fps > 150_000_000L) CAMPUR / 2 else CAMPUR
 
 /**
  * Berapa gambar tetangga yang masih sanggup dicampur GPU, dinilai sekali-sekali selama merekam. Hanya boleh turun, supaya bintiknya

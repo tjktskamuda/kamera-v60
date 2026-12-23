@@ -160,6 +160,12 @@ class LogikaTest {
         for (s in listOf(null, "", "1;2", "NaN;0;1", aneh.tulis())) assertEquals(null, Sejajar.baca(s))
     }
 
+    @Test fun campuran4KDimulaiLebihSedikit() {
+        assertEquals(4, campurAwal(1080, 1920, 60))
+        assertEquals(2, campurAwal(2160, 3840, 24))
+        assertEquals(2, campurAwal(3840, 2160, 30))
+    }
+
     @Test fun campuranDikurangiHanyaBilaGpuBerat() {
         assertEquals(4, campurSanggup(4, 11f, 30, 0))
         assertEquals(4, campurSanggup(4, 11f, 30, 20))   // antrean karena perekam tertahan, bukan karena GPU

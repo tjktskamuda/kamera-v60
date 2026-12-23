@@ -55,9 +55,6 @@ void main(){
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
-/** Banyaknya gambar tetangga yang paling banyak dicampur, lihat [VERTEX_CAMPUR]. */
-const val CAMPUR = 4
-
 /**
  * Sama dengan [VERTEX_STABIL], ditambah letak titik yang sama pada [CAMPUR] gambar tetangga. Tiap tetangga punya matriksnya sendiri,
  * karena HP sudah bergerak sedikit saat ia dipotret.
