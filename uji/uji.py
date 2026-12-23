@@ -43,6 +43,11 @@ def rekamlayar(n,aksi,dur=9):
 def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
 if MODE.startswith('hadang'):
     s(f'am force-stop {A}'); s(f'am start -W -n {A}/.UjiActivity'); time.sleep(50); print(s('logcat -d -s UjiHadang'))
+elif MODE=='ikon':
+    s('input keyevent 3'); time.sleep(3); s('input swipe 540 1900 540 300 300'); time.sleep(4); foto('02-daftar-aplikasi')
+    s('input keyevent 4'); time.sleep(1); s('input keyevent 187'); time.sleep(4); foto('03-aplikasi-terakhir'); s('input keyevent 3')
+    s(f'am force-stop {A}'); time.sleep(2); p=subprocess.Popen(['adb','shell','screenrecord --time-limit 6 /sdcard/buka.mp4']); time.sleep(1.5); s(f'am start -n {A}/.MainActivity'); p.wait(timeout=40); sh('pull','/sdcard/buka.mp4',f'{O}/04-buka.mp4')
+    s(f'am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:{A}'); time.sleep(5); foto('05-info-aplikasi')
 elif MODE=='gaya':
     F='Gaya dan filter warna'
     ketuk(F,3); foto('01-panel'); ketuk('Gaya Cozy',2); foto('02-cozy'); b=cari('Tone dan Color'); print('kotak',b)
