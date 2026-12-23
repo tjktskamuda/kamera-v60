@@ -56,7 +56,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         /** Lensa ini tampil lewat aliran kecilnya dulu, dan gambar penuhnya sudah boleh diterima. */
         var lewatKecil = intip != null
         var bolehPenuh = !lewatKecil
-        /** Kameranya sudah terbuka dan tersusun sebelum diminta, lihat [siaga]. */
+        /** Kameranya sudah terbuka dan tersusun sebelum diminta, lihat [lensaSiaga]. */
         var dariSiaga = false
         /** Nada aliran kecilnya dibanding aliran penuhnya; null = belum diketahui. */
         var nada: Nada? = null
@@ -625,7 +625,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     // ---- Lensa siaga ----
 
     /** Lensa yang kameranya tetap terbuka tetapi sedang tidak mengirim gambar, sehingga bisa tampil lagi seketika. */
-    private var siaga: Masukan? = null
+    private var lensaSiaga: Masukan? = null
     /** Lensa yang akan siaga begitu gambarnya selesai memudar. */
     private var akanSiaga: Masukan? = null
 
@@ -639,16 +639,16 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     private fun parkir(m: Masukan) {
         if (akanSiaga === m) akanSiaga = null
-        siaga?.takeIf { it !== m }?.let(::hapus)
+        lensaSiaga?.takeIf { it !== m }?.let(::hapus)
         if (nadaDitunggu === m) nadaDitunggu = null
         m.gambar?.let(pengembalian::lepas)
         m.ulang()
         m.penampung?.buang()
         m.intip?.buang()
-        siaga = m
+        lensaSiaga = m
         pengembalian.tandai()
         // Belasan gambar 4K memakan ratusan MB. Dikembalikan setelah yang masih ditahan penstabil selesai dipakai.
-        h.postDelayed({ if (siaga === m) m.penampung?.kosongkan() }, 700)
+        h.postDelayed({ if (lensaSiaga === m) m.penampung?.kosongkan() }, 700)
     }
 
     /** Lensa ini tidak dipakai lagi. Yang akan siaga disimpan, bukan dibuang. */
@@ -658,10 +658,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     fun masukanSiaga(lebar: Int, tinggi: Int, dasar: Float, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, untukVideo: Boolean, kecil: Size?): Pair<Surface, Surface?> {
         var hasil: Pair<Surface, Surface?>? = null
         tunggu {
-            siaga?.let(::hapus)
+            lensaSiaga?.let(::hapus)
             val m = buatMasukan(lebar, tinggi, dasar, true, lensa, patokan, awal, pandang, tahan, untukVideo, kecil)
             m.dariSiaga = true
-            siaga = m
+            lensaSiaga = m
             hasil = m.surface to m.intip?.surface
         }
         return hasil ?: throw Terlambat()
@@ -672,8 +672,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var bisa = false
         tunggu {
             bersiapGanti(true, tahan)
-            val m = siaga?.takeIf { it.surface === s } ?: return@tunggu
-            siaga = null
+            val m = lensaSiaga?.takeIf { it.surface === s } ?: return@tunggu
+            lensaSiaga = null
             m.penampung?.lupakan()
             m.intip?.lupakan()
             buku.tulis("bangunkan lensa ${m.lensa}")
@@ -684,7 +684,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /** Kamera lensa siaga akan ditutup. */
-    fun lepasLensaSiaga() { h.post { siaga?.let { pensiun += it }; siaga = null; akanSiaga = null } }
+    fun lepasLensaSiaga() { h.post { lensaSiaga?.let { pensiun += it }; lensaSiaga = null; akanSiaga = null } }
 
     /** Utas GPU tidak sempat menyiapkan permukaan. */
     class Terlambat : RuntimeException("Utas GPU sibuk")
@@ -843,7 +843,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (n in 2..fps) {
                 hilang += n - 1
                 buku.tulis("L${m.lensa} hilang ${n - 1}, dipotret ${dipotret(m.lensa, stempelLalu, m.stempel)}, pegang ${m.sumber?.dipegang}/${m.sumber?.maks}, antre ${m.sumber?.menunggu}, diolah ${(m.tiba - m.datang) / 1_000_000} ms sesudah datang, rana ${"%.1f".format(java.util.Locale.ROOT, catatan(m.lensa).pajanan / 1e6)} ms" +
-                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else siaga?.let { ", L${it.lensa} siaga" } ?: ""))
+                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else lensaSiaga?.let { ", L${it.lensa} siaga" } ?: ""))
             }
             // Sekitar pergantian lensa kameranya memang berat; itu bukan ukuran kesanggupan lensa ini
             if (calon == null && baru == null && SystemClock.elapsedRealtime() - m.sendiri > 3000)
@@ -866,7 +866,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun bingkai(m: Masukan) {
         if (m !== baru && m !== kini && m !== calon) {
             m.sumber?.buang()
-            if (m === siaga) { egl.pakaiKosong(); m.st?.updateTexImage() } // supaya sisa ini tidak muncul saat lensanya dibangunkan
+            if (m === lensaSiaga) { egl.pakaiKosong(); m.st?.updateTexImage() } // supaya sisa ini tidak muncul saat lensanya dibangunkan
             return
         }
         if (fpsHitung > 0) rincian.mulai()
@@ -1645,7 +1645,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 penstabil?.kosongkan()
                 penstabil?.tutup()
                 buangSiaga()
-                (listOfNotNull(baru, calon, kini, siaga) + pensiun).forEach(::hapus)
+                (listOfNotNull(baru, calon, kini, lensaSiaga) + pensiun).forEach(::hapus)
                 pengembalian.tandai()
                 pengembalian.kembalikan(200_000_000L)
                 for (k in listOf(kirimAcuan, kirimBaru)) if (k.isInitialized()) k.value.tutup()
