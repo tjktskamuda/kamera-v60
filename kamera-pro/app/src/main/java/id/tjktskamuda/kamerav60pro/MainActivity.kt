@@ -705,6 +705,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
         kamera.siapMerekam()
+        pemanas?.cukup = true
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
         merekam = true
@@ -760,6 +761,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var siaga: Siaga? = null
     private var siagaDitolak: BentukRekam? = null
     private var catatanSiaga = ""
+    @Volatile private var pemanas: Egl.Pemanas? = null
 
     private val aturSiaga: Runnable = Runnable {
         if (merekam || ujian != null) return@Runnable // dijadwalkan lagi setelah selesai
@@ -788,8 +790,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             IntiGambar.siapkanBak(alat.permukaan)
             val bak = SystemClock.elapsedRealtime()
             val panas = mesin.panaskan(alat.permukaan)
-            panas?.join(1500)
-            if (panas?.isAlive == true) { // perekamnya tidak membuang gambar yang terlalu dini
+            pemanas = panas
+            var ke = -1
+            while (panas != null && panas.isAlive && panas.ke > ke) { ke = panas.ke; panas.join(1000) }
+            pemanas = null
+            if (panas != null && panas.isAlive) { // perekamnya tidak membuang gambar yang terlalu dini
                 siagaDitolak = ingin
                 alat.batal() // melepaskan utas yang tertahan
                 panas.join(1000)
@@ -798,7 +803,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 return
             }
             siaga = Siaga(ingin, alat)
-            catatanSiaga = "bak ${bak - mula} ms, pemanasan ${SystemClock.elapsedRealtime() - bak} ms"
+            catatanSiaga = "bak ${bak - mula} ms, ${panas?.ke} gambar ${SystemClock.elapsedRealtime() - bak} ms"
             Log.i("KameraPro", "Perekam siaga: $catatanSiaga")
         } catch (e: Exception) {
             Log.w("KameraPro", "Menyiagakan perekam", e)

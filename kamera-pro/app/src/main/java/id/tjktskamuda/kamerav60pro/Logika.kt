@@ -163,8 +163,14 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
 
     fun menuju(k: Sejajar, t: Float) = Sejajar(x + (k.x - x) * t, y + (k.y - y) * t, skala + (k.skala - skala) * t)
     fun jarak(k: Sejajar) = maxOf(abs(x - k.x), abs(y - k.y), abs(skala - k.skala) / 2)
+    /** Masih mungkin untuk dua lensa di HP yang sama; di luar itu ukurannya pasti keliru. */
+    val wajar get() = abs(x) < 0.06f && abs(y) < 0.06f && abs(skala - 1f) < 0.1f
+    fun tulis() = "$x;$y;$skala"
 
-    companion object { val PAS = Sejajar(0f, 0f, 1f) }
+    companion object {
+        val PAS = Sejajar(0f, 0f, 1f)
+        fun baca(s: String?): Sejajar? = s?.split(';')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 && it.all(Float::isFinite) }?.let { Sejajar(it[0], it[1], it[2]) }?.takeIf { it.wajar }
+    }
 }
 
 /**
@@ -219,7 +225,7 @@ fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, 
     Sejajar(letak.x / Cuplikan.L * bagianX + gerak.first, -letak.y / Cuplikan.T * bagianY + gerak.second, letak.skala)
 
 /** Dua ukuran letak berturut-turut sepakat, dan selisihnya masih masuk akal untuk dua lensa di HP yang sama. */
-fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && listOf(lalu, ini).all { abs(it.x) < 0.06f && abs(it.y) < 0.06f && abs(it.skala - 1f) < 0.1f }
+fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && lalu.wajar && ini.wajar
 
 /**
  * Irama rekaman: tiap bingkai mendapat tempat berjarak rata (nanodetik), walau kamera melewatkan gambar atau lensanya berganti

@@ -41,7 +41,7 @@ object IntiStabil {
 }
 
 /** Membaca giroskop dan akselerometer selama mode video, lalu meneruskannya ke [IntiStabil]. */
-class Gerak(ctx: Context, private val buku: BukuWarna) : SensorEventListener {
+class Gerak(ctx: Context, val buku: BukuWarna) : SensorEventListener {
     private val pengelola = ctx.getSystemService(SensorManager::class.java)
     private val giroskop = pengelola?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val percepatan = pengelola?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)

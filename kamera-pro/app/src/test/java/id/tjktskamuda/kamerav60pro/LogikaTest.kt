@@ -139,6 +139,8 @@ class LogikaTest {
         assertFalse(layakDiingat(Sejajar(0.02f, 0.01f, 1.16f), Sejajar(0.02f, 0.01f, 1.16f))) // batas pencarian, bukan jawaban
         val aneh = Sejajar(-0.087f, 0.022f, 0.885f)                         // pernah terukur di emulator
         assertFalse(layakDiingat(aneh, aneh))
+        assertEquals(0f, a.jarak(checkNotNull(Sejajar.baca(a.tulis()))), 0f)
+        for (s in listOf(null, "", "1;2", "NaN;0;1", aneh.tulis())) assertEquals(null, Sejajar.baca(s))
     }
 
     @Test fun goyanganDikenali() {
