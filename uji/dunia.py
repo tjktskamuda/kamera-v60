@@ -105,3 +105,6 @@ if 'macet' in sys.argv[1]:
 # versi lama belum mencatat lamanya sejak lensa diminta
 if 'ms sejak diminta' not in open(J+'MesinGambar.kt').read() and '", tanpa lebur"}"); tergantikan' in open(J+'MesinGambar.kt').read():
     ed('MesinGambar.kt',[('", tanpa lebur"}"); tergantikan','", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan',1)])
+
+# Gambar penuh pertama di emulator bisa butuh lebih dari 2,5 detik; di V60 0,3 detik
+if 'cepat' not in sys.argv[1]: ed('Kamera.kt',[('            aktif = null\n            proses()\n        }, 2500)','            aktif = null\n            proses()\n        }, 8000)',1)])

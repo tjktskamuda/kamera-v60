@@ -364,7 +364,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * tujuh sampai delapan gambar per detik. Kamera yang terbuka tetapi diam hampir tidak membebani. Jadi lensa yang baru ditinggalkan
      * tidak ditutup: kembali kepadanya cukup dengan memintanya mengirim gambar lagi. Paling banyak satu lensa yang siaga.
      */
-    private var siaga: Lama? = null
+    @Volatile private var siaga: Lama? = null
+    val keadaanSiaga get() = siaga?.let { "L${it.konfig.lensa.id} siaga" } ?: "tanpa lensa siaga"
     /** Susunan lensa belakang lainnya dengan pengaturan saat ini. Siaga hanya berguna bila cocok dengan salah satunya. */
     private var tetangga: List<Konfig> = emptyList()
     /** Lensa yang sedang dibuka untuk siaga. */
@@ -400,7 +401,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     }
 
     /** Pengaturannya sudah berubah (mode, ukuran video, penstabil): lensa siaganya tidak bisa dipakai lagi. */
-    private fun rapikanSiaga(diminta: Konfig?) { siaga?.let { l -> if ((tetangga + listOfNotNull(diminta)).none { it.setara(l.konfig) }) tutupSiaga() } }
+    private fun rapikanSiaga(diminta: Konfig?) { siaga?.let { l -> if ((tetangga + listOfNotNull(diminta)).none { it.setara(l.konfig) }) { mesin.buku.tulis("susunan berubah, L${l.konfig.lensa.id} tidak bisa siaga"); tutupSiaga() } } }
 
     /** Pakai lagi lensa yang siaga. Lensa yang sedang tampil tetap berjalan sampai gambarnya datang, seperti pada [tumpuk]. */
     private fun bangunkan(p: CameraDevice, t: Konfig): Boolean {
