@@ -713,7 +713,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * mendapatkannya, karena ia akan dibangunkan dengan cara yang sama setelah siaga.
      */
     private fun ukuranKecil(t: Konfig, ukuran: Size): Size? =
-        if (t.video != null && !t.lensa.depan && t.perekam == null && t.tahan > 1 && ukuran.width >= BERAT && buku.baca(kunciIntip(t.lensa)) != "tidak") t.lensa.ukuranIntip(ukuran, t.video.fps) else null
+        if (t.video != null && !t.lensa.depan && t.perekam == null && t.tahan > 1 && ukuran.width >= BERAT && curigaIntip != t && buku.baca(kunciIntip(t.lensa)) != "tidak") t.lensa.ukuranIntip(ukuran, t.video.fps) else null
 
     private fun keluaran(t: Konfig, s: Surface, intip: Surface?): ArrayList<OutputConfiguration> {
         val keluaran = arrayListOf(OutputConfiguration(s).apply {
@@ -776,6 +776,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                         terlambat = 0
                         if (perangkat !== c) return
                         mesin.buku.tulis("L${t.lensa.id} tersusun")
+                        if (curigaIntip == t) { Log.w(TAG, "Lensa ${t.lensa.id} menolak aliran kecil"); buku.tulis(kunciIntip(t.lensa), "tidak") }
+                        curigaIntip = null
                         sesi = x
                         aktif = t
                         susunanAktif = t
@@ -809,11 +811,11 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         }
     }
 
-    /** Bila susunan yang ditolak memakai aliran kecil, jangan memakainya lagi untuk lensa ini. */
+    /** Susunan yang ditolak dicoba lagi tanpa aliran kecil. Baru bila itu berhasil, terbukti aliran kecilnya yang tidak disukai lensa ini. */
+    private var curigaIntip: Konfig? = null
     private fun tanpaIntip(t: Konfig): Boolean {
-        if (permukaanIntip == null) return false
-        Log.w(TAG, "Lensa ${t.lensa.id} menolak aliran kecil")
-        buku.tulis(kunciIntip(t.lensa), "tidak")
+        if (permukaanIntip == null) { curigaIntip = null; return false }
+        curigaIntip = t
         return true
     }
 
