@@ -384,8 +384,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         val id = (terakhir ?: return).id
         val b = bacaan.firstOrNull { it.bebas } ?: return
         b.bebas = false
-        val terkirim = kirimKecil.value.kirim(b.isi, {
-            try { pengukur.execute { try { IntiStabil.ukur(gerak.inti, id, b.isi, cx, cy) } finally { b.bebas = true } } }
+        val terkirim = kirimKecil.value.kirim(b.isi, { ada ->
+            if (!ada) b.bebas = true
+            else try { pengukur.execute { try { IntiStabil.ukur(gerak.inti, id, b.isi, cx, cy) } finally { b.bebas = true } } }
             catch (e: RejectedExecutionException) { b.bebas = true } // penstabil sudah ditutup
         }) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.LAYAR) }
         if (!terkirim) b.bebas = true

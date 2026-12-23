@@ -1,5 +1,6 @@
 import subprocess, time, re, sys, os, xml.etree.ElementTree as ET
 A='id.tjktskamuda.kamerav60pro'; O=sys.argv[1]; os.makedirs(O,exist_ok=True); MODE=sys.argv[2]
+print('CPU',[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][:1])
 def sh(*a,t=60): 
     try: return subprocess.run(['adb',*a],capture_output=True,timeout=t).stdout
     except Exception as e: print('ERR',a,e); return b''

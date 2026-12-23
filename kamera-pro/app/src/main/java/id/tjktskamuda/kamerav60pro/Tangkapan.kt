@@ -88,7 +88,10 @@ class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean,
     /** Lamanya gambar terlama sudah menunggu diolah (nanodetik). */
     val umurAntrean get() = antrean.terlama()?.let { System.nanoTime() - it.saat } ?: 0L
 
-    private fun isiUlang() { if (antrean.isiUlang() > 0) pompa.bangunkan() }
+    /** Sudah ada gambar yang dikirim kamera ke sini. */
+    @Volatile var pernahDatang = false
+        private set
+    private fun isiUlang() { if (antrean.isiUlang() > 0) { pernahDatang = true; pompa.bangunkan() } }
 
     /** Gambar berikutnya menurut urutan datang, atau null bila belum ada. */
     fun ambil(): GambarKamera? {

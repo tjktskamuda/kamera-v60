@@ -45,15 +45,15 @@ KIRIM='''
         val acuan = java.nio.ByteBuffer.allocateDirect(l * t * 4); val kanvas = KanvasBitmap(l, t)
         val baca = Handler(HandlerThread("baca").apply { start() }.looper); val kirim = KanvasKirim(egl, l, t, baca)
         val hasil = java.util.Collections.synchronizedList(ArrayList<Int>()); val isi = List(3) { java.nio.ByteBuffer.allocateDirect(l * t * 4) }
-        val bebas = java.util.concurrent.ConcurrentLinkedQueue(isi); var dikirim = 0; var ditolak = 0; var beda = 0; var terlama = 0L
+        val bebas = java.util.concurrent.ConcurrentLinkedQueue(isi); var dikirim = 0; var ditolak = 0; var beda = 0; var tidak = 0; var terlama = 0L
         for (i in 0 until 60) { val k = 0.4f + 0.01f * i
             egl.pakaiKosong(); kanvas.baca(acuan) { gambar(Arah.BITMAP, k) }; val harap = ByteArray(l * t * 4); acuan.position(0); acuan.get(harap)
             val ke = bebas.poll() ?: run { Thread.sleep(40); bebas.poll() }; if (ke == null) { ditolak++; continue }
             val w = System.nanoTime()
-            val ya = kirim.kirim(ke, { var n = 0; for (j in harap.indices) if (kotlin.math.abs((ke.get(j).toInt() and 255) - (harap[j].toInt() and 255)) > 2) n++; if (n > 20) synchronized(hasil) { beda++ }; hasil += i; bebas += ke }) { gambar(Arah.LAYAR, k) }
+            val ya = kirim.kirim(ke, { ada -> if (!ada) tidak++; var n = 0; for (j in harap.indices) if (kotlin.math.abs((ke.get(j).toInt() and 255) - (harap[j].toInt() and 255)) > 2) n++; if (ada && n > 20) synchronized(hasil) { beda++ }; if (ada) hasil += i; bebas += ke }) { gambar(Arah.LAYAR, k) }
             terlama = maxOf(terlama, System.nanoTime() - w); if (ya) dikirim++ else { ditolak++; bebas += ke } }
-        egl.pakaiKosong(); Thread.sleep(1500)
-        Log.i("UjiHadang", "KanvasKirim: dikirim $dikirim ditolak $ditolak kembali ${hasil.size} urut ${hasil == hasil.sorted()} isi berbeda $beda terlama ${terlama / 1000000} ms")
+        egl.pakaiKosong(); Thread.sleep(6000)
+        Log.i("UjiHadang", "KanvasKirim: dikirim $dikirim ditolak $ditolak kembali ${hasil.size} hilang $tidak urut ${hasil == hasil.sorted()} isi berbeda $beda terlama ${terlama / 1000000} ms")
         kirim.tutup(); kanvas.hapus()'''
 t=t.replace('UJIKIRIM',KIRIM if 'class KanvasKirim' in open(J+'Gl.kt').read() else '')
 open(J+'UjiActivity.kt','w').write(t.replace('UTAS','Pompa(h)' if 'class Pompa' in open(J+'Tangkapan.kt').read() else 'h'))

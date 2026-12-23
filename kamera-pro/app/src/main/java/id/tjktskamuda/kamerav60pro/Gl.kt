@@ -366,7 +366,7 @@ class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tin
  * dikirim seperti ke layar, dan yang menunggu GPU adalah utas [baca].
  */
 class KanvasKirim(private val egl: Egl, val lebar: Int, val tinggi: Int, baca: Handler) {
-    private class Pesanan(val nomor: Long, val ke: ByteBuffer, val selesai: () -> Unit)
+    private class Pesanan(val nomor: Long, val ke: ByteBuffer, val saat: Long, val selesai: (Boolean) -> Unit)
     @SuppressLint("WrongConstant")
     private val pembaca = ImageReader.newInstance(lebar, tinggi, PixelFormat.RGBA_8888, MAKS + 1)
     private val permukaan: EGLSurface? = egl.permukaan(pembaca.surface)
@@ -377,28 +377,40 @@ class KanvasKirim(private val egl: Egl, val lebar: Int, val tinggi: Int, baca: H
 
     /**
      * [lukis] menggambar tegak (Arah.LAYAR). Isinya disalin ke [ke] sebagai RGBA rapat, baris pertama = atas, lalu [selesai] dipanggil
-     * di utas pembaca, urut menurut pesanannya. False bila masih terlalu banyak yang antre. Permukaan yang sedang dipakai ikut berganti.
+     * dengan true, urut menurut pesanannya, dari utas pembaca. Pesanan yang gambarnya tidak pernah sampai diberi tahu dengan false.
+     * Mengembalikan false bila masih terlalu banyak yang antre. Permukaan yang sedang dipakai ikut berganti.
      */
-    fun kirim(ke: ByteBuffer, selesai: () -> Unit, lukis: () -> Unit): Boolean {
-        if (permukaan == null || pesanan.size >= MAKS || !egl.pakai(permukaan)) return false
+    fun kirim(ke: ByteBuffer, selesai: (Boolean) -> Unit, lukis: () -> Unit): Boolean {
+        if (permukaan == null) return false
+        val kini = System.nanoTime()
+        if (pesanan.size >= MAKS) while (true) { val p = pesanan.peek() ?: break; if (kini - p.saat < 1_000_000_000L) break; if (pesanan.remove(p)) p.selesai(false) }
+        if (pesanan.size >= MAKS || !egl.pakai(permukaan)) return false
         lukis()
-        val p = Pesanan(++nomor, ke, selesai)
+        val p = Pesanan(++nomor, ke, kini, selesai)
         pesanan += p
         egl.waktu(permukaan, p.nomor)
-        return egl.tampilkan(permukaan).also { if (!it) pesanan -= p }
+        return egl.tampilkan(permukaan).also { if (!it) pesanan.remove(p) }
     }
 
     private fun terima() {
         while (true) {
             val i = try { pembaca.acquireNextImage() } catch (e: IllegalStateException) { null } ?: return
+            val nomor = i.timestamp
             var cocok: Pesanan? = null
+            var utuh = false
             try {
-                while (true) { val p = pesanan.peek() ?: break; if (p.nomor > i.timestamp) break; if (p.nomor == i.timestamp) { cocok = p; break }; pesanan.poll() }
-                cocok?.let { salin(i.planes[0], it.ke) }
+                while (true) {
+                    val p = pesanan.peek() ?: break
+                    if (p.nomor > nomor) break
+                    if (!pesanan.remove(p)) continue
+                    if (p.nomor == nomor) { cocok = p; break }
+                    p.selesai(false)
+                }
+                cocok?.let { salin(i.planes[0], it.ke); utuh = true }
             } catch (e: RuntimeException) {
                 Log.w("KameraPro", "Membaca gambar kecil", e)
             } finally { i.close() }
-            if (cocok != null) { pesanan.poll(); cocok.selesai() }
+            cocok?.selesai?.invoke(utuh)
         }
     }
 

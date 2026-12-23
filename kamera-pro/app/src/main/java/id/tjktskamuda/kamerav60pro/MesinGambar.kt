@@ -122,7 +122,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         fun lepasKilas() { kilas?.hapus(); kilas = null; lebur = 0L }
     }
 
-    private var baru: Masukan? = null  // menunggu bingkai pertama
+    @Volatile private var baru: Masukan? = null  // menunggu bingkai pertama
     @Volatile private var calon: Masukan? = null // sudah hidup, sedang dilebur masuk
     private var kini: Masukan? = null  // yang tampil
     private var pudar = 0f
@@ -328,13 +328,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /**
      * Baca bagian tengah gambar yang tampak pada [zoom], tanpa filter dan tanpa koreksi, ke [ke]. [selesai] dipanggil di utas gambar
-     * setelah isinya siap. False bila tidak bisa dikirim sekarang.
+     * setelah isinya siap, atau dengan false bila gambarnya tidak pernah sampai. Mengembalikan false bila tidak bisa dikirim sekarang.
      */
-    private fun cuplik(m: Masukan, zoom: Float, ke: ByteBuffer, selesai: (() -> Unit)?): Boolean {
+    private fun cuplik(m: Masukan, zoom: Float, ke: ByteBuffer, selesai: ((Boolean) -> Unit)?): Boolean {
         val k = kirimCuplik.value
         val z = bagianTampil(m.besar, zoom)
         val (pl, pt) = potongan(m.rasio, k.lebar.toFloat() / k.tinggi)
-        return k.kirim(ke, { selesai?.let { h.post(it) } }) {
+        return k.kirim(ke, { ada -> selesai?.let { h.post { it(ada) } } }) {
             pelukis.gambar(m.tekstur, m.matriks, Arah.LAYAR, k.lebar, k.tinggi, pl * z to pt * z, 0, DAFTAR_FILTER[0], 0f, 0f)
         }.also { egl.pakaiKosong() }
     }
@@ -345,7 +345,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val k = lama.koreksi
         a.waktu = lama.waktu + tengahBaca(lama)
         acuan = a
-        a.sibuk = cuplik(lama, a.zoom, isiAcuan) { if (acuan === a) hitung(a, { a.gambar = Cuplikan.dari(isiAcuan, k); null }) { a.sibuk = false } }
+        a.sibuk = cuplik(lama, a.zoom, isiAcuan) { ada -> if (!ada) a.sibuk = false else if (acuan === a) hitung(a, { a.gambar = Cuplikan.dari(isiAcuan, k); null }) { a.sibuk = false } }
     }
 
     private fun <R> hitung(a: Acuan, kerja: () -> R, terima: (R?) -> Unit) = pencocok.execute {
@@ -379,7 +379,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val (pl, pt) = potongan(m.rasio, Cuplikan.L.toFloat() / Cuplikan.T)
         val gerakHp = geseran(m, a.waktu, m.waktu + tengahBaca(m))
         // Dibaca menurut urutannya, jadi saat yang ini siap, gambar lensa lama juga sudah siap
-        a.sibuk = cuplik(m, a.zoom, isiBaru) { if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl * z, pt * z, gerakHp) }
+        a.sibuk = cuplik(m, a.zoom, isiBaru) { ada -> if (!ada) a.sibuk = false else if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl * z, pt * z, gerakHp) }
     }
 
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
@@ -504,11 +504,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private val pensiun = ArrayList<Masukan>()
     /** Lensa lama tidak dibutuhkan lagi: kameranya boleh ditutup, lalu panggil [buangPensiun]. */
     @Volatile var tergantikan: (() -> Unit)? = null
-    /** Lensa terakhir sudah mengirim gambar ukuran penuh. */
-    val sudahPenuh get() = (baru ?: calon ?: kini)?.penuh != false
+    /** Lensa terakhir sudah mengirim gambar ukuran penuh, walau mungkin belum sempat diolah. */
+    val sudahPenuh get() = (baru ?: calon ?: kini)?.let { it.penuh || it.penampung?.pernahDatang == true } != false
 
     /** Gambar lensa berikutnya sudah datang tetapi belum tampil. */
-    val adaCalon get() = calon != null
+    val adaCalon get() = calon != null || baru?.sumber?.pernahDatang == true
 
     fun buangPensiun() { h.post { ukurLama("buang lensa lama") { egl.pakaiKosong(); pensiun.forEach(::hapus); pensiun.clear(); pengembalian.tandai() } } }
 

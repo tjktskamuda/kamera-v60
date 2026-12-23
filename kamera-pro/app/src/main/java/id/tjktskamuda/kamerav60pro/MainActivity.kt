@@ -760,7 +760,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val ada = perekam != null
             perekam = null
             val kecil = u?.let { galeri.gambarKecil(it) }
-            u?.let { galeri.periksaVideo(it, laju) }?.let(mesin.buku::susulan)
+            u?.let { galeri.periksaVideo(it, laju) }?.let { Log.i("KameraPro", it); mesin.buku.susulan(it) }
             diUi {
                 rana.sibuk = false
                 if (bunyi && tampil) suara.play(MediaActionSound.STOP_VIDEO_RECORDING)
