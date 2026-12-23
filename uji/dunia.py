@@ -15,11 +15,10 @@ vec3 dunia(vec2 s){ vec2 w = (s - 0.5)*2.0*uDunia.xy + uDunia.zw + 7.0;
   float a = dn(w*11.0), b = dn(w*29.0 + 5.0), c = dn(w*71.0 + 9.0); vec3 k = 0.18 + 0.5*(0.45*a + 0.33*b + 0.22*c) + 0.12*vec3(dn(w*7.0 + 3.0), dn(w*9.0 + 13.0), dn(w*8.0 + 23.0));
   vec3 l = k*k; return sqrt(uTerangi*l/(1.0 + (uTerangi - 1.0)*l)); }
 '''
-ed('Gl.kt',[('  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','  vec3 c = " + (if (kamera) "dunia(s)" else "texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb") + ";\\n" + """',1),
+ed('Gl.kt',[('  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','  vec3 c = """ + (if (kamera) "dunia(s)" else "texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb") + """;\n',1),
  ('uniform vec3 uKoreksi;\\n" + WARNA + KELUAR + """\nvoid main(){\n','uniform vec3 uKoreksi;\\n" + (if (kamera) DUNIA else "") + WARNA + KELUAR + """\nvoid main(){\n',1),
  ('private fun fragmen(kamera: Boolean)','object Uji { var d = FloatArray(5) }\nconst val DUNIA = """'+DUNIA+'"""\nprivate fun fragmen(kamera: Boolean)',1),
  ('        GLES30.glUniform1f(u("uAlfa"), alfa)\n','        GLES30.glUniform1f(u("uAlfa"), alfa)\n        GLES30.glUniform4f(u("uDunia"), Uji.d[0], Uji.d[1], Uji.d[2], Uji.d[3]); GLES30.glUniform1f(u("uTerangi"), Uji.d[4])\n',1)])
-s=open(J+'Gl.kt').read(); s=s.replace('+ ";\\n" + """  // Samakan','+ ";\\n" + """\n  // Samakan'); open(J+'Gl.kt','w').write(s)
 hit='''
     /** Goyangan tangan buatan: sudut (tangen) ke kiri dan ke atas pada saat t. */
     private fun ujiSudut(ns: Long): Pair<Float, Float> { val t = ns / 1e9 % 1000.0; return (0.020 * kotlin.math.sin(2 * Math.PI * 0.55 * t)).toFloat() to (0.014 * kotlin.math.sin(2 * Math.PI * 0.8 * t + 1)).toFloat() }

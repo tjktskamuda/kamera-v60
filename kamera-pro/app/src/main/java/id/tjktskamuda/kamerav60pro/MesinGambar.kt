@@ -314,7 +314,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             m.cocok = if (a.dariPatokan || m.patokan || !m.awal.berarti) r.koreksi else r.koreksi.menuju(m.awal, 0.4f)
             if (pudar == 0f && m === calon) { // belum terlihat, langsung pas
                 m.koreksi = m.cocok
-                if (r.pasti) { m.sejajar = sejajarkan(r.letak, pl * z, pt * z, gerakHp); m.bobot = 1f; m.terukur = true }
+                // Lensa yang sama dengan susunan baru sudah pasti sejajar
+                if (r.pasti && kini?.lensa != m.lensa) { m.sejajar = sejajarkan(r.letak, pl * z, pt * z, gerakHp); m.bobot = 1f }
+                if (r.pasti) m.terukur = true
             }
         }
     }
