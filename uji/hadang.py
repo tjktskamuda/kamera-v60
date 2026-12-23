@@ -16,7 +16,7 @@ class UjiActivity : Activity() {
         h.post {
             val egl = Egl(); val kembali = Pengembalian(); val tahan = ArrayList<GambarKamera>(); var n = 0
             lateinit var p: Penampung
-            p = Penampung(640, 480, 15, true, h) { egl.pakaiKosong(); kembali.kembalikan()
+            p = Penampung(640, 480, 15, true, UTAS) { egl.pakaiKosong(); kembali.kembalikan()
                 p.ambil()?.let { g -> sampai += g.waktu; tahan += g; if (tahan.size > 8) kembali.lepas(tahan.removeAt(0)); kembali.tandai(); kembali.kembalikan(20_000_000L); n++; Thread.sleep(if (n % 40 == 0) 230 else 12) } }
             m.openCamera("0", e, object : CameraDevice.StateCallback() {
                 override fun onDisconnected(c: CameraDevice) {}
@@ -33,5 +33,6 @@ class UjiActivity : Activity() {
     }
 }
 """)
+t=open(J+'UjiActivity.kt').read(); open(J+'UjiActivity.kt','w').write(t.replace('UTAS','Pompa(h)' if 'class Pompa' in open(J+'Tangkapan.kt').read() else 'h'))
 p='kamera-pro/app/src/main/AndroidManifest.xml'; s=open(p).read(); assert s.count('</application>')==1
 open(p,'w').write(s.replace('</application>','    <activity android:name=".UjiActivity" android:exported="true" />\n    </application>'))

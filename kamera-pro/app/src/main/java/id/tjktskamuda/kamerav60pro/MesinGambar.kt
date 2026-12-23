@@ -503,8 +503,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             lateinit var m: Masukan
             // Selain yang ditahan: satu tampil, dua masih dibaca GPU, sisanya (hampir 0,4 detik) boleh antre bila utas gambar terlambat.
             // Memorinya baru dipakai saat dibutuhkan.
-            val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, untukVideo, h) { if (!m.penuh) { m.penuh = true; buku.tulis("L${m.lensa} gambar penuh pertama") }; bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
-            val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, 5, false, h) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
+            val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, untukVideo, pompa) { if (!m.penuh) { m.penuh = true; buku.tulis("L${m.lensa} gambar penuh pertama") }; bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
+            val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, 5, false, pompa) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
             val t = if (penampung == null) teksturKamera() else 0
             val st = if (penampung == null) SurfaceTexture(t).apply { setDefaultBufferSize(lebar, tinggi) } else null
             m = Masukan(t, st, penampung, penampung?.surface ?: Surface(st), tinggi.toFloat() / lebar, dasar, menyatu, lensa, patokan,
@@ -569,6 +569,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         GLES30.glDeleteTextures(1, intArrayOf(m.tekstur), 0)
     }
 
+    private val pompa by lazy(LazyThreadSafetyMode.NONE) { Pompa(h) }
     private val pengembalian = Pengembalian()
 
     /** Buffer kamera tidak bisa dipakai langsung oleh GPU; pemilik harus membuka kamera lagi dengan tahan = 0. */
