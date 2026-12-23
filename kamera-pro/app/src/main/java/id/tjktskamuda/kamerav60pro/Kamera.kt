@@ -21,6 +21,8 @@ import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.Executor
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -121,6 +123,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Pasangan lensa yang sedang dicoba berjalan bersamaan, lihat [bolehTumpuk]. */
     private var mencoba: String? = null
     private val dicoba = HashSet<String>()
+    /** Kamera yang sengaja ditutup; kabar terlambat darinya tidak boleh dianggap kegagalan. */
+    private val ditutup: MutableSet<CameraDevice> = Collections.newSetFromMap(WeakHashMap())
 
     // Menyamakan warna antar lensa
     private var gelapMasuk = 0f          // kegelapan adegan menurut lensa sebelumnya, menentukan catatan mana yang dipakai
@@ -322,6 +326,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val l = lama ?: return
         lama = null
         catatTumpuk("belum") // ditinggalkan sebelum jelas berhasil atau tidak
+        ditutup += l.perangkat
         coba { l.sesi.stopRepeating() }
         l.perangkat.close()
         l.pembaca?.close()
@@ -347,6 +352,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         lama = null
         catatTumpuk("belum")
         bersihkan()
+        ditutup += p
         p.close()
         h.postDelayed({ mesin.buangPensiun() }, 700)
         perangkat = l.perangkat
@@ -381,6 +387,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                     if (kode == ERROR_CAMERA_IN_USE || kode == ERROR_MAX_CAMERAS_IN_USE) "Kamera dipakai aplikasi lain" else "Lensa tidak merespons",
                     kode != ERROR_CAMERA_DISABLED)
                 private fun putus(c: CameraDevice, pesan: String, ulang: Boolean) {
+                    if (c in ditutup) { c.close(); return }
                     val l = lama
                     if (l != null && l.perangkat === c) {
                         // Sistem menutup lensa lama karena yang baru dibuka; yang baru tetap diteruskan
