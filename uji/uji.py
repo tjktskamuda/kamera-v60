@@ -65,6 +65,9 @@ elif MODE.startswith('balik'):
     if MODE=='baliksinema': time.sleep(15)
     if MODE in ('balikhorizon','balikmati'): ketuk('Penstabil',2); ketuk('Kunci horizon' if MODE=='balikhorizon' else 'Mati',4); s('input keyevent 4'); time.sleep(1)
     b=cari('Ganti kamera'); print('tombol',b)
+    if MODE=='balikdatar':
+        print(sh('emu','sensor','set','acceleration','9.81:0:0')); time.sleep(3); foto('90-datar'); rana(8); rekamlayar('pertukaran',lambda: tap(b),7); time.sleep(3); foto('91-depan'); tap(b); time.sleep(8); rana(8); foto('92-selesai')
+        sh('emu','sensor','set','acceleration','0:9.81:0'); time.sleep(3); rana(8); rekamlayar('pertukaran-tegak',lambda: tap(b),7); time.sleep(2); rana(8); sys.exit()
     if MODE=='balikdepan': tap(b); time.sleep(6)
     foto('90-awal'); L=40 if MODE=='baliksinema' else 8
     def rekam():

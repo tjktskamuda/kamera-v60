@@ -732,6 +732,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         petunjuk.visibility = if (belumSiap >= 2) View.VISIBLE else View.GONE
     }
 
+    private var senterTadi = false
     private var bertukar = false // kamera depan dan belakang sedang ditukar di tengah rekaman
 
     private fun balikKamera() {
@@ -750,7 +751,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (sinema) pengenal.ulang()
         zoom = 1f
         peran = if (depan) Peran.DEPAN else Peran.UTAMA
-        setelan = Setelan()
+        // Senter mati di kamera depan, lalu menyala lagi saat kembali dalam rekaman yang sama
+        val senter = setelan.senter
+        setelan = Setelan(senter = merekam && !depan && senterTadi)
+        senterTadi = merekam && depan && senter
         terapkan()
         bangunKeping()
         if (panel == Panel.MANUAL) bangunManual()

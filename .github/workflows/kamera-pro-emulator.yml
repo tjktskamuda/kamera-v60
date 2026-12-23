@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [balik, balikdepan, balikmati, balikhorizon, baliksinema, lensa] }
+      matrix: { mode: [balikdatar, balik, stabilputar] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
