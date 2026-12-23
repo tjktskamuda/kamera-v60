@@ -640,6 +640,20 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         zoomBergerak = bergerak
     }
 
+    private var jedaZoom = 0L
+    /**
+     * Zoom mengikuti waktu bingkai dipotret, bukan saat bingkai itu sempat diolah, supaya langkahnya rata di video. Selisih
+     * kedua waktu itu dikunci selama zoom bergerak, juga ketika lensa yang memandu berganti.
+     */
+    private fun saatZoom(dari: Masukan, jam: Long): Long {
+        val dipotret = waktuPerekam(dari.stempel)
+        if (!zoomBergerak || jedaZoom == 0L) {
+            val jeda = jam - dipotret
+            jedaZoom = if (jedaZoom == 0L || abs(jeda - jedaZoom) > 60_000_000L) jeda else jedaZoom + (jeda - jedaZoom) / 8
+        }
+        return dipotret + jedaZoom
+    }
+
     /** Gambar ke semua keluaran. [dari] = kamera yang baru mengirim bingkai, null bila hanya animasi. */
     private fun lukis(dari: Masukan?) {
         val jam = System.nanoTime()
@@ -647,8 +661,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         lukisLalu = jam
         egl.pakaiKosong()
         beku?.let { if (it.tahap == 1) { lukisBeku(it, jam); return } }
-        // Zoom mengikuti waktu bingkai, bukan saat bingkai itu sempat diolah, supaya langkahnya rata di video
-        majukan(dt, if (dari != null) waktuPerekam(dari.stempel) + dari.perjalanan else jam)
+        majukan(dt, if (dari != null) saatZoom(dari, jam) else jam)
         val a = kini ?: return
         susulkan(a, dt)
         calon?.let { susulkan(it, dt) }

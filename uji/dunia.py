@@ -33,8 +33,8 @@ ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',
  ('            val z = bagianTampil(m.besar, tampil)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
 ed('Kamera.kt',[('Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek,','Pandangan(if (t.lensa.id == "1") 0.376f else 0.752f, if (t.lensa.id == "1") 0.282f else 0.564f,',1)])
 if baru:
-    ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true) { while (true) { val n = SystemClock.elapsedRealtimeNanos(); val t = n / 1e9 % 1000.0
-        catat(n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat()); Thread.sleep(3) } } }
+    ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true, priority = 10) { var n = SystemClock.elapsedRealtimeNanos(); while (true) { val kini = SystemClock.elapsedRealtimeNanos(); while (n < kini) { n += 2_500_000L; val t = n / 1e9 % 1000.0
+        catat(n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat()) }; Thread.sleep(3) } } }
     override fun onAccuracyChanged(''',1),
      ('{ catat(t, v[0], v[1]); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
      ('    // Jumlah putaran sejak awal,','    // (dipindah) Jumlah putaran sejak awal,',1)])
@@ -55,7 +55,7 @@ if stabil:
      ('        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n','        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n        ujiPasang(pengecil, Uji.d)\n',1),
      ('    private fun lukisKecil(','    private fun ujiPasang(p: Program, d: FloatArray) { GLES30.glUniform4f(p.u("uDunia"), d[0], d[1], d[2], d[3]); GLES30.glUniform1f(p.u("uTerangi"), d[4]); GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(p.u("uPola"), 7) }\n    private fun lukisKecil(',1),
      ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
-     ('; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) }; Thread.sleep(3)',1)])
+     (' }; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) } }; Thread.sleep(3)',1)])
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
