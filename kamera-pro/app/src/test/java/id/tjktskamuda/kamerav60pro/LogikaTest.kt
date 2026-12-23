@@ -160,6 +160,13 @@ class LogikaTest {
         for (s in listOf(null, "", "1;2", "NaN;0;1", aneh.tulis())) assertEquals(null, Sejajar.baca(s))
     }
 
+    @Test fun campuranMasukBertahap() {
+        assertEquals(0f, bobotCampur(besarBintik(200)), 0f)
+        assertEquals(1f, bobotCampur(besarBintik(1600)), 0f)
+        var lalu = 0f
+        for (iso in 200..1600 step 10) { val b = bobotCampur(besarBintik(iso)); assertTrue(b >= lalu && b - lalu < 0.05f); lalu = b }
+    }
+
     @Test fun campuran4KDimulaiLebihSedikit() {
         assertEquals(4, campurAwal(1080, 1920, 60))
         assertEquals(2, campurAwal(2160, 3840, 24))

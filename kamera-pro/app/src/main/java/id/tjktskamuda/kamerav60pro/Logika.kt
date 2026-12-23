@@ -457,6 +457,9 @@ const val CAMPUR = 4
 /** Mulai bintik sebesar ini (kira-kira ISO 300) beberapa gambar dicampur; di bawahnya satu gambar sudah cukup bersih. */
 const val BINTIK_CAMPUR = 0.014f
 
+/** Bobot gambar tetangga: bertambah sedikit demi sedikit, supaya tidak ada perubahan mendadak saat cahayanya berubah. Penuh kira-kira di ISO 750. */
+fun bobotCampur(bintik: Float) = ((bintik - BINTIK_CAMPUR) / 0.008f).coerceIn(0f, 1f)
+
 /**
  * Banyaknya gambar tetangga yang dicampur saat mulai merekam. 4K empat kali lebih berat daripada 1080p dan bintiknya empat kali
  * lebih kecil di layar, jadi dua sudah cukup.

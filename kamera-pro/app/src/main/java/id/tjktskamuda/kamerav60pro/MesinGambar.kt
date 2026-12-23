@@ -1397,6 +1397,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun aturCampur(p: Penstabil, fps: Int) {
         val kini = SystemClock.elapsedRealtime()
         if (kini < campurDinilai) return
+        // Di tempat terang tidak ada yang dicampur, jadi beban GPU-nya bukan karena itu
+        if ((this.kini?.gambar?.let(::derau) ?: 0f) < BINTIK_CAMPUR) { campurDinilai = kini + 500; campurBerat = 0; return }
         val menunggu = if (rekamAda) utasRekam.menunggu else 0
         val n = campurSanggup(p.campur, if (rekamAda) utasRekam.gpuKini else pengukurGpu.kini(0), fps, menunggu)
         campurDinilai = kini + 500
@@ -1407,7 +1409,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         campurDinilai = kini + 1500 // beri waktu supaya pengukurannya mengikuti
         buku.tulis("GPU berat, gambar yang dicampur ${p.campur} jadi $n")
         p.campur = n
-        perekam?.let { campurIngat[maxOf(it.lebar, it.tinggi)] = n }
+        perekam?.let { campurIngat[maxOf(it.lebar, it.tinggi)] = maxOf(1, n) }
     }
     private var campurDinilai = 0L
     private var campurBerat = 0

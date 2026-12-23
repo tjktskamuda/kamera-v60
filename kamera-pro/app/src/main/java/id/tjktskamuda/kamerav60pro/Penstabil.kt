@@ -174,13 +174,14 @@ uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; 
 """ + WARNA + """
 const vec3 TERANG = vec3(0.2126, 0.7152, 0.0722);
 vec3 ambil(vec2 s){
-  if (uTajam < 0.5) return texture(uGambar, s).rgb;
+  if (uTajam < 0.01) return texture(uGambar, s).rgb;
   vec2 uk = vec2(textureSize(uGambar, 0)), p = s*uk, t = floor(p - 0.5) + 0.5, f = p - t;
   vec2 w0 = f*(-0.5 + f*(1.0 - 0.5*f)), w1 = 1.0 + f*f*(-2.5 + 1.5*f), w2 = f*(0.5 + f*(2.0 - 1.5*f)), w3 = f*f*(-0.5 + 0.5*f);
   vec2 w = w1 + w2, a = (t - 1.0)/uk, b = (t + w2/w)/uk, c = (t + 2.0)/uk;
   vec3 j = texture(uGambar, vec2(b.x, a.y)).rgb*w.x*w0.y + texture(uGambar, vec2(a.x, b.y)).rgb*w0.x*w.y + texture(uGambar, b).rgb*w.x*w.y
          + texture(uGambar, vec2(c.x, b.y)).rgb*w3.x*w.y + texture(uGambar, vec2(b.x, c.y)).rgb*w.x*w3.y;
-  return clamp(j/(w.x*w0.y + w0.x*w.y + w.x*w.y + w3.x*w.y + w.x*w3.y), 0.0, 1.0);
+  j = clamp(j/(w.x*w0.y + w0.x*w.y + w.x*w.y + w3.x*w.y + w.x*w3.y), 0.0, 1.0);
+  return uTajam > 0.99 ? j : mix(texture(uGambar, s).rgb, j, uTajam);
 }
 /**
  * Haluskan bintik dengan tetangga yang terangnya mirip; warnanya dihaluskan lebih kuat. uDerau = besar bintik di gambar ini.
@@ -196,7 +197,7 @@ void redam(vec2 s, vec2 d, out float terang, out vec3 warna){
   }
   terang = ny/wy; warna = nk/wk;
 }
-""" + (if (!campur) "" else """in vec2 vN[$CAMPUR]; uniform int uBanyak;
+""" + (if (!campur) "" else """in vec2 vN[$CAMPUR]; uniform int uBanyak; uniform float uBobot;
 """ + (0 until CAMPUR).joinToString("") { "uniform samplerExternalOES uTetangga$it; " } + """
 float ny, wy, wk, y0; vec3 nk, k0;
 /**
@@ -205,9 +206,9 @@ float ny, wy, wk, y0; vec3 nk, k0;
  */
 void campurkan(vec3 a, vec3 b, vec3 c){
   vec3 m = (a + b)*0.5; float y = dot(m, TERANG), l = (y - y0)/uDerau; vec3 k = m - y, e = (k - k0)/uDerau;
-  float s = 0.03*dot(e, e), w = 2.0*exp(-0.5*l*l - s), v = 2.0*exp(-0.05*l*l - s);
+  float s = 0.03*dot(e, e), w = 2.0*uBobot*exp(-0.5*l*l - s), v = 2.0*uBobot*exp(-0.05*l*l - s);
   ny += y*w; wy += w; nk += k*v; wk += v;
-  y = dot(c, TERANG); l = (y - y0)/uDerau; k = c - y; e = (k - k0)/uDerau; v = exp(-0.05*l*l - 0.03*dot(e, e));
+  y = dot(c, TERANG); l = (y - y0)/uDerau; k = c - y; e = (k - k0)/uDerau; v = uBobot*exp(-0.05*l*l - 0.03*dot(e, e));
   nk += k*v; wk += v;
 }
 bool didalam(vec2 s){ vec2 a = abs(s - 0.5); return max(a.x, a.y) < 0.499; }
@@ -283,8 +284,10 @@ class PelukisStabil {
             GLES30.glUniform1f(p.u("uDerau"), besar)
             val perbesaran = maxOf(lebar, tinggi) / (l.gambar.asal.lebar * l.bagianY * h[n + 5] / h[n + 2])
             GLES30.glUniform1f(p.u("uJauh"), if (arah == Arah.LAYAR) jangkauanLayar(perbesaran) else jangkauanRedam(perbesaran))
-            // Layar kecil dan gambar yang dicampur cukup dengan empat ketukan
-            GLES30.glUniform1i(p.u("uKetuk"), if (arah == Arah.LAYAR || campur != null) 4 else 8)
+            // Layar kecil dan 4K yang sudah dicampur penuh cukup dengan empat ketukan
+            val bobot = bobotCampur(besar)
+            GLES30.glUniform1i(p.u("uKetuk"), if (arah == Arah.LAYAR || campur != null && bobot == 1f && lebar * tinggi > 4_000_000) 4 else 8)
+            if (campur != null) GLES30.glUniform1f(p.u("uBobot"), bobot)
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             if (campur != null) pasangTetangga(campur, l, tetangga)
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
@@ -295,7 +298,7 @@ class PelukisStabil {
             GLES30.glUniform3f(p.u("uKoreksi"), l.koreksi.r, l.koreksi.g, l.koreksi.b)
             GLES30.glUniform1i(p.u("uSamakan"), if (l.koreksi == Koreksi.NETRAL) 0 else 1)
             if (l.alfa < 1f) { GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE) }
-            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam && besar < BINTIK_CAMPUR)
+            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f - bobot else 0f)
             if (l.alfa < 1f) GLES30.glDisable(GLES30.GL_BLEND)
         }
     }
@@ -322,7 +325,7 @@ class PelukisStabil {
 }
 
 /** Bagian yang sama untuk bingkai langsung dan salinan. */
-private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean) {
+private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Float) {
     GLES30.glUniformMatrix3fv(u("uM[0]"), IntiStabil.BARIS, true, h, 0)
     val n = 9 * IntiStabil.BARIS
     GLES30.glUniform1f(u("uSapu"), h[n])
@@ -330,7 +333,7 @@ private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: I
     GLES30.glUniform1f(u("uSisi"), h[n + 3])
     GLES30.glUniform2f(u("uKeluar"), h[n + 4], h[n + 5])
     GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
-    GLES30.glUniform1f(u("uTajam"), if (tajam) 1f else 0f)
+    GLES30.glUniform1f(u("uTajam"), tajam)
     ukuran(lebar, tinggi, arah)
     filter(filter, kuat, waktu)
     lukisKisi()
@@ -586,7 +589,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             p.tekstur(1, k.uv.tekstur, "uUV")
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, SATUAN, 0)
             GLES30.glUniform2f(p.u("uPotong"), 1f, 1f)
-            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam)
+            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f else 0f)
             return
         }
         pelukis.gambar(lapisan ?: return, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam, derau, tetangga)
