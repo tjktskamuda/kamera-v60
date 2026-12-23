@@ -1115,7 +1115,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         // Rekaman didahulukan: bila bingkai berikutnya sudah menunggu, layar boleh melewatkan satu atau dua gambar
         val menunggu = dari?.penampung?.menunggu ?: 0
         macet += ((if (menunggu > 0) 1f else 0f) - macet) * 0.05f
-        if (menunggu > 0 && perekam != null && beku == null && layarDilewati < (if (menunggu > 4) 4 else 2)) layarDilewati++
+        val boleh = if (menunggu > 4) 4 else 2
+        if (menunggu > 0 && perekam != null && beku == null && layarDilewati < boleh) layarDilewati++
         else { layarDilewati = 0; layarStabil(p) }
         egl.pakaiKosong()
         val ms = (System.nanoTime() - jam) / 1e6f
