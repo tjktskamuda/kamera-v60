@@ -179,7 +179,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
         if (Build.VERSION.SDK_INT >= 31) mesin.pacu(Pemacu(applicationContext))
-        gerak.saatGoyang = { ya -> kamera.saatGoyang(ya) }
         mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
@@ -713,7 +712,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val putar = putarVideo(sudutHp)
         val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
-        kamera.siapMerekam()
         pemanas?.cukup = true
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
@@ -731,7 +729,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
                     // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
                     mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
-                    mesin.buku.tulis("${kamera.keadaanGerak}, ${kamera.keadaanSiaga}")
+                    mesin.buku.tulis("${kamera.keadaanRedam}, ${kamera.keadaanSiaga}")
                     try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
                     return r
                 }

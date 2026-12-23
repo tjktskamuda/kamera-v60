@@ -110,7 +110,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var terjadwal = false
     private var sedangFoto = false
     private var tahapKilat = 0
-    @Volatile private var goyang = false
     private var bingkaiKilat = 0
     private var sesudahKilat: (() -> Unit)? = null
     private var statusAe = 0
@@ -1018,32 +1017,12 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     }
 
     /**
-     * Peredam bintik kamera mencampur gambar sebelumnya. Selama HP bergerak, sisa gambar lama itu tertinggal sebagai bayangan,
-     * jadi peredamnya dimatikan dan bintiknya dihaluskan oleh [Penstabil].
+     * Peredam bintik kamera mencampur gambar-gambar sebelumnya tanpa mengetahui persis letaknya. Saat HP digerakkan sisanya terlihat
+     * sebagai bayangan, dan saat didiamkan isinya memudar seperti berkabut, karena tangan tidak pernah benar-benar diam. Jadi untuk video
+     * yang distabilkan peredam itu selalu mati, dan bintiknya dihaluskan oleh [Penstabil], yang tahu letak tiap gambar.
      */
-    fun saatGoyang(ya: Boolean) = h.post { terasaGoyang = ya; aturRedam() }
-
-    /**
-     * Menekan tombol rekam hampir selalu menggoyang HP. Peredamnya dimatikan lebih dulu, supaya kameranya tidak berganti cara kerja
-     * tepat di detik pertama rekaman.
-     */
-    fun siapMerekam() = h.post {
-        anggapGoyang = SystemClock.elapsedRealtime() + 3000
-        aturRedam()
-        h.postDelayed(::aturRedam, 3050)
-    }
-
-    private var terasaGoyang = false
-    private var anggapGoyang = 0L
-    private fun aturRedam() {
-        val ya = terasaGoyang || SystemClock.elapsedRealtime() < anggapGoyang
-        if (goyang == ya) return
-        goyang = ya
-        aktif?.let { if (tanpaRedam(it) || !ya) { mesin.buku.tulis(if (ya) "HP digerakkan" else "HP tenang"); ulangi() } }
-    }
-
-    val keadaanGerak get() = if (goyang) "HP sudah digerakkan" else "HP tenang"
-    private fun tanpaRedam(k: Konfig) = goyang && k.video != null && k.stabil != Stabil.MATI && k.tahan > 1 && k.lensa.tanpaRedam != null
+    private fun tanpaRedam(k: Konfig) = k.video != null && k.stabil != Stabil.MATI && k.tahan > 1 && k.lensa.tanpaRedam != null
+    val keadaanRedam get() = if (susunanAktif?.let(::tanpaRedam) == true) "peredam aplikasi" else "peredam kamera"
 
     private companion object {
         const val TAG = "KameraPro"

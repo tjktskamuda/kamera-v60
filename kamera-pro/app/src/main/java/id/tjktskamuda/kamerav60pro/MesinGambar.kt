@@ -859,7 +859,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val p = (calon ?: kini)?.penampung
         val sendiri = rekamAda && utasRekam.gpu != null
         val rinci = "GPU ${d(if (sendiri) utasRekam.gpu else pengukurGpu.rata(0))}+${d(pengukurGpu.rata(1))} ms, tunggu ${d(if (sendiri) utasRekam.tungguMs else kirimMs / n)}+${d(tampilMs / n)} ms, antre ${tertinggal * 100 / n}%" +
-            (if (p != null) ", pegang $pegang/${p.maks}" else "") + (if (diisi > 0) ", diisi $diisi" else "") + (if (dilewati > 0) ", dilewati $dilewati" else "") + (if (hilangMula > 0) ", $hilangMula hilang di awal" else "") +
+            (if (p != null) ", pegang $pegang/${p.maks}" else "") + (if (diisi > 0) ", diisi $diisi" else "") + (if (langsung) ", campur ${"%.1f".format(java.util.Locale.ROOT, penstabil?.campurRata ?: 0f)} dari ${penstabil?.campur}, bintik ${"%.3f".format(java.util.Locale.ROOT, (calon ?: kini)?.gambar?.let(::derau) ?: 0f)}" else "") + (if (dilewati > 0) ", dilewati $dilewati" else "") + (if (hilangMula > 0) ", $hilangMula hilang di awal" else "") +
             (if (perLensa.size > 1) perLensa.entries.joinToString("") { (l, c) -> ", lensa $l hilang ${c[1]} dari ${c[0] + c[1]}" } else "")
         return HasilRekam(n, hilang, tertinggal.toFloat() / n, langsung, rinci, perLensa.mapValues { it.value[0] to it.value[1] })
     }
@@ -1393,8 +1393,32 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private var stabilMs = 0f
     fun catatanStabil(lensa: String) = if (penstabilJalan) "Penstabil: ${if (langsung) "langsung" else "salin"} ${stabilMs.toInt()} ms, tertinggal ${(macet * 100).toInt()}%, ${gerak.catatan(lensa.toIntOrNull()?.and(15) ?: 15)}" else null
 
+    /** Mencampur gambar tetangga menambah kerja GPU. Rekaman yang lancar lebih penting, jadi dikurangi bila GPU-nya tidak sanggup. */
+    private fun aturCampur(p: Penstabil, fps: Int) {
+        val kini = SystemClock.elapsedRealtime()
+        if (kini < campurDinilai) return
+        // Di tempat terang tidak ada yang dicampur, jadi beban GPU-nya bukan karena itu
+        if ((this.kini?.gambar?.let(::derau) ?: 0f) < BINTIK_CAMPUR) { campurDinilai = kini + 500; campurBerat = 0; return }
+        val menunggu = if (rekamAda) utasRekam.menunggu else 0
+        val n = campurSanggup(p.campur, if (rekamAda) utasRekam.gpuKini else pengukurGpu.kini(0), fps, menunggu)
+        campurDinilai = kini + 500
+        if (n == p.campur) { campurBerat = 0; return }
+        // Beban sesaat, misalnya karena lensa berganti, dibiarkan selama bingkainya tidak menumpuk
+        if (++campurBerat < 3 && menunggu < 4) return
+        campurBerat = 0
+        campurDinilai = kini + 1500 // beri waktu supaya pengukurannya mengikuti
+        buku.tulis("GPU berat, gambar yang dicampur ${p.campur} jadi $n")
+        p.campur = n
+        perekam?.let { campurIngat[maxOf(it.lebar, it.tinggi)] = maxOf(1, n) }
+    }
+    private var campurDinilai = 0L
+    private var campurBerat = 0
+    /** Kesanggupan GPU menurut ukuran videonya, selama aplikasi terbuka. */
+    private val campurIngat = HashMap<Int, Int>()
+
     private fun kirimRekaman(p: Penstabil, habiskan: Boolean) {
         val r = perekam ?: return
+        aturCampur(p, r.fps)
         p.keluarkan(habiskan) { b ->
             if (beku?.tahap == 2 && terlaluDini(b.waktu)) return@keluarkan false
             waktuTerakhir = maxOf(b.waktu, waktuTerakhir + 1_000_000L)
@@ -1404,7 +1428,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Selama kamera depan dan belakang bertukar, gambarnya ditindih gambar beku milik utas ini
             if (lapisan != null && beku == null && utasRekam.bisa) {
                 GLES30.glFlush() // tekstur yang baru dipasang harus sudah terlihat dari konteks perekam
-                utasRekam.kirim(UtasRekam.Tugas(r.egl, r.lebar, r.tinggi, waktuTerakhir, lapisan, b.h, if (b.depan) r.cerminDepan else 0, b.tajam(r.lebar, r.tinggi), filter, kuat, detik) { b.selesai(); pengembalian.tandai() })
+                utasRekam.kirim(UtasRekam.Tugas(r.egl, r.lebar, r.tinggi, waktuTerakhir, lapisan, b.h, if (b.depan) r.cerminDepan else 0, b.tajam(r.lebar, r.tinggi), filter, kuat, detik, b.tetangga) { b.selesai(); pengembalian.tandai() })
                 return@keluarkan true
             }
             if (pakaiPerekam(r)) {
@@ -1635,7 +1659,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (siap != null) siaga = null else buangSiaga()
         perekam = (siap ?: egl.permukaan(s))?.let { Keluaran(it, lebar, tinggi, cerminDepan, fps) }
         irama = if (isiHilang) Irama(fps) else null
-        penstabil?.mulaiRekam()
+        penstabil?.let { it.campur = campurIngat[maxOf(lebar, tinggi)] ?: campurAwal(lebar, tinggi, fps); it.mulaiRekam() }
+        campurDinilai = SystemClock.elapsedRealtime() + 1000
+        campurBerat = 0
         aturHitungan(fps)
         buku.mulai("Rekaman $lebar x $tinggi, $fps/detik, lensa ${kini?.lensa}")
     }
@@ -1648,7 +1674,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         hasilRekam = rangkumHitungan()
         buku.selesai("selesai: ${hitungan} gambar, $hilang hilang, $diisi diisi")
         fpsHitung = 0
-        hasilRekam?.let { Log.i("KameraPro", "Rekaman: ${it.bingkai} bingkai, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%, ${if (it.langsung) "langsung" else "salin"}") }
+        hasilRekam?.let { Log.i("KameraPro", "Rekaman: ${it.bingkai} bingkai, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%, ${if (it.langsung) "langsung" else "salin"}; ${it.rinci}") }
         buku.isi().chunked(3500).forEach { Log.i("KameraPro", "Catatan rekaman\n$it") }
         perekam?.let { it.lepasKilas(); egl.hapus(it.egl) }
         perekam = null

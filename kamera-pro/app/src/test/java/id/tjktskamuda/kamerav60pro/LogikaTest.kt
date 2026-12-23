@@ -160,18 +160,34 @@ class LogikaTest {
         for (s in listOf(null, "", "1;2", "NaN;0;1", aneh.tulis())) assertEquals(null, Sejajar.baca(s))
     }
 
-    @Test fun goyanganDikenali() {
-        val g = Guncangan()
-        val berubah = ArrayList<Pair<Double, Boolean>>()
-        // diam 1 detik, mengayun bolak-balik 3 detik (lajunya sesaat nol di ujung ayunan), lalu diam
-        for (i in 0 until 2800) {
-            val t = 10 + i / 400.0
-            val laju = if (t < 11 || t > 14) 0.05f else abs(1.2 * kotlin.math.sin((t - 11) * 6)).toFloat()
-            if (g.terima(t, laju)) berubah += t to g.goyang
-        }
-        assertEquals(listOf(true, false), berubah.map { it.second })
-        assertTrue(berubah[0].first < 11.1)
-        assertTrue(berubah[1].first in 15.0..16.5)
+    @Test fun campuranMasukBertahap() {
+        assertEquals(0f, bobotCampur(besarBintik(200)), 0f)
+        assertEquals(1f, bobotCampur(besarBintik(1600)), 0f)
+        var lalu = 0f
+        for (iso in 200..1600 step 10) { val b = bobotCampur(besarBintik(iso)); assertTrue(b >= lalu && b - lalu < 0.05f); lalu = b }
+    }
+
+    @Test fun campuran4KDimulaiLebihSedikit() {
+        assertEquals(4, campurAwal(1080, 1920, 60))
+        assertEquals(2, campurAwal(2160, 3840, 24))
+        assertEquals(2, campurAwal(3840, 2160, 30))
+    }
+
+    @Test fun campuranDikurangiHanyaBilaGpuBerat() {
+        assertEquals(4, campurSanggup(4, 11f, 30, 0))
+        assertEquals(4, campurSanggup(4, 11f, 30, 20))   // antrean karena perekam tertahan, bukan karena GPU
+        assertEquals(2, campurSanggup(4, 17f, 30, 0))
+        assertEquals(4, campurSanggup(4, 17f, 24, 0))    // 24 per detik memberi waktu lebih lama
+        assertEquals(0, campurSanggup(1, 30f, 30, 0))
+        assertEquals(0, campurSanggup(0, 30f, 30, 9))
+        assertEquals(2, campurSanggup(4, null, 30, 9))
+        assertEquals(4, campurSanggup(4, null, 30, 2))
+    }
+
+    @Test fun penghalusLayarMengikutiPengecilan() {
+        assertEquals(1f, jangkauanLayar(1f), 1e-6f)
+        assertEquals(1.8f, jangkauanLayar(0.5f), 1e-6f)
+        assertEquals(3f, jangkauanLayar(0f), 1e-6f)
     }
 
     @Test fun bintikMengikutiIso() {
