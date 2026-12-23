@@ -1,7 +1,7 @@
 # Dunia buatan yang dihitung di shader: kedua lensa melihat pola yang sama, dengan letak, skala, dan terang yang sedikit berbeda,
 # sementara HP bergoyang. Dipakai untuk mengukur kehalusan pergantian lensa di video. Berlaku untuk versi lama (4.3) dan baru.
 import sys
-stabil='stabil' in sys.argv[1]; goyang=1 if 'goyang' in sys.argv[1] or stabil else 0
+stabil='stabil' in sys.argv[1]; goyang=1 if 'goyang' in sys.argv[1] or (stabil and 'tenang' not in sys.argv[1]) else 0
 J='kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/'
 def ed(p,ps):
     s=open(J+p).read()
@@ -46,7 +46,7 @@ if stabil:
     ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
     ed('MesinGambar.kt',[('        m.waktu = waktuSensor(m)\n','        m.waktu = waktuSensor(m)\n        ujiDunia(m); m.gambar?.d = Uji.d.copyOf()\n',1),
      ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
-     ('if (dari != null && dari === m) p.ukurNanti(','if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (dari != null && dari === m) p.ukurNanti(',1),
+     ('if (dari != null && dari === m) p.ukurNanti(','if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (false) p.ukurNanti(',1),
      ('it.pajanan = pajananNs; it.sapuan = sapuanNs.coerceIn(0L, 50_000_000L)','it.pajanan = 0L; it.sapuan = 0L',1)])
     ed('Penstabil.kt',[('uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + WARNA + """\nvec3 ambil(vec2 s){\n','uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + DUNIA + WARNA + """\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
      ('uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\nvoid main(){\n','uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\n""" + DUNIA + """\nvoid main(){\n',1),
