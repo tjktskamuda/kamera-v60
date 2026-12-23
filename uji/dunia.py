@@ -36,7 +36,7 @@ if baru:
     ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true, priority = 10) { var n = SystemClock.elapsedRealtimeNanos(); while (true) { val kini = SystemClock.elapsedRealtimeNanos(); while (n < kini) { n += 2_500_000L; val t = n / 1e9 % 1000.0
         catat(n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat()) }; Thread.sleep(3) } } }
     override fun onAccuracyChanged(''',1),
-     ('{ catat(t, v[0], v[1]); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
+     ('{ catat(t, v[0], v[1]); rasakan(t, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
      ('    // Jumlah putaran sejak awal,','    // (dipindah) Jumlah putaran sejak awal,',1)])
     # larik giroskop harus sudah ada sebelum utasnya dimulai
     s=open(J+'Penstabil.kt').read(); i=s.index('    private val saat = LongArray(1024)'); j=s.index('    private var ke = 0\n',i)+len('    private var ke = 0\n')
@@ -48,7 +48,7 @@ if stabil:
      ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
      ('if (dari != null && dari === m) p.ukurNanti(','if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (false) p.ukurNanti(',1),
      ('it.pajanan = pajananNs; it.sapuan = sapuanNs.coerceIn(0L, 50_000_000L)','it.pajanan = 0L; it.sapuan = 0L',1)])
-    ed('Penstabil.kt',[('uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + WARNA + """\nvec3 ambil(vec2 s){\n','uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + DUNIA + WARNA + """\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
+    ed('Penstabil.kt',[('uniform bool uSamakan; uniform float uDerau;\n""" + WARNA','uniform bool uSamakan; uniform float uDerau;\n""" + DUNIA + WARNA',1),('\nvec3 ambil(vec2 s){\n','\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
      ('uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\nvoid main(){\n','uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\n""" + DUNIA + """\nvoid main(){\n',1),
      ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
      ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),
@@ -59,7 +59,7 @@ if stabil:
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
     ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
-    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 1200','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
+    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
     if 'isi' in sys.argv[1]:
         ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1),('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
