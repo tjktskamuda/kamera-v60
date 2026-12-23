@@ -146,7 +146,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.selesaiCocok = { lensa, hasil -> h.post { catatWarna(lensa, hasil) } }
         mesin.zoomTenang = { h.post { if (setelan.zoom != zoomKirim) ulangi() } }
         mesin.tergantikan = { h.post { selesaiTumpuk() } }
-        mesin.mintaPenuh = { h.post { penuhkan() } }
     }
 
     private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna_${lensa}_${kotakCahaya(gelap) + geser}"
@@ -181,7 +180,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     // ---- Dipanggil dari luar ----
 
-    fun lepas() = h.post { tujuan = null; sebelumnya = null; proses() }
+    fun lepas() = h.post { tujuan = null; sebelumnya = null; tutupTertunda(); proses() }
 
     /**
      * Terapkan susunan dan pengaturan. Bila lensanya berganti, pengaturan baru ditahan sampai lensa
@@ -271,8 +270,19 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             t == null -> { tutupLama(); if (p != null) tutupPerangkat(p) }
             p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
             p == null -> buka(t)
-            aktif != t -> susun(p, t)
+            aktif != t -> if (!gantiLaju(t)) susun(p, t)
         }
+    }
+
+    /** Hanya laju gambarnya yang berubah (30 ke 24 atau sebaliknya): cukup permintaannya, sesinya tidak perlu disusun ulang. */
+    private fun gantiLaju(t: Konfig): Boolean {
+        val k = aktif ?: return false
+        if (sesi == null || k.video == null || t.video == null || k.copy(video = t.video) != t || k.video.dasar() != t.video.dasar()) return false
+        aktif = t
+        susunanAktif = t
+        sebelumnya = t
+        ulangi()
+        return true
     }
 
     // ---- Dua lensa berjalan bersamaan sebentar ----
@@ -321,7 +331,33 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Lensa baru sudah tampil. */
     private fun selesaiTumpuk() {
         catatTumpuk("ya")
-        if (lama != null) tutupLama() else mesin.buangPensiun()
+        if (lama == null) mesin.buangPensiun() else if (penuh) tutupLama() else hentikanLama()
+    }
+
+    /**
+     * Lensa baru sudah tampil dari aliran kecilnya: hentikan lensa lama, baru minta gambar penuh, supaya dua aliran 4K tidak pernah
+     * berjalan bersamaan. Menutup kameranya juga membebani HP, jadi ditunda sampai gambar penuhnya sudah mengalir.
+     */
+    private fun hentikanLama() {
+        val l = lama ?: return
+        lama = null
+        coba { l.sesi.stopRepeating() }
+        mesin.buku.tulis("L${l.konfig.lensa.id} dihentikan")
+        penuhkan()
+        ditutup += l.perangkat
+        menungguTutup = l
+        h.postDelayed({ if (menungguTutup === l) tutupTertunda() }, 1500)
+    }
+
+    /** Kamera yang sudah dihentikan tetapi belum ditutup. Harus ditutup sebelum kamera lain dibuka. */
+    private var menungguTutup: Lama? = null
+    private fun tutupTertunda() {
+        val l = menungguTutup ?: return
+        menungguTutup = null
+        mesin.buku.tulis("L${l.konfig.lensa.id} ditutup")
+        l.perangkat.close()
+        l.pembaca?.close()
+        h.postDelayed({ mesin.buangPensiun() }, 700) // jaga-jaga bila onClosed tidak datang
     }
 
     private fun catatTumpuk(hasil: String) {
@@ -405,6 +441,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     @SuppressLint("MissingPermission")
     private fun buka(t: Konfig) {
+        tutupTertunda()
         sibuk = true
         try {
             manager.openCamera(t.lensa.id, eksekutor, object : CameraDevice.StateCallback() {
@@ -618,8 +655,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (s.wb in l.modeWb) b.set(CaptureRequest.CONTROL_AWB_MODE, s.wb)
 
         k.video?.let { v ->
-            val rentang = l.rentangFps.filter { it.upper == v.fps }.maxByOrNull { it.lower }
-            b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, rentang ?: Range(v.fps, v.fps))
+            b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, l.rentangUntuk(v.fps))
         }
 
         // Pajanan
@@ -783,8 +819,23 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * Peredam bintik kamera mencampur gambar sebelumnya. Selama HP bergerak, sisa gambar lama itu tertinggal sebagai bayangan,
      * jadi peredamnya dimatikan dan bintiknya dihaluskan oleh [Penstabil].
      */
-    fun saatGoyang(ya: Boolean) = h.post {
-        if (goyang == ya) return@post
+    fun saatGoyang(ya: Boolean) = h.post { terasaGoyang = ya; aturRedam() }
+
+    /**
+     * Menekan tombol rekam hampir selalu menggoyang HP. Peredamnya dimatikan lebih dulu, supaya kameranya tidak berganti cara kerja
+     * tepat di detik pertama rekaman.
+     */
+    fun siapMerekam() = h.post {
+        anggapGoyang = SystemClock.elapsedRealtime() + 3000
+        aturRedam()
+        h.postDelayed(::aturRedam, 3050)
+    }
+
+    private var terasaGoyang = false
+    private var anggapGoyang = 0L
+    private fun aturRedam() {
+        val ya = terasaGoyang || SystemClock.elapsedRealtime() < anggapGoyang
+        if (goyang == ya) return
         goyang = ya
         aktif?.let { if (tanpaRedam(it) || !ya) { mesin.buku.tulis(if (ya) "HP digerakkan" else "HP tenang"); ulangi() } }
     }

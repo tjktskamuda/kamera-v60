@@ -135,6 +135,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var bunyi get() = simpanan.getBoolean("bunyi", true); set(v) = simpan("bunyi", v)
     private var cermin get() = simpanan.getBoolean("cermin", false); set(v) = simpan("cermin", v)
     private var hevc get() = simpanan.getBoolean("hevc", false); set(v) = simpan("hevc", v)
+    private var fpsGelap get() = simpanan.getBoolean("fps_gelap", false); set(v) = simpan("fps_gelap", v)
     private fun simpan(k: String, v: Boolean) = simpanan.edit().putBoolean(k, v).apply()
 
     // ---- Tampilan ----
@@ -296,7 +297,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
         // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
         val st = stabilPakai
-        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { lajuResep(l, it, st) } else null
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { if (rekaman != null) lajuResep(l, it, st) else lajuPakai(l, it, st) } else null
         if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
         val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
         val r = v?.let { resepUntuk(l, it, st) }
@@ -350,7 +351,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     /** Ukuran video yang akan direkam. Mulai dari 0,6× tetap memakai pilihan pengguna, supaya pindah ke 1× atau 3× tidak turun mutu. */
     private fun videoHasil(l: Lensa, v: PilihanVideo): PilihanVideo =
         if (sinema || l.depan || stabilPakai == Stabil.HORIZON) v
-        else daftar?.ambil(Peran.UTAMA)?.let { u -> cocokkanVideo(u.video, pilihanVideo)?.let { lajuResep(u, it, stabilPakai) } } ?: v
+        else daftar?.ambil(Peran.UTAMA)?.let { u -> cocokkanVideo(u.video, pilihanVideo)?.let { lajuPakai(u, it, stabilPakai) } } ?: v
 
     private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {
         val biasa = resepUntuk(l, v, st)?.let { !it.luas } ?: (tingkat(l, v, st) and 2 != 0)
@@ -368,6 +369,22 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun kunciResep(l: Lensa, v: PilihanVideo) = "resep_${v.lebar}" + (if (v.fps > 30) "x${v.fps}" else "") + (if (l.peran == Peran.UTAMA) "" else "_${l.peran}")
     private fun lajuResep(l: Lensa, v: PilihanVideo, st: Stabil) = resepUntuk(l, v, st)?.fps?.let { v.copy(fps = it) } ?: v
 
+    /** Laju yang benar-benar dipakai: menurut hasil uji, lalu 24 per detik bila gelap dan sakelarnya menyala. */
+    private fun lajuPakai(l: Lensa, v: PilihanVideo, st: Stabil): PilihanVideo {
+        val r = lajuResep(l, v, st)
+        return if (bolehGelap && penilaiGelap.gelap && r.fps == 30 && l.bisa24 && lensaKini()?.bisa24 == true) r.copy(fps = 24) else r
+    }
+    private val penilaiGelap = PenilaiGelap()
+    private val bolehGelap get() = fpsGelap && video && !sinema && ujian == null && setelan.iso == null && setelan.rana == null
+
+    /** Dinilai hanya di luar rekaman: laju sebuah video tidak boleh berubah di tengah jalan. */
+    private fun nilaiGelap(kini: Long) {
+        if (merekam || rana.sibuk) return
+        if (!bolehGelap) { if (penilaiGelap.gelap) { penilaiGelap.ulang(); terapkan() }; return }
+        val p = kamera.pantauan
+        if (mesin.pajananSiap && penilaiGelap.terima(kini, kegelapan(p.iso, p.rana))) terapkan()
+    }
+
     private var layarHemat = 0L
     /** Pratinjau yang lebih kecil dan layar 60 Hz meringankan GPU dan memori selama merekam. */
     private fun hematkanLayar(ya: Boolean) {
@@ -378,7 +395,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         window.attributes = window.attributes.apply { preferredRefreshRate = if (ya) 60f else 0f }
     }
 
-    private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.fps}/${if (sinema) "s" else st.ordinal}"
+    private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.dasar().fps}/${if (sinema) "s" else st.ordinal}"
     private fun tingkat(l: Lensa, v: PilihanVideo, st: Stabil): Int {
         val k = kunciAliran(l, v, st)
         // Telefoto V60 melewatkan sepertiga gambarnya pada aliran 4096 x 3072, jadi untuk 4K ia mulai dari aliran seukuran videonya
@@ -461,6 +478,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val l = konfig?.lensa ?: return
             val kini = SystemClock.elapsedRealtime()
             val jumlah = mesin.bingkaiMasuk
+            nilaiGelap(kini)
             if (periksaLaju(l, jumlah, kini)) return
             if (!mesin.menjawab() || jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
             if (kini - diamSejak < 4000) return
@@ -682,6 +700,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val putar = putarVideo(sudutHp)
         val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
+        kamera.siapMerekam()
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
         merekam = true
@@ -690,11 +709,14 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         kerjaRekam.execute {
             try {
                 val r = Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } }
-                r.mulai()
                 kamera.gagalTangkap = 0
                 kamera.gambarHilang = 0
+                // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
+                // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
                 mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
                 mesin.buku.tulis(kamera.keadaanGerak)
+                try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
+                mesin.buku.tulis("perekam mulai")
                 perekam = r
                 diUi {
                     rana.sibuk = false
@@ -725,6 +747,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private fun berhentiRekam() {
         if (!merekam) return
+        val laju = rekaman?.fps ?: 30
         merekam = false
         rekaman = null
         ui.removeCallbacks(detak)
@@ -737,6 +760,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val ada = perekam != null
             perekam = null
             val kecil = u?.let { galeri.gambarKecil(it) }
+            u?.let { galeri.periksaVideo(it, laju) }?.let(mesin.buku::susulan)
             diUi {
                 rana.sibuk = false
                 if (bunyi && tampil) suara.play(MediaActionSound.STOP_VIDEO_RECORDING)
@@ -828,7 +852,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val didukung = lensaKini()?.video.orEmpty()
             val pilihan = PILIHAN_VIDEO.filter { it in didukung }
             if (pilihan.size < 2) { beriPesan("Lensa ini hanya mendukung ${konfig?.video?.label}."); return }
-            val i = pilihan.indexOf(konfig?.video)
+            val i = pilihan.indexOf(konfig?.video?.dasar())
             pilihanVideo = pilihan[(i + 1) % pilihan.size]
             simpanan.edit().putInt("video", PILIHAN_VIDEO.indexOf(pilihanVideo)).apply()
             terapkan()
@@ -1178,7 +1202,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tStabil.ikon(when (stabilPakai) { Stabil.MATI -> R.drawable.ic_stabil_mati; Stabil.STABIL -> R.drawable.ic_stabil; Stabil.HORIZON -> R.drawable.ic_horizon })
         tStabil.contentDescription = "Penstabil: ${stabilPakai.label}"
         tRasio.text = if (sinema) "ƒ ${desimal(bukaan)}" else if (video) (k ?: pilihanVideo).label else rasio.label
-        tRasio.setTextColor(if (sinema && panel == Panel.BUKAAN) Warna.AMBER else Warna.PUTIH)
+        val lambat = video && !sinema && k?.fps == 24 && penilaiGelap.gelap
+        tRasio.setTextColor(if (sinema && panel == Panel.BUKAAN || lambat) Warna.AMBER else Warna.PUTIH)
         if (!sinema) petunjuk.visibility = View.GONE
         tRasio.contentDescription = if (sinema) "Bukaan ${tRasio.text}, atur kekuatan blur" else if (video) "Resolusi video ${tRasio.text}" else "Rasio foto ${tRasio.text}"
         aturArahRasio()
@@ -1656,6 +1681,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         saklar("Bunyi rana", null, bunyi) { bunyi = it }
         saklar("Selfie seperti cermin", "Kalau mati, tulisan di selfie tetap terbaca benar.", cermin) { cermin = it }
         saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it }
+        val bisaLambat = daftar?.semua?.any { it.bisa24 } == true
+        saklar("Fps cahaya rendah otomatis", if (bisaLambat) "Rekam video pada 24 fps di lingkungan gelap untuk mendapatkan kualitas terbaik. Gerakannya sedikit kurang halus daripada 30 fps." else "Lensa HP ini tidak menyediakan 24 fps.", fpsGelap && bisaLambat) { if (bisaLambat) { fpsGelap = it; nilaiGelap(SystemClock.elapsedRealtime()) } }
         if (video && !sinema) lensaUji()?.let { l -> cocokkanVideo(l.video, pilihanVideo)?.let { v ->
             isi.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

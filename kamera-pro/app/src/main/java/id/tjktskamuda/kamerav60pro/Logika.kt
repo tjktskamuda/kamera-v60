@@ -260,7 +260,7 @@ class Antrean<T : Any>(private val maks: Int, private val buang: (T) -> Unit, pr
 }
 
 /**
- * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh berdetik-detik, atau isinya sudah basi, HP-nya memang
+ * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh atau tetap basi berdetik-detik, HP-nya memang
  * tidak sanggup: antrean itu hanya membuat layar tertinggal tanpa menyelamatkan satu gambar pun, jadi untuk sementara
  * dipendekkan. Setiap kali terulang, masa pendeknya digandakan.
  */
@@ -282,8 +282,10 @@ class Penimbang {
     fun lewatkan(jam: Long, menunggu: Int, penuh: Boolean, umur: Long): Int {
         if (kewalahan && jam > sampai) { kewalahan = false; sejak = 0L }
         if (!kewalahan) {
-            if (menunggu < 8) sejak = 0L else if (penuh && sejak == 0L) sejak = jam
-            if (umur < 700_000_000L && (sejak == 0L || jam - sejak < 3_000_000_000L)) return 0
+            // Satu hambatan panjang belum berarti apa-apa: sesudahnya antrean itu habis dikejar dalam sekejap
+            val basi = umur >= 700_000_000L
+            if (menunggu < 8 && !basi) sejak = 0L else if ((penuh || basi) && sejak == 0L) sejak = jam
+            if (sejak == 0L || jam - sejak < 2_000_000_000L) return 0
             kewalahan = true
             sampai = jam + masa
             masa = minOf(masa * 2, 8 * MASA)
@@ -375,10 +377,10 @@ fun besarBintik(iso: Int) = (0.008f * sqrt(iso / 100f)).coerceIn(0.006f, 0.05f)
 /** Jarak ketukan peredam bintik pada gambar yang diperbesar [perbesaran] kali. Lebih dari 1,6 meninggalkan pola garis halus. */
 fun jangkauanRedam(perbesaran: Float) = 1f + 0.6f * ((perbesaran - 1.3f) / 0.9f).coerceIn(0f, 1f)
 
-/** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1280. */
+/** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1440. */
 fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada
     .filter { it.lebar in 960..1920 && it.tinggi <= 1440 && abs(it.lebar.toFloat() / it.tinggi / (penuh.lebar.toFloat() / penuh.tinggi) - 1f) < 0.01f }
-    .minByOrNull { abs(it.lebar - 1280) }
+    .minByOrNull { abs(it.lebar - 1440) }
 
 /** 0 sampai 1, mulai dan berakhir pelan. */
 fun halus(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -462,6 +464,35 @@ fun cocokkanVideo(didukung: List<PilihanVideo>, minta: PilihanVideo): PilihanVid
     val v = didukung.filter { it.lebar <= minta.lebar && it.fps <= fps }.maxWithOrNull(compareBy({ it.lebar }, { it.fps }))
         ?: didukung.minByOrNull { it.lebar.toLong() * it.fps }
     return if (minta.fps < 30) v?.copy(fps = minta.fps) else v
+}
+
+/** Video 24 per detik adalah pilihan 30 per detik yang dilambatkan, jadi keduanya memakai susunan kamera yang sama. */
+fun PilihanVideo.dasar() = if (fps < 30) copy(fps = 30) else this
+
+/**
+ * Menentukan kapan adegan cukup gelap untuk direkam 24 gambar per detik, sehingga tiap gambar mendapat cahaya seperempat lebih banyak.
+ * Batas masuk dan keluarnya berbeda dan harus bertahan sebentar, supaya tidak bolak-balik.
+ */
+class PenilaiGelap {
+    var gelap = false
+        private set
+    private var sejak = 0L
+
+    fun ulang() { gelap = false; sejak = 0L }
+
+    /** @param kegelapan lihat [kegelapan]. True bila keputusannya baru berubah. */
+    fun terima(jamMs: Long, kegelapan: Float): Boolean {
+        val mau = kegelapan > if (gelap) KELUAR else MASUK
+        if (mau == gelap) { sejak = 0L; return false }
+        if (sejak == 0L) sejak = jamMs
+        if (jamMs - sejak < 1500) return false
+        gelap = mau
+        sejak = 0L
+        return true
+    }
+
+    /** Kira-kira ISO 600 dan ISO 400 pada 1/30 detik. */
+    companion object { const val MASUK = 4.32f; const val KELUAR = 3.74f }
 }
 
 /** Mode Sinematik memakai 1080p 30 fps, yang didukung semua lensa V60. */

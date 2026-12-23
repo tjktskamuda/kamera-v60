@@ -28,8 +28,9 @@ hit='''
     private fun ujiDunia(m: Masukan) { val tele = m.lensa == "1"; val (y, x) = ujiSudut(m.waktu); val p = (if (tele) 0.376f * 1.02f else 0.752f / 1.07f) / m.zoom
         Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), if (tele) 1.35f else 1f) }
 '''
+CUPLIK=('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1) if 'bacaNanti(ke.pbo)' in open(J+'MesinGambar.kt').read() else ('        return k.kirim(ke, { selesai?.let { h.post(it) } }) {\n','        return k.kirim(ke, { selesai?.let { h.post(it) } }) {\n            ujiDunia(m)\n',1)
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
- ('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1),
+ CUPLIK,
  ('            val z = bagianTampil(m.besar, tampil)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
 ed('Kamera.kt',[('Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek,','Pandangan(if (t.lensa.id == "1") 0.376f else 0.752f, if (t.lensa.id == "1") 0.282f else 0.564f,',1)])
 if baru:
@@ -43,6 +44,7 @@ if baru:
     blok=s[i:j]; s=s[:i]+s[j:]; k=s.index('    init { kotlin.concurrent.thread'); s=s[:k]+blok+s[k:]; open(J+'Penstabil.kt','w').write(s)
 
 if stabil:
+    BASI=[x for x in ('jam - waktu < 700_000_000L','jam - waktu < 1_500_000_000L') if x in open(J+'MesinGambar.kt').read()][0]
     UKURNANTI=[x for x in ('if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(','if (dari != null && dari === m) p.ukurNanti(') if x in open(J+'MesinGambar.kt').read()][0]
     DERAU=[x for x in ('uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
     ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
@@ -61,9 +63,9 @@ if stabil:
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
     ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
-    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
+    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1)]+([('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)] if 'b.dimintaPenuh > 700' in open(J+'MesinGambar.kt').read() else []))
     if 'isi' in sys.argv[1]:
-        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1)])
+        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),(BASI,'jam - waktu < 2_000_000_000L',1)])
         if ' && !penimbang.kewalahan)' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[(' && !penimbang.kewalahan)',')',1)])
         if 'get() = stabilMs > 900f' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
     if 'hadang' in sys.argv[1]: # utas gambar tertahan 0,45 detik berulang kali selama merekam
@@ -73,13 +75,15 @@ if 'pelan' in sys.argv[1]:
     ed('Kamera.kt',[('        isi(b, konfig, foto)\n        return b\n','        isi(b, konfig, foto)\n        if (!foto) { b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF); b.set(CaptureRequest.SENSOR_FRAME_DURATION, 166_666_667L); b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 10_000_000L); b.set(CaptureRequest.SENSOR_SENSITIVITY, 400) }\n        return b\n',1)])
     ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, 10)','Keluaran(it, lebar, tinggi, cerminDepan, 6)',1),('Irama(10)','Irama(6)',1),('aturHitungan(fps)\n        buku','aturHitungan(6)\n        buku',1)])
     ed('MesinGambar.kt',[('jam - waktu < 2_000_000_000L','jam - waktu < 5_000_000_000L',1)])
-    if 'umur < 700_000_000L' in open(J+'Logika.kt').read(): ed('Logika.kt',[('umur < 700_000_000L','umur < 3_500_000_000L',1)])
+    for x,y in (('umur < 700_000_000L','umur < 3_500_000_000L'),('umur >= 700_000_000L','umur >= 3_500_000_000L')):
+        if x in open(J+'Logika.kt').read(): ed('Logika.kt',[(x,y,1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450'); open(J+f,'w').write(t)
 
 if 'intip' in sys.argv[1]:
+    LEBARINTIP='1440' if 'it.lebar - 1440' in open(J+'Logika.kt').read() else '1280'
     ed('Kamera.kt',[('const val BERAT = 3000','const val BERAT = 600',1)])
-    ed('Logika.kt',[('it.lebar in 960..1920','it.lebar in 300..1000',1),('- 1f) < 0.01f }','- 1f) < 0.6f }',1),('abs(it.lebar - 1280) }','abs(it.lebar - 640) }',1)])
+    ed('Logika.kt',[('it.lebar in 960..1920','it.lebar in 300..1000',1),('- 1f) < 0.01f }','- 1f) < 0.6f }',1),('abs(it.lebar - '+LEBARINTIP+') }','abs(it.lebar - 640) }',1)])
 if 'tolakintip' in sys.argv[1]:
     ed('Kamera.kt',[('            c.createCaptureSession(susunan)','            if (intip != null) error("ditolak untuk uji")\n            c.createCaptureSession(susunan)',1)])
 
