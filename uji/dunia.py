@@ -59,8 +59,14 @@ if stabil:
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
     ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
-    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1)])
+    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 1200','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
     if 'isi' in sys.argv[1]:
-        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('isiHilang && macet < 0.5f','isiHilang',1)])
+        ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('jam - waktu - jedaZoom < 600_000_000L','true',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
+
+if 'intip' in sys.argv[1]:
+    ed('Kamera.kt',[('const val BERAT = 3000','const val BERAT = 600',1)])
+    ed('Logika.kt',[('it.lebar in 960..1920','it.lebar in 300..1000',1),('- 1f) < 0.01f }','- 1f) < 0.6f }',1),('abs(it.lebar - 1280) }','abs(it.lebar - 640) }',1)])
+if 'tolakintip' in sys.argv[1]:
+    ed('Kamera.kt',[('            c.createCaptureSession(susunan)','            if (intip != null) error("ditolak untuk uji")\n            c.createCaptureSession(susunan)',1)])

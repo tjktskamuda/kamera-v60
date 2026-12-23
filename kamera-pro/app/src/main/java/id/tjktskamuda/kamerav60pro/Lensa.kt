@@ -48,6 +48,9 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
         (peta?.getOutputMinFrameDuration(SurfaceTexture::class.java, s) ?: Long.MAX_VALUE) <= 1_000_000_000L / fps + 200_000L
     }.map { Ukuran(it.width, it.height) }
 
+    /** Aliran kecil sebangun dengan [u], untuk menyiapkan lensa ini tanpa membebani pengolah gambar. */
+    fun ukuranIntip(u: Size, fps: Int): Size? = pilihIntip(ukuranLancar(fps), Ukuran(u.width, u.height))?.let { Size(it.lebar, it.tinggi) }
+
     fun aliranStabil(v: PilihanVideo, cara: Stabil, sinema: Boolean) = aliranStabil(ukuranLancar(v.fps), v, cara, sinema)
 
     /** Setengah luas pandang sensor (tangen) pada sisi panjang dan sisi pendek, tanpa zoom. */

@@ -91,6 +91,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var sesi: CameraCaptureSession? = null
     private var sibuk = false
     private var permukaan: Surface? = null
+    /** Aliran kecil yang dipakai sampai lensa ini siap tampil, lihat [susun]. */
+    private var permukaanIntip: Surface? = null
+    private var penuh = true
     private var pembaca: ImageReader? = null
     private var templat: CaptureRequest.Builder? = null
 
@@ -142,6 +145,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.selesaiCocok = { lensa, hasil -> h.post { catatWarna(lensa, hasil) } }
         mesin.zoomTenang = { h.post { if (setelan.zoom != zoomKirim) ulangi() } }
         mesin.tergantikan = { h.post { selesaiTumpuk() } }
+        mesin.mintaPenuh = { h.post { penuhkan() } }
     }
 
     private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna_${lensa}_${kotakCahaya(gelap) + geser}"
@@ -324,8 +328,26 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mencoba = null
     }
 
+    /** Ganti aliran kecil ke aliran yang sebenarnya, tanpa menyusun ulang sesinya. */
+    private fun penuhkan() {
+        if (penuh) return
+        penuh = true
+        ulangi()
+        val t = aktif ?: return
+        h.postDelayed({
+            if (aktif !== t || mesin.sudahPenuh) return@postDelayed
+            Log.w(TAG, "Lensa ${t.lensa.id} tidak mengirim gambar penuh setelah aliran kecil, disusun ulang")
+            buku.tulis(kunciIntip(t.lensa), "tidak")
+            aktif = null
+            proses()
+        }, 2500)
+    }
+
+    private fun kunciIntip(l: Lensa) = "intip_${l.id}"
+
     private fun tutupLama() {
         val l = lama ?: return
+        penuhkan()
         lama = null
         catatTumpuk("belum") // ditinggalkan sebelum jelas berhasil atau tidak
         ditutup += l.perangkat
@@ -361,6 +383,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         idPerangkat = l.konfig.lensa.id
         sesi = l.sesi
         permukaan = l.permukaan
+        permukaanIntip = null
+        penuh = true
         pembaca = l.pembaca
         pantau = l.pantau
         aktif = t
@@ -440,6 +464,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         aktif = null
         susunanAktif = null
         templat = null
+        permukaanIntip = null
+        penuh = true
         titik = null
         kunci = false
         menungguFokus = false
@@ -468,18 +494,28 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             val ingat = if (patokan || t.lensa.depan) null else catatan(t.lensa.id, gelapMasuk)
             menungguCocok = menyatu
             saatCocok = null
-            val s = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL,
+            // Dua aliran 4K sekaligus terlalu berat: kamera melewatkan sebagian besar gambarnya. Jadi selama lensa lama masih
+            // berjalan, lensa ini menyesuaikan terang dan letaknya dulu lewat aliran kecil, baru pindah ke 4K saat akan tampil.
+            val kecil = if (lama != null && t.video != null && t.perekam == null && t.tahan > 1 && ukuran.width >= BERAT && buku.baca(kunciIntip(t.lensa)) != "tidak")
+                t.lensa.ukuranIntip(ukuran, t.video.fps) else null
+            val (s, intip) = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, patokan, ingat ?: Koreksi.NETRAL,
                 Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek, arahBaca(t.lensa.sudutSensor, t.lensa.depan), t.lensa.depan, t.lensa.jamNyata,
-                    matriksSensor(t.lensa.sudutSensor, t.lensa.depan)), t.tahan, t.guna > 0, lama != null)
+                    matriksSensor(t.lensa.sudutSensor, t.lensa.depan)), t.tahan, t.guna > 0, lama != null, kecil)
             if (menyatu) h.postDelayed({ if (aktif === t) menungguCocok = false }, 5000)
             sebelumnya = t
             permukaan = s
+            permukaanIntip = intip
+            penuh = intip == null
             val keluaran = arrayListOf(OutputConfiguration(s).apply {
                 // Penstabil butuh saat pajanan yang sebenarnya, bukan waktu tayang yang sudah dirapikan sistem
                 if (Build.VERSION.SDK_INT >= 33) timestampBase = OutputConfiguration.TIMESTAMP_BASE_SENSOR
                 if (Build.VERSION.SDK_INT >= 34) isReadoutTimestampEnabled = false
                 if (Build.VERSION.SDK_INT >= 33 && t.guna == 2 && t.lensa.gunaRekam) streamUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
             })
+            intip?.let { keluaran += OutputConfiguration(it).apply {
+                if (Build.VERSION.SDK_INT >= 33) timestampBase = OutputConfiguration.TIMESTAMP_BASE_SENSOR
+                if (Build.VERSION.SDK_INT >= 34) isReadoutTimestampEnabled = false
+            } }
             t.perekam?.let { keluaran += OutputConfiguration(it) }
             if (t.video == null) {
                 val r = ImageReader.newInstance(t.lensa.foto.width, t.lensa.foto.height, ImageFormat.JPEG, 2)
@@ -504,6 +540,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                     override fun onConfigureFailed(x: CameraCaptureSession) {
                         sibuk = false
                         if (perangkat !== c) return
+                        if (tanpaIntip(t)) { susun(c, t); return }
                         if (lama != null) { gagalTumpuk("susunan ditolak"); return }
                         tujuan = null
                         if (t.aliran != null || t.tahan > 0) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
@@ -520,10 +557,19 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         } catch (e: Exception) {
             Log.w(TAG, "Menyusun sesi ${t.lensa.id}", e)
             sibuk = false
+            if (perangkat === c && tanpaIntip(t)) { susun(c, t); return }
             if (lama != null) { gagalTumpuk(e.message ?: "susunan ditolak"); return }
             tujuan = null
             if (t.aliran != null || t.tahan > 0) dengar.aliranDitolak(t.lensa) else dengar.kameraGagal(t.lensa, "Lensa menolak pengaturan ini", false)
         }
+    }
+
+    /** Bila susunan yang ditolak memakai aliran kecil, jangan memakainya lagi untuk lensa ini. */
+    private fun tanpaIntip(t: Konfig): Boolean {
+        if (permukaanIntip == null) return false
+        Log.w(TAG, "Lensa ${t.lensa.id} menolak aliran kecil")
+        buku.tulis(kunciIntip(t.lensa), "tidak")
+        return true
     }
 
     // ---- Permintaan ----
@@ -541,7 +587,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val konfig = k ?: return null
         val b = c?.createCaptureRequest(jenis) ?: return null
         val foto = jenis == CameraDevice.TEMPLATE_STILL_CAPTURE
-        if (foto) pembaca?.let { b.addTarget(it.surface) } else { permukaan?.let { b.addTarget(it) }; konfig.perekam?.let { b.addTarget(it) } }
+        if (foto) pembaca?.let { b.addTarget(it.surface) } else { (if (penuh) permukaan else permukaanIntip)?.let { b.addTarget(it) }; konfig.perekam?.let { b.addTarget(it) } }
         isi(b, konfig, foto)
         return b
     }
@@ -715,5 +761,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         false
     }
 
-    private companion object { const val TAG = "KameraPro" }
+    private companion object {
+        const val TAG = "KameraPro"
+        /** Aliran selebar ini atau lebih tidak dijalankan pada dua lensa sekaligus. */
+        const val BERAT = 3000
+    }
 }
