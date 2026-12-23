@@ -23,7 +23,7 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
      */
     class Tugas(
         val ke: EGLSurface?, val lebar: Int, val tinggi: Int, val waktu: Long, val lapisan: List<Lapisan>, val h: FloatArray, val cermin: Int,
-        val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val usai: (Boolean) -> Unit,
+        val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val tetangga: List<Tetangga> = emptyList(), val usai: (Boolean) -> Unit,
     ) { val saat = System.nanoTime() }
 
     private val utas = HandlerThread("perekam", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
@@ -42,6 +42,9 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         private set
     /** Lama GPU menggambar satu bingkai dan lama perekam menerimanya, untuk catatan (milidetik). */
     @Volatile var gpu: Float? = null
+        private set
+    /** Seperti [gpu], tetapi hanya bingkai-bingkai terakhir. */
+    @Volatile var gpuKini: Float? = null
         private set
     @Volatile var tungguMs = 0f
         private set
@@ -109,6 +112,8 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         if (t.ke == null) {
             e.pakaiKosong()
             for (alfa in listOf(1f, 0.5f)) pelukis.gambar(t.lapisan.map { it.pudar(alfa) }, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau)
+            // Pencampurnya program tersendiri, jadi ikut disiapkan walau tempatnya sedang terang
+            pelukis.gambar(t.lapisan.take(1), t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, false, { 0.03f }, List(CAMPUR) { _ -> Tetangga(t.lapisan[0], t.h) })
             return GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         }
         rincian.mulai()
@@ -116,7 +121,7 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         // Perintah gambar pertama menunggu perekam menyediakan tempat kosong; dipisah supaya ketahuan bila di situ macetnya
         rincian.ukur("tunggu perekam") { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
         rincian.ukur("gambar rekam") {
-            pengukur.ukur(0) { pelukis.gambar(t.lapisan, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau) }
+            pengukur.ukur(0) { pelukis.gambar(t.lapisan, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau, t.tetangga) }
         }
         e.waktu(t.ke, t.waktu)
         val mulai = System.nanoTime()
@@ -125,6 +130,7 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         val pagar = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         GLES30.glFlush()
         gpu = pengukur.rata(0)
+        gpuKini = pengukur.kini(0)
         e.pakaiKosong() // permukaannya bisa dipakai utas gambar di antara dua bingkai
         rincian.selesai(menunggu - 1)
         return pagar

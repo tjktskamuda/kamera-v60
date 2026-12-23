@@ -106,6 +106,8 @@ struct Jalur {
     Q lampau[LAMPAUNYA];   // letak kamera khayal pada bingkai-bingkai sebelumnya
     double saat[LAMPAUNYA];
     int banyak = 0, akhir = 0;
+    Q dipakai;             // arah pandang bingkai terakhir yang dihitung, sesudah semua pengaman, dan luas keluarannya
+    float ax = 1, ay = 1;
 
     void simpan(double t, bool baru) {
         if (baru) banyak = 0;
@@ -460,11 +462,26 @@ struct Stabil {
             if (pakai(lain, g) < pakai(h, b)) { h = lain; h.ganti = true; } else g = b;
         }
         // Pengaman terakhir: tepi gambar tidak boleh terlihat
-        if (pakai(h, g) > 0.999f) cariIkut(g, akhir, arahJalur(g.t + geserWaktu, horizon, j.miring), putarMiring, horizon, ax, ay, h);
+        j.dipakai = khayal(akhir);
+        if (pakai(h, g) > 0.999f) {
+            const Q aman = arahJalur(g.t + geserWaktu, horizon, j.miring);
+            const Q q = antara(akhir, aman, cariIkut(g, akhir, aman, putarMiring, horizon, ax, ay, h));
+            j.dipakai = horizon ? q * putarMiring : q;
+        }
+        j.ax = ax; j.ay = ay;
         j.ada = true;
         j.cara = cara;
         j.t = tj;
         j.simpan(tj, baru);
+        return true;
+    }
+
+    /** Bingkai [id] dilihat dari kamera khayal yang sama dengan bingkai terakhir di [hitung]. Isinya jatuh di tempat yang sama. */
+    bool tetangga(int64_t id, const Jalur& j, Hasil& h) {
+        std::lock_guard<std::mutex> kk(kunci);
+        const Bingkai* b = cari(id);
+        if (!b || !j.ada || !jumlah || j.cara == 0) return false;
+        isi(*b, j.dipakai, j.ax, j.ay, h);
         return true;
     }
 
@@ -758,6 +775,17 @@ void stabil_ganti(void* a, int64_t id, double waktu, const float* f) {
     for (int i = 0; i < 4; i++) b->luasGanti[i] = f[i] * b->fokus;
 }
 
+/** Bingkai lain dilihat dari kamera khayal yang sama dengan stabil_hitung terakhir pada jalur itu; susunan o-nya sama. */
+bool stabil_tetangga(void* a, int jalur, int64_t id, float* o) {
+    Alat& t = *(Alat*) a;
+    Hasil h;
+    if (!t.s.tetangga(id, t.jalur[jalur], h)) return false;
+    for (int k = 0; k < BARIS; k++) memcpy(o + 9 * k, h.m[k].m, sizeof h.m[k].m);
+    const float r[7] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay, 0.f};
+    memcpy(o + 9 * BARIS, r, sizeof r);
+    return true;
+}
+
 // jalur 0 = layar, 1 = rekaman. o: 9 matriks 3x3 (baris demi baris), lalu {sapu, hx, hy, sisi, ax, ay, memakai gambar cadangan}
 bool stabil_hitung(void* a, int jalur, int64_t id, int cara, float miring, float depan, float ax, float ay, float* o) {
     Alat& t = *(Alat*) a;
@@ -820,6 +848,12 @@ JNIEXPORT void JNICALL FN(ukur)(JNIEnv* env, jobject, jlong a, jlong id, jobject
 JNIEXPORT jboolean JNICALL FN(hitung)(JNIEnv* env, jobject, jlong a, jint jalur, jlong id, jint cara, jfloat miring, jfloat depan, jfloat ax, jfloat ay, jfloatArray o) {
     float r[9 * BARIS + 7];
     if (!stabil_hitung((void*) a, jalur, id, cara, miring, depan, ax, ay, r)) return false;
+    env->SetFloatArrayRegion(o, 0, 9 * BARIS + 7, r);
+    return true;
+}
+JNIEXPORT jboolean JNICALL FN(tetangga)(JNIEnv* env, jobject, jlong a, jint jalur, jlong id, jfloatArray o) {
+    float r[9 * BARIS + 7];
+    if (!stabil_tetangga((void*) a, jalur, id, r)) return false;
     env->SetFloatArrayRegion(o, 0, 9 * BARIS + 7, r);
     return true;
 }

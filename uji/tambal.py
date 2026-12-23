@@ -15,6 +15,7 @@ semua('Penstabil.kt',[
 ('#extension GL_OES_EGL_image_external_essl3 : require\n','',2),('uniform samplerExternalOES uGambar;','uniform sampler2D uGambar;',2),
 ('"uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)','"uGambar")',2),
 ('class Gerak(ctx: Context,','class Gerak(val ctx: Context,',1),
+*([('uniform samplerExternalOES uTetangga$it;','uniform sampler2D uTetangga$it;',1),('"uTetangga$i", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)','"uTetangga$i")',1)] if 'uTetangga' in open('kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Penstabil.kt').read() else []),
 ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
 ])
 ed('Tangkapan.kt',[

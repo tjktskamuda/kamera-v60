@@ -55,6 +55,22 @@ void main(){
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
+/** Banyaknya gambar tetangga yang paling banyak dicampur, lihat [VERTEX_CAMPUR]. */
+const val CAMPUR = 4
+
+/**
+ * Sama dengan [VERTEX_STABIL], ditambah letak titik yang sama pada [CAMPUR] gambar tetangga. Tiap tetangga punya matriksnya sendiri,
+ * karena HP sudah bergerak sedikit saat ia dipotret.
+ */
+val VERTEX_CAMPUR = VERTEX_STABIL.replace("out vec2 vT;", "out vec2 vT; out vec2 vN[$CAMPUR];")
+    .replace("vec2 proyeksi(vec3 d)", "uniform mat3 uN[${9 * CAMPUR}]; uniform vec4 uNLuas[$CAMPUR]; uniform vec4 uNLetak[$CAMPUR];\nvec2 proyeksi(vec3 d)")
+    .replace("  gl_Position =", """  for (int n = 0; n < $CAMPUR; n++) {
+    int a = n*9; vec2 q = proyeksi(uN[a + 4]*d);
+    for (int i = 0; i < 2; i++) { float r = clamp(q.x*uNLetak[n].z + 0.5, 0.0, 1.0)*8.0; int k = a + int(min(r, 7.0)); q = proyeksi(mix(uN[k]*d, uN[k + 1]*d, r - float(k - a))); }
+    vN[n] = (uSumber*vec4(q/uNLuas[n].xy*0.5*uNLuas[n].zw + 0.5 - uNLetak[n].xy, 0.0, 1.0)).xy;
+  }
+  gl_Position =""")
+
 /** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html), ditambah Photographic Styles. */
 const val WARNA = """
 uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
@@ -523,6 +539,10 @@ class PengukurGpu {
     /** Rata-rata milidetik, null bila belum terukur. */
     fun rata(j: Int): Float? = if (banyak[j] == 0) null else jumlah[j] / banyak[j]
 
+    private val akhir = FloatArray(2)
+    /** Rata-rata belasan gambar terakhir, null bila belum cukup terukur. */
+    fun kini(j: Int): Float? = if (banyak[j] < 12) null else akhir[j]
+
     fun ulang() { jumlah.fill(0f); banyak.fill(0) }
 
     inline fun ukur(j: Int, aksi: () -> Unit) { val i = mulai(j); aksi(); selesai(i) }
@@ -535,7 +555,7 @@ class PengukurGpu {
             if (v[0] == 0) continue
             GLES30.glGetQueryObjectuiv(id[i], GLES30.GL_QUERY_RESULT, v, 0)
             val ms = (v[0].toLong() and 0xFFFFFFFFL) / 1e6f
-            if (ms < 500f) { jumlah[jenis[i]] += ms; banyak[jenis[i]]++ }
+            if (ms < 500f) { val j = jenis[i]; akhir[j] = if (banyak[j] == 0) ms else akhir[j] + (ms - akhir[j]) * 0.15f; jumlah[j] += ms; banyak[j]++ }
             jenis[i] = -1
         }
         val i = jenis.indexOf(-1)

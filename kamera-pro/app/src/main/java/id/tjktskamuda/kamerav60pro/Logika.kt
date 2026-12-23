@@ -442,35 +442,25 @@ class Rincian(private val lama: Int, private val jam: () -> Long, private val pr
         (m.entries.map { it.key to it.value } + ("lain" to semua - m.values.sum())).filter { it.second / n >= 500_000L }.joinToString { "${it.first} ${ms(it.second / n)}" }
 }
 
-/**
- * Mengenali HP yang sedang digerakkan dari laju putarannya (radian per detik). Mulainya cepat dikenali, berhentinya ditunggu
- * dulu supaya tidak bolak-balik di antara dua ayunan.
- */
-class Guncangan {
-    var goyang = false
-        private set
-    private var puncak = 0f
-    private var lalu = 0.0
-    private var tenang = 0.0
-
-    /** True bila keadaannya baru saja berubah. */
-    fun terima(detik: Double, laju: Float): Boolean {
-        val dt = (detik - lalu).coerceIn(0.0, 0.1)
-        lalu = detik
-        puncak = maxOf(laju, puncak * exp(-dt / 0.4).toFloat())
-        if (puncak > 0.12f) tenang = detik
-        val kini = if (goyang) detik - tenang < 1.0 else puncak > 0.25f
-        if (kini == goyang) return false
-        goyang = kini
-        return true
-    }
-}
-
 /** Besar bintik (0..1) pada gambar yang tidak diredam kamera, kira-kira sebanding dengan akar ISO. */
 fun besarBintik(iso: Int) = (0.008f * sqrt(iso / 100f)).coerceIn(0.006f, 0.05f)
 
 /** Jarak ketukan peredam bintik pada gambar yang diperbesar [perbesaran] kali. Lebih dari 1,6 meninggalkan pola garis halus. */
 fun jangkauanRedam(perbesaran: Float) = 1f + 0.6f * ((perbesaran - 1.3f) / 0.9f).coerceIn(0f, 1f)
+
+/** Layar lebih kecil daripada gambar kameranya, jadi satu titiknya mewakili beberapa titik gambar. */
+fun jangkauanLayar(perbesaran: Float) = (0.9f / perbesaran.coerceAtLeast(0.1f)).coerceIn(1f, 3f)
+
+/** Mulai bintik sebesar ini (kira-kira ISO 300) beberapa gambar dicampur; di bawahnya satu gambar sudah cukup bersih. */
+const val BINTIK_CAMPUR = 0.014f
+
+/**
+ * Berapa gambar tetangga yang masih sanggup dicampur GPU, dinilai sekali-sekali selama merekam. Hanya boleh turun, supaya bintiknya
+ * tidak bolak-balik. [gpu] = lama menggambar satu bingkai rekaman (milidetik), null bila GPU-nya tidak bisa diukur; saat itu [antre],
+ * yaitu bingkai yang belum sempat digambar, yang dijadikan patokan.
+ */
+fun campurSanggup(kini: Int, gpu: Float?, fps: Int, antre: Int): Int =
+    if (kini > 0 && (if (gpu != null) gpu > 480f / fps else antre > 6)) kini / 2 else kini
 
 /** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1440. */
 fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada

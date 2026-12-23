@@ -37,7 +37,7 @@ if baru:
     ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true, priority = 10) { var n = SystemClock.elapsedRealtimeNanos(); while (true) { val kini = SystemClock.elapsedRealtimeNanos(); while (n < kini) { n += 2_500_000L; val t = n / 1e9 % 1000.0
         catat(n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat()) }; Thread.sleep(3) } } }
     override fun onAccuracyChanged(''',1),
-     ('{ catat(t, v[0], v[1]); rasakan(t, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
+     ('{ catat(t, v[0], v[1]); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
      ('    // Jumlah putaran sejak awal,','    // (dipindah) Jumlah putaran sejak awal,',1)])
     # larik giroskop harus sudah ada sebelum utasnya dimulai
     s=open(J+'Penstabil.kt').read(); i=s.index('    private val saat = LongArray(1024)'); j=s.index('    private var ke = 0\n',i)+len('    private var ke = 0\n')
@@ -46,7 +46,7 @@ if baru:
 if stabil:
     BASI=[x for x in ('jam - waktu < 700_000_000L','jam - waktu < 1_500_000_000L') if x in open(J+'MesinGambar.kt').read()][0]
     UKURNANTI=[x for x in ('if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(','if (dari != null && dari === m) p.ukurNanti(') if x in open(J+'MesinGambar.kt').read()][0]
-    DERAU=[x for x in ('uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
+    DERAU=[x for x in ('uniform float uDerau; uniform float uJauh; uniform int uKetuk;','uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
     ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
     ed('MesinGambar.kt',[('        m.waktu = waktuSensor(m)\n','        m.waktu = waktuSensor(m)\n        ujiDunia(m); m.gambar?.d = Uji.d.copyOf()\n',1),
      ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
@@ -78,6 +78,20 @@ if 'pelan' in sys.argv[1]:
     ed('MesinGambar.kt',[('jam - waktu < 2_000_000_000L','jam - waktu < 5_000_000_000L',1)])
     for x,y in (('umur < 700_000_000L','umur < 3_500_000_000L'),('umur >= 700_000_000L','umur >= 3_500_000_000L')):
         if x in open(J+'Logika.kt').read(): ed('Logika.kt',[(x,y,1)])
+# bintik: tiap gambar kamera diberi bintik acak, dan besarnya dilaporkan seperti ISO tinggi. tanpacampur = pembanding tanpa gambar tetangga
+if 'uTetangga' in open(J+'Penstabil.kt').read():
+    BTK='bintik' in sys.argv[1]; DT='dunia(s)'
+    ed('Penstabil.kt',[('texture(uGambar, s + o*d).rgb','titik(s + o*d, uDunia, uTerangi)',1),
+     ('  if (uTajam > -5.0) return dunia(s);\n','  if (uTajam > -5.0) return titik(s, uDunia, uTerangi);\n',1),
+     ('in vec2 vN[$CAMPUR]; uniform int uBanyak;','in vec2 vN[$CAMPUR]; uniform int uBanyak; uniform vec4 uDuniaN[$CAMPUR]; uniform float uTerangiN[$CAMPUR];',1),
+     ('campurkan(texture(uTetangga$n, vN[$n] + $dekat).rgb, texture(uTetangga$n, vN[$n] - $dekat).rgb, texture(uTetangga$n, vN[$n] + ${arah(n * 2.4 + 0.6, 10.0)}).rgb)',
+      'campurkan(titik(vN[$n] + $dekat, uDuniaN[$n], uTerangiN[$n]), titik(vN[$n] - $dekat, uDuniaN[$n], uTerangiN[$n]), titik(vN[$n] + ${arah(n * 2.4 + 0.6, 10.0)}, uDuniaN[$n], uTerangiN[$n]))',1),
+     ('            if (t == null) continue\n','            GLES30.glUniform4f(p.u("uDuniaN[$i]"), (t?.lapisan ?: utama).gambar.d[0], (t?.lapisan ?: utama).gambar.d[1], (t?.lapisan ?: utama).gambar.d[2], (t?.lapisan ?: utama).gambar.d[3]); GLES30.glUniform1f(p.u("uTerangiN[$i]"), (t?.lapisan ?: utama).gambar.d[4])\n            if (t == null) continue\n',1),
+     (DERAU+'\n""" + DUNIA + WARNA',DERAU+'\n""" + DUNIA + TITIK + WARNA',1),
+     ('class Lapisan(','const val TITIK = """float acak(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }\nvec3 titik(vec2 s, vec4 d, float g){ vec2 w = (s - 0.5)*2.0*d.xy + d.zw; vec3 l = texture(uPola, w*0.6 + 0.5).rgb; l *= l; float a = abs(g); vec3 z = sqrt(a*l/(1.0 + (a - 1.0)*l)); if (g < 0.0) z = z*0.8588 + 0.0627;\n'+('  vec2 p = floor(s*vec2(textureSize(uGambar, 0))) + floor(fract(d.zw*977.0)*5000.0); z += vec3(acak(p) + acak(p + 7.3), acak(p + 19.1) + acak(p + 31.7), acak(p + 47.9) + acak(p + 71.3))*0.12 - 0.12;' if BTK else '')+' return z; }\n"""\nclass Lapisan(',1)])
+    if BTK: ed('MesinGambar.kt',[('    private fun derau(g: GambarKamera): Float {\n','    private fun derau(g: GambarKamera): Float {\n        if (g.waktu != -7L) return 0.04f\n',1)])
+    if 'tanpacampur' in sys.argv[1]: ed('Logika.kt',[('    if (kini > 0 && (if (gpu','    if (kini > -9) 0 else if (kini > 0 && (if (gpu',1)])
+    elif BTK: ed('Logika.kt',[('    if (kini > 0 && (if (gpu','    if (kini > -9) kini else if (kini > 0 && (if (gpu',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450').replace('PUCAT','(if (m.intip != null && m.gambar?.asal === m.intip) -1f else 1f)' if 'pucat' in sys.argv[1] else '1f'); open(J+f,'w').write(t)
 
