@@ -67,9 +67,14 @@ if stabil:
         if ' && !penimbang.kewalahan)' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[(' && !penimbang.kewalahan)',')',1)])
         if 'get() = stabilMs > 900f' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
     if 'hadang' in sys.argv[1]: # utas gambar tertahan 0,45 detik berulang kali selama merekam
-        ed('MesinGambar.kt',[('        lukisLalu = jam\n        egl.pakaiKosong()\n','        lukisLalu = jam\n        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(450)\n        egl.pakaiKosong()\n',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])
+        ed('MesinGambar.kt',[('        lukisLalu = jam\n        egl.pakaiKosong()\n','        lukisLalu = jam\n        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(HADANG)\n        egl.pakaiKosong()\n',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])
+# pelan: kamera 6 gambar per detik, supaya beban emulator terhadap jarak antar gambar kira-kira seperti 4K di V60
+if 'pelan' in sys.argv[1]:
+    ed('Kamera.kt',[('        isi(b, konfig, foto)\n        return b\n','        isi(b, konfig, foto)\n        if (!foto) { b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF); b.set(CaptureRequest.SENSOR_FRAME_DURATION, 166_666_667L); b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 10_000_000L); b.set(CaptureRequest.SENSOR_SENSITIVITY, 400) }\n        return b\n',1)])
+    ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, 10)','Keluaran(it, lebar, tinggi, cerminDepan, 6)',1),('Irama(10)','Irama(6)',1),('aturHitungan(fps)\n        buku','aturHitungan(6)\n        buku',1)])
+    if 'umur < 700_000_000L' in open(J+'Logika.kt').read(): ed('Logika.kt',[('umur < 700_000_000L','umur < 3_500_000_000L',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
-    t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)
+    t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450'); open(J+f,'w').write(t)
 
 if 'intip' in sys.argv[1]:
     ed('Kamera.kt',[('const val BERAT = 3000','const val BERAT = 600',1)])

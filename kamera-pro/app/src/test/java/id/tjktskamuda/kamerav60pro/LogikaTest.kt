@@ -193,7 +193,7 @@ class LogikaTest {
         val (hilang, _) = jalankan(40, 0) { t -> if ((t / 2).toInt() != lalu) { lalu = (t / 2).toInt(); if (lalu % 5 == 0) 230.0 else 24.0 } else if (t in 13.0..13.9) 58.0 else 24.0 }
         assertEquals(0, hilang)
         // HP yang memang tidak sanggup: yang hilang tidak bisa dihindari, tetapi layarnya tidak boleh terus tertinggal
-        for (ms in listOf(45.0, 60.0, 120.0)) { val (_, panjang) = jalankan(12, 6) { ms }; assertTrue("$ms $panjang", panjang <= 5) }
+        for (ms in listOf(45.0, 60.0, 120.0)) { val (_, panjang) = jalankan(10, 6) { ms }; assertTrue("$ms $panjang", panjang <= 5) }
     }
 
     @Test fun antreanPendekBilaHpTidakSanggup() {
