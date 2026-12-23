@@ -30,7 +30,7 @@ import java.util.Locale
 class Galeri(private val ctx: Context) {
     private val folder = Environment.DIRECTORY_DCIM + "/Kamera V60"
 
-    private fun nama() = "V60_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT).format(Date())
+    private fun nama(saat: Long = System.currentTimeMillis()) = "V60_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT).format(Date(saat))
 
     fun baru(video: Boolean): Uri? {
         val v = ContentValues().apply {
@@ -47,6 +47,25 @@ class Galeri(private val ctx: Context) {
     fun terbitkan(u: Uri) {
         ctx.contentResolver.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     }
+
+    /** Berkas video disiapkan sebelum merekam; namanya mengikuti saat rekamannya dimulai. */
+    fun namai(u: Uri, saat: Long) = try {
+        ctx.contentResolver.update(u, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, nama(saat) + ".mp4")
+            put(MediaStore.MediaColumns.DATE_TAKEN, saat)
+        }, null, null)
+    } catch (e: Exception) { Log.w("KameraPro", "Menamai video", e); 0 }
+
+    /** Berkas kosong yang tertinggal bila aplikasi ditutup paksa selagi perekamnya siaga. Dipanggil sekali saat aplikasi dibuka. */
+    fun buangSisa() = try {
+        val syarat = android.os.Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE 'V60_%.mp4' AND (${MediaStore.MediaColumns.SIZE} IS NULL OR ${MediaStore.MediaColumns.SIZE} = 0)")
+        }
+        ctx.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID), syarat, null)?.use { c ->
+            while (c.moveToNext()) buang(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(0)))
+        }
+    } catch (e: Exception) { Log.w("KameraPro", "Membuang sisa", e) }
 
     fun buang(u: Uri) { try { ctx.contentResolver.delete(u, null, null) } catch (_: Exception) {} }
 
@@ -163,6 +182,7 @@ class Perekam(ctx: Context, private val galeri: Galeri, p: PilihanVideo, hevc: B
     private val berkas: ParcelFileDescriptor
     private val alat: MediaRecorder
     val permukaan: Surface
+    private var mula = 0L
 
     init {
         var fd: ParcelFileDescriptor? = null
@@ -213,6 +233,7 @@ class Perekam(ctx: Context, private val galeri: Galeri, p: PilihanVideo, hevc: B
 
     fun mulai() {
         try { alat.start() } catch (e: Exception) { batal(); throw e }
+        mula = System.currentTimeMillis()
     }
 
     /** @return alamat video, atau null bila rekaman terlalu pendek. */
@@ -220,6 +241,7 @@ class Perekam(ctx: Context, private val galeri: Galeri, p: PilihanVideo, hevc: B
         alat.stop()
         alat.release()
         berkas.close()
+        galeri.namai(uri, mula)
         galeri.terbitkan(uri)
         uri
     } catch (e: RuntimeException) {

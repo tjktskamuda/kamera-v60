@@ -82,10 +82,61 @@ class LogikaTest {
         assertEquals(1f, u.last(), 0.001f)
     }
 
+    @Test fun zoomTidakMelompatSaatLensaBaruSiap() {
+        // Di V60 lensa 3x sering sudah siap ketika zoomnya masih berjalan; dulu sisa gerakannya habis dalam satu gambar (+7%)
+        for (ke in listOf(3f, 3.17f)) for (siap in listOf(1.3, 1.5, 1.65, 1.9)) {
+            val z = GerakZoom()
+            z.tuju(1.0, ke, false)
+            val t = generateSequence(1.0) { it + 1 / 30.0 }.takeWhile { it < 3.2 }.map { z.pada(it, 1f, if (it >= siap) 3.17f else 0f) }.toList()
+            val l = t.zipWithNext { a, b -> (b / a - 1) * 100 }
+            assertTrue("$ke $siap: $l", l.zipWithNext { a, b -> abs(b - a) }.max() < 2.2f)
+            assertEquals(3.17f, t.last(), 0.002f)
+        }
+    }
+
+    @Test fun cuplikanDuaLensaMelihatLuasYangSama() {
+        // Lensa utama 4:3, lensa 3x 16:9, seperti video 4K di V60; dulu yang dibandingkan berbeda 1,33 kali
+        val lensa = listOf(1f to 0.75f, 3.17f to 0.5625f, 3.17f to 0.75f, 0.65f to 0.5625f)
+        for ((a, b) in lensa.flatMap { x -> lensa.map { x to it } }) {
+            val zoom = maxOf(zoomCuplik(a.first, a.second), zoomCuplik(b.first, b.second)) * 1.08f
+            val (p, q) = listOf(a, b).map { (besar, rasio) ->
+                val (lebar, tinggi) = potonganCuplik(besar, rasio, zoom)
+                assertTrue("$lebar $tinggi", lebar <= 1f && tinggi <= 1f)
+                lebar * rasio / besar to tinggi / besar // luas pandang yang terbaca, dalam satuan yang sama untuk semua lensa
+            }
+            assertEquals(p.first, q.first, 1e-5f)
+            assertEquals(p.second, q.second, 1e-5f)
+            assertEquals(Cuplikan.L.toFloat() / Cuplikan.T, p.first / p.second, 1e-4f)
+        }
+    }
+
+    @Test fun lensaBergeserTanpaMenyentak() {
+        val g = GeserHalus()
+        g.mulai(Sejajar.PAS)
+        val ke = Sejajar(0.03f, -0.02f, 0.98f)
+        val x = (0 until 24).map { g.maju(if (it < 6) ke else Sejajar(0.026f, -0.02f, 0.98f), 1 / 30f).x * 1710 } // piksel pada lebar 540, zoom 3,17
+        val laju = (listOf(0f) + x).zipWithNext { a, b -> b - a }
+        assertTrue("$laju", laju.max() < 9f && (listOf(0f) + laju).zipWithNext { a, b -> abs(b - a) }.max() < 5f)
+        assertEquals(0.026f * 1710, x.last(), 0.6f)
+        // Gambar yang datang terlambat menempuh jarak yang sama
+        val h = GeserHalus().also { it.mulai(Sejajar.PAS) }
+        repeat(4) { h.maju(ke, 1 / 30f) }
+        val k = GeserHalus().also { it.mulai(Sejajar.PAS) }
+        assertEquals(h.maju(ke, 0f).x, k.maju(ke, 4 / 30f).x, 1e-4f)
+    }
+
+    @Test fun ruangGerakMenyempitSebelumLensaSempitTampil() {
+        assertEquals(0.75f, ruangLensa(0.5625f, 3.17f, 0.75f, 3f), 1e-4f)          // 16:9 di penampung 4:3
+        assertEquals(0.946f, ruangLensa(0.5625f, 3.17f, 0.75f, 4f), 1e-3f)         // tertutup lagi oleh zoom digital
+        assertEquals(1f, ruangLensa(0.75f, 1f, 0.75f, 1f), 0f)
+        assertEquals(1f, ruangLensa(0.5625f, 3.17f, 0.5625f, 3.17f), 0f)
+    }
+
     @Test fun letakLensaDiingatHanyaBilaMeyakinkan() {
         val a = Sejajar(-0.011f, 0.007f, 0.985f)
         assertTrue(layakDiingat(a, Sejajar(-0.013f, 0.006f, 0.98f)))
         assertFalse(layakDiingat(a, Sejajar(-0.038f, 0.006f, 0.985f)))      // tidak sepakat
+        assertFalse(layakDiingat(Sejajar(0.02f, 0.01f, 1.16f), Sejajar(0.02f, 0.01f, 1.16f))) // batas pencarian, bukan jawaban
         val aneh = Sejajar(-0.087f, 0.022f, 0.885f)                         // pernah terukur di emulator
         assertFalse(layakDiingat(aneh, aneh))
     }
@@ -232,8 +283,8 @@ class LogikaTest {
     @Test fun celahDibacaDariBerkas() {
         fun k(nama: String, vararg isi: ByteArray): ByteArray { val n = isi.sumOf { it.size }; return java.nio.ByteBuffer.allocate(8 + n).putInt(8 + n).put(nama.toByteArray()).also { b -> isi.forEach(b::put) }.array() }
         fun a(vararg v: Int): ByteArray = java.nio.ByteBuffer.allocate(v.size * 4).also { b -> v.forEach(b::putInt) }.array()
-        fun jalur(jenis: String, skala: Int, stts: ByteArray, elst: ByteArray? = null) = k("trak", *listOfNotNull(elst?.let { k("edts", k("elst", it)) }).toTypedArray(),
-            k("mdia", k("mdhd", a(0, 0, 0, skala, 0)), k("hdlr", a(0, 0), jenis.toByteArray(), a(0)), k("minf", k("stbl", k("stts", stts)))))
+        fun jalur(jenis: String, skala: Int, stts: ByteArray, elst: ByteArray? = null, ctts: ByteArray? = null) = k("trak", *listOfNotNull(elst?.let { k("edts", k("elst", it)) }).toTypedArray(),
+            k("mdia", k("mdhd", a(0, 0, 0, skala, 0)), k("hdlr", a(0, 0), jenis.toByteArray(), a(0)), k("minf", k("stbl", *listOfNotNull(k("stts", stts), ctts?.let { k("ctts", it) }).toTypedArray()))))
         val moov = k("moov", k("mvhd", a(0, 0, 0, 1000, 0)),
             jalur("soun", 48000, a(0, 1, 100, 1024)),
             jalur("vide", 90000, a(0, 4, 10, 3000, 1, 6000, 5, 3000, 2, 15000), a(0, 2, 120, -1, 0x10000, 900, 0, 0x10000)))
@@ -241,8 +292,12 @@ class LogikaTest {
         try {
             f.writeBytes(k("ftyp", a(0)) + k("mdat", ByteArray(1000)) + moov)
             java.io.FileInputStream(f).use {
-                assertEquals("berkas: 18 gambar, 0.90 s, gambar mulai 0.12, suara mulai 0.00, 3 celah (detik +ms): 0.40 +66, 0.73 +166, 0.90 +166", Mp4.periksa(it.channel, 30))
+                assertEquals("berkas: 18 gambar, 0.90 s, gambar mulai 0.12, suara mulai 0.00, 2 celah (detik +ms): 0.40 +66, 0.73 +166", Mp4.periksa(it.channel, 30))
             }
+            // Penyandi V60 menyimpan gambar tidak urut (gambar B): jarak simpannya bergantian 0 dan 66 ms, padahal tayangnya rata
+            f.writeBytes(k("moov", k("mvhd", a(0, 0, 0, 1000, 0)), jalur("vide", 90000, a(0, 7, 1, 9, 1, 5991, 1, 9, 1, 5991, 1, 9, 1, 5991, 1, 3000), null,
+                a(0x1000000, 7, 1, 0, 1, 5991, 1, -3000, 1, 5991, 1, -3000, 1, 5991, 1, -3000))))
+            java.io.FileInputStream(f).use { assertEquals("berkas: 7 gambar, 0.23 s, gambar mulai 0.00, tanpa celah", Mp4.periksa(it.channel, 30)) }
             f.writeBytes(ByteArray(300)); java.io.FileInputStream(f).use { assertEquals(null, Mp4.periksa(it.channel, 30)) }
         } finally { f.delete() }
     }

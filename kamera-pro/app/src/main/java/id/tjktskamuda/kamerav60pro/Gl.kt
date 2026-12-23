@@ -174,6 +174,23 @@ class Egl {
     fun waktu(s: EGLSurface, ns: Long) { EGLExt.eglPresentationTimeANDROID(display, s, ns) }
     fun hapus(s: EGLSurface) { pakaiKosong(); EGL14.eglDestroySurface(display, s) }
 
+    /** Isi [s] dengan [banyak] gambar hitam dari utas dan konteks tersendiri. Permukaannya bebas dipakai lagi setelah utasnya selesai. */
+    fun panaskan(s: EGLSurface, banyak: Int): Thread = Thread({
+        val k = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+        if (k != null && k != EGL14.EGL_NO_CONTEXT) {
+            if (EGL14.eglMakeCurrent(display, s, s, k)) for (i in 0 until banyak) {
+                GLES30.glClearColor(0f, 0f, 0f, 1f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                waktu(s, System.nanoTime())
+                if (!tampilkan(s)) break
+                Thread.sleep(16)
+            }
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            EGL14.eglDestroyContext(display, k)
+        }
+        EGL14.eglReleaseThread()
+    }, "pemanas").apply { start() }
+
     fun tutup() {
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
         EGL14.eglDestroySurface(display, kosong)

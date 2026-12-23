@@ -122,10 +122,13 @@ class GerakZoom(awal: Float = 1f) {
     /** Langsung di [z] tanpa gerakan. */
     fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0 }
 
-    /** Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). */
-    fun pada(t: Double, batas: Float = 0f): Float {
+    /**
+     * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
+     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika.
+     */
+    fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f): Float {
         val b = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
-        val ke = maxOf(ln(maxOf(tujuan, 0.01f).toDouble()), b)
+        val ke = maxOf(ln(maxOf(tujuan, sasaran, 0.01f).toDouble()), b)
         if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari)
         return exp(maxOf(keadaan(t).first, b)).toFloat()
     }
@@ -163,6 +166,50 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
 
     companion object { val PAS = Sejajar(0f, 0f, 1f) }
 }
+
+/**
+ * Menggeser gambar menuju letak yang diminta seperti pegas tanpa pantulan: mulai pelan, dan kecepatannya menyambung bila tujuannya
+ * diperbaiki di tengah jalan. Hasilnya hanya bergantung pada lamanya, bukan pada banyaknya bingkai.
+ */
+class GeserHalus {
+    private val x = floatArrayOf(0f, 0f, 1f)
+    private val v = FloatArray(3)
+
+    fun mulai(dari: Sejajar) { x[0] = dari.x; x[1] = dari.y; x[2] = dari.skala; v.fill(0f) }
+
+    fun maju(ke: Sejajar, dt: Float): Sejajar {
+        val e = exp(-LAJU * dt)
+        for ((i, k) in floatArrayOf(ke.x, ke.y, ke.skala).withIndex()) {
+            val d = x[i] - k
+            val w = v[i] + LAJU * d
+            x[i] = k + (d + w * dt) * e
+            v[i] = (v[i] - LAJU * w * dt) * e
+        }
+        return Sejajar(x[0], x[1], x[2])
+    }
+
+    private companion object { const val LAJU = 13f } // 90% dalam 0,3 detik
+}
+
+/**
+ * Berapa bagian penampung penstabil yang masih tertutup gambar lensa penggantinya saat ia mulai tampil. [rasio] = sisi pendek / sisi
+ * panjang gambarnya, [besar] = zoom terlebarnya, [luasX] = lebar penampung, [tujuan] = zoom yang diminta.
+ */
+fun ruangLensa(rasio: Float, besar: Float, luasX: Float, tujuan: Float): Float = minOf(1f, rasio / luasX * maxOf(tujuan, besar) / besar)
+
+// ---- Cuplikan untuk membandingkan dua lensa ----
+
+private const val BENTUK_CUPLIK = Cuplikan.L.toFloat() / Cuplikan.T
+
+/** Zoom terlebar yang cuplikannya masih tertutup seluruhnya oleh gambar lensa ini. Gambar 16:9 lebih sempit daripada cuplikannya. */
+fun zoomCuplik(besar: Float, rasio: Float): Float = besar * maxOf(1f, BENTUK_CUPLIK / rasio)
+
+/**
+ * Bagian gambar (lebar, tinggi) yang dibaca supaya cuplikan semua lensa memuat luas pandang yang sama pada [zoom], apa pun bentuk
+ * alirannya. Bila luasnya berbeda, letak yang terukur salah dan kedua gambar terlihat berbayang saat dilebur.
+ */
+fun potonganCuplik(besar: Float, rasio: Float, zoom: Float): Pair<Float, Float> =
+    (besar / zoom * BENTUK_CUPLIK / rasio).coerceIn(0.02f, 1f) to (besar / zoom).coerceIn(0.02f, 1f)
 
 /**
  * [letak] diukur [PencocokWarna] pada cuplikan yang menampilkan [bagianX] x [bagianY] gambar lensa baru. [gerak] = pergeseran isi

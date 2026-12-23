@@ -72,7 +72,7 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     fun rentangUntuk(fps: Int): Range<Int> = rentangFps.filter { it.upper == fps }.maxByOrNull { it.lower }
         ?: rentangFps.filter { it.upper > fps }.minWithOrNull(compareBy({ it.upper }, { -it.lower })) ?: Range(fps, fps)
 
-    val bisa24 = rentangFps.any { it.lower == 24 && it.upper == 24 }
+    val bisa24 = rentangFps.any { it.upper == 24 }
 
     /** Lensa mengenal kegunaan aliran "merekam video". */
     val gunaRekam = Build.VERSION.SDK_INT >= 33 && c[CC.SCALER_AVAILABLE_STREAM_USE_CASES]?.contains(CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()) == true

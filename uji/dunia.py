@@ -69,7 +69,7 @@ if stabil:
         if ' && !penimbang.kewalahan)' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[(' && !penimbang.kewalahan)',')',1)])
         if 'get() = stabilMs > 900f' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
     if 'hadang' in sys.argv[1]: # utas gambar tertahan 0,45 detik berulang kali selama merekam
-        ed('MesinGambar.kt',[('        lukisLalu = jam\n        egl.pakaiKosong()\n','        lukisLalu = jam\n        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(HADANG)\n        egl.pakaiKosong()\n',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])
+        ed('MesinGambar.kt',[('        egl.pakaiKosong()\n        beku?.let { if (it.tahap == 1) { ','        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(HADANG)\n        egl.pakaiKosong()\n        beku?.let { if (it.tahap == 1) { ',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])
 # pelan: kamera 6 gambar per detik, supaya beban emulator terhadap jarak antar gambar kira-kira seperti 4K di V60
 if 'pelan' in sys.argv[1]:
     ed('Kamera.kt',[('        isi(b, konfig, foto)\n        return b\n','        isi(b, konfig, foto)\n        if (!foto) { b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF); b.set(CaptureRequest.SENSOR_FRAME_DURATION, 166_666_667L); b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 10_000_000L); b.set(CaptureRequest.SENSOR_SENSITIVITY, 400) }\n        return b\n',1)])
@@ -89,3 +89,7 @@ if 'tolakintip' in sys.argv[1]:
 
 if 'catat' in sys.argv[1]:
     ed('Penstabil.kt',[('            kirim(s.waktu) { lebar, tinggi,','            android.util.Log.i("UjiGerak", "${s.waktu} ${l.waktu} ${l.tampil} ${s.lapisan!!.last().gambar.d.joinToString(",")} ${hasil[36]},${hasil[37]},${hasil[38]},${hasil[39]},${hasil[40]},${hasil[41]},${hasil[42]},${hasil[43]},${hasil[44]} ${l.ax} ${s.lapisan!!.size} ${s.lapisan!!.last().geserX},${s.lapisan!!.last().geserY} ${l.hx} ${s.lapisan!!.last().bagianX}")\n            kirim(s.waktu) { lebar, tinggi,',1)])
+
+# sempit: seperti V60, aliran lensa tele 16:9 sedangkan lensa utama 4:3
+if 'sempit' in sys.argv[1]:
+    ed('MainActivity.kt',[('    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n','    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n        if (l.id == "1") return Ukuran(1280, 720)\n',1)])

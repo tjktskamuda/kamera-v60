@@ -60,6 +60,8 @@ elif MODE.startswith('dunia'):
     for i in range(2): bolak()
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
+    if 'bolak' in MODE:
+        for w in (1.2,.9,1.6,1.1): tap(a); time.sleep(w); tap(c); time.sleep(2.5)
     rana(20)
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
