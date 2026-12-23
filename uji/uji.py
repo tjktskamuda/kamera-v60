@@ -28,7 +28,7 @@ def geser(t,dx,rul=False):
     time.sleep(1.5)
 def rana(w=3): s('input keyevent 25'); time.sleep(w)
 def mulai(): s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6)
-s('settings put global hide_error_dialogs 1'); s('wm size 1080x2392'); s('wm density 480'); s('settings put system screen_off_timeout 1800000')
+s('settings put global hide_error_dialogs 1'); s('wm size 540x1196' if MODE.startswith('dunia') else 'wm size 1080x2392'); s('wm density 240' if MODE.startswith('dunia') else 'wm density 480'); s('settings put system screen_off_timeout 1800000')
 s('cmd overlay enable com.android.internal.display.cutout.emulation.hole'); time.sleep(6)
 s('am force-stop com.google.android.apps.nexuslauncher')
 sh('install','-r','kamera-pro/app/build/outputs/apk/release/app-release.apk',t=200); sh('logcat','-c')
@@ -57,7 +57,7 @@ elif MODE.startswith('dunia'):
     for i in range(2): bolak()
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
-    rana(6)
+    rana(20)
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)
