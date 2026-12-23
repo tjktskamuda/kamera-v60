@@ -142,5 +142,5 @@ else: # macet: lensa telefoto terbuka tetapi tidak mengirim gambar
     ketuk('Lensa Telefoto',2); foto('95-macet'); time.sleep(4); foto('96-pulih'); time.sleep(3); foto('97-pulih'); print([n.get('text') for n in pohon().iter('node') if n.get('text')][:12])
 L=s('ls "/sdcard/DCIM/Kamera V60"').split('\n')
 os.makedirs(f'{O}/media',exist_ok=True); sh('pull','/sdcard/DCIM/Kamera V60/.',f'{O}/media',t=200); print(L)
-log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
+log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|UjiGerak|kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
 i=log.find('FATAL EXCEPTION'); open(f'{O}/crash.txt','w').write(log[i:i+4000] if i>=0 else '')

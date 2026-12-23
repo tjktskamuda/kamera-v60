@@ -70,3 +70,6 @@ if 'intip' in sys.argv[1]:
     ed('Logika.kt',[('it.lebar in 960..1920','it.lebar in 300..1000',1),('- 1f) < 0.01f }','- 1f) < 0.6f }',1),('abs(it.lebar - 1280) }','abs(it.lebar - 640) }',1)])
 if 'tolakintip' in sys.argv[1]:
     ed('Kamera.kt',[('            c.createCaptureSession(susunan)','            if (intip != null) error("ditolak untuk uji")\n            c.createCaptureSession(susunan)',1)])
+
+if 'catat' in sys.argv[1]:
+    ed('Penstabil.kt',[('            kirim(s.waktu) { lebar, tinggi,','            android.util.Log.i("UjiGerak", "${s.waktu} ${l.waktu} ${l.tampil} ${s.lapisan.last().gambar.d.joinToString(",")} ${hasil[36]},${hasil[37]},${hasil[38]},${hasil[39]},${hasil[40]},${hasil[41]},${hasil[42]},${hasil[43]},${hasil[44]} ${l.ax} ${s.lapisan.size} ${s.lapisan.last().geserX},${s.lapisan.last().geserY} ${l.hx} ${s.lapisan.last().bagianX}")\n            kirim(s.waktu) { lebar, tinggi,',1)])
