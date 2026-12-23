@@ -67,12 +67,14 @@ elif MODE.startswith('balik'):
     b=cari('Ganti kamera'); print('tombol',b)
     if MODE=='balikdatar':
         print(sh('emu','sensor','set','acceleration','9.81:0:0')); time.sleep(3); foto('90-datar'); rana(8); rekamlayar('pertukaran',lambda: tap(b),7); time.sleep(3); foto('91-depan'); tap(b); time.sleep(8); rana(8); foto('92-selesai')
-        sh('emu','sensor','set','acceleration','0:9.81:0'); time.sleep(3); rana(8); rekamlayar('pertukaran-tegak',lambda: tap(b),7); time.sleep(2); rana(8); sys.exit()
+        sh('emu','sensor','set','acceleration','0:9.81:0'); time.sleep(3); rana(8); rekamlayar('pertukaran-tegak',lambda: tap(b),7); time.sleep(2); rana(8)
+        sh('emu','sensor','set','acceleration','-9.81:0:0'); time.sleep(3); ketuk('Penstabil',2); ketuk('Mati',4); s('input keyevent 4'); time.sleep(1); rana(8); tap(b); time.sleep(8); foto('93-datar-mati'); rana(8)
     if MODE=='balikdepan': tap(b); time.sleep(6)
+    if MODE=='balikdatar': L=0
     foto('90-awal'); L=40 if MODE=='baliksinema' else 8
     def rekam():
         rana(L); foto('91-merekam'); tap(b); time.sleep(.5); foto('92-beku'); time.sleep(L); foto('93-berpindah'); tap(b); time.sleep(L); foto('94-kembali')
-    rekam(); rana(10); foto('95-selesai')
+    if MODE!='balikdatar': rekam(); rana(10); foto('95-selesai')
     if MODE=='balik':
         # pindah lalu langsung berhenti, ketukan beruntun, dan keluar aplikasi di tengah pertukaran
         rana(5); tap(b); time.sleep(.2); rana(8); foto('96-berhenti-cepat'); rana(4)
