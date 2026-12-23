@@ -353,6 +353,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         penuhkan()
     }
 
+    /** Satu kegagalan bisa hanya karena HP sedang sibuk. Caranya baru ditinggalkan bila dua kali berturut-turut gagal. */
+    private fun gagalSekali(kunci: String) = buku.tulis(kunci, if (buku.baca(kunci) == "ragu") "tidak" else "ragu")
+    private fun berhasil(kunci: String) { if (buku.baca(kunci) == "ragu") buku.tulis(kunci, "ya") }
+
     // ---- Lensa siaga ----
 
     /*
@@ -424,10 +428,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         setelanBaru = null
         ulangi()
         h.postDelayed({
-            if (lama !== l || mesin.adaCalon) return@postDelayed
+            if (lama !== l || mesin.adaCalon) { berhasil(kunciSiaga(k, t)); return@postDelayed }
             Log.w(TAG, "Lensa siaga ${t.lensa.id} tidak mengirim gambar, dibuka ulang")
             mesin.buku.tulis("L${t.lensa.id} siaga tidak menyahut")
-            buku.tulis(kunciSiaga(k, t), "tidak")
+            gagalSekali(kunciSiaga(k, t))
             if (kembaliKeLama(s.perangkat, l.konfig, false)) proses()
         }, 1500)
         h.postDelayed({ if (lama === l) tutupLama() }, 4000)
@@ -481,7 +485,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         fun gagal(c: CameraDevice?, alasan: String) {
             if (menyediakan !== t) return
             Log.w(TAG, "Lensa ${t.lensa.id} tidak bisa disiagakan: $alasan")
-            buku.tulis(kunciSiaga(k, t), "tidak")
+            gagalSekali(kunciSiaga(k, t))
             menyediakan = null
             c?.let { ditutup += it; it.close() }
             mesin.lepasLensaSiaga()
@@ -545,9 +549,11 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val t = aktif ?: return
         val s = sesi
         h.postDelayed({
-            if (aktif !== t || sesi !== s || mesin.sudahPenuh) return@postDelayed
+            if (aktif !== t || sesi !== s) return@postDelayed
+            if (mesin.sudahPenuh) { berhasil(kunciIntip(t.lensa)); return@postDelayed }
             Log.w(TAG, "Lensa ${t.lensa.id} tidak mengirim gambar penuh setelah aliran kecil, disusun ulang")
-            buku.tulis(kunciIntip(t.lensa), "tidak")
+            mesin.buku.tulis("L${t.lensa.id} gambar penuhnya tidak datang, disusun ulang")
+            gagalSekali(kunciIntip(t.lensa))
             aktif = null
             proses()
         }, 2500)
