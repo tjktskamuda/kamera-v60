@@ -150,6 +150,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.selesaiCocok = { lensa, hasil -> h.post { catatWarna(lensa, hasil) } }
         mesin.zoomTenang = { h.post { if (setelan.zoom != zoomKirim) ulangi() } }
         mesin.tergantikan = { h.post { selesaiTumpuk() } }
+        mesin.siagaHilang = { s -> h.post { if (siaga?.permukaan === s) { mesin.buku.tulis("lensa siaga kehilangan permukaannya"); tutupSiaga() } } }
     }
 
     private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna2_${lensa}_${kotakCahaya(gelap) + geser}"

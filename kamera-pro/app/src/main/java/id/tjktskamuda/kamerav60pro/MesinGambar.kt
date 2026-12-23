@@ -96,6 +96,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var diminta = 0L
         /** Kameranya sudah boleh ditutup walau gambar terakhirnya masih memudar. */
         var dilepas = false
+        var pensiunSejak = 0L
         /**
          * Penyejajaran dengan lensa lain selama berganti; pengaruhnya [bobot] hilang perlahan setelah lensa ini tampil sendirian.
          * Yang digeser selalu lensa yang lebih lebar, karena hanya gambarnya yang punya sisa di tepi.
@@ -629,10 +630,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Lensa yang akan siaga begitu gambarnya selesai memudar. */
     private var akanSiaga: Masukan? = null
 
+    /** Permukaan lensa yang akan disiagakan sudah tidak ada, jadi kameranya tidak berguna lagi. */
+    @Volatile var siagaHilang: ((Surface) -> Unit)? = null
+
     /** Lensa dengan permukaan [s] berhenti mengirim gambar, tetapi kameranya tidak ditutup. */
     fun istirahatkan(s: Surface) {
         h.post {
-            val m = (listOfNotNull(kini, calon, baru) + pensiun).firstOrNull { it.surface === s } ?: return@post
+            val m = (listOfNotNull(kini, calon, baru) + pensiun).firstOrNull { it.surface === s }
+            if (m == null) { siagaHilang?.invoke(s); return@post }
             if (m === kini || m === calon) akanSiaga = m else { pensiun -= m; if (baru === m) baru = null; parkir(m) }
         }
     }
@@ -696,7 +701,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /** Kamera lensa siaga akan ditutup. */
-    fun lepasLensaSiaga() { h.post { lensaSiaga?.let { pensiun += it }; lensaSiaga = null; akanSiaga = null } }
+    fun lepasLensaSiaga() { h.post { lensaSiaga?.let(::pensiunkan); lensaSiaga = null; akanSiaga = null } }
 
     /** Utas GPU tidak sempat menyiapkan permukaan. */
     class Terlambat : RuntimeException("Utas GPU sibuk")
@@ -711,14 +716,30 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Gambar lensa berikutnya sudah datang tetapi belum tampil. */
     val adaCalon get() = calon != null || baru?.sumber?.pernahDatang == true
 
-    fun buangPensiun() { h.post { ukurLama("buang lensa lama") { egl.pakaiKosong(); pensiun.forEach(::hapus); pensiun.clear(); pengembalian.tandai() } } }
+    /**
+     * Yang baru saja pensiun dibiarkan dulu: kabar penutupan kamera lain bisa datang tepat sebelum [istirahatkan] sempat menyelamatkannya.
+     * Ia dibuang pada panggilan berikutnya.
+     */
+    fun buangPensiun() {
+        h.post {
+            val kini = SystemClock.elapsedRealtime()
+            val buang = pensiun.filter { kini - it.pensiunSejak >= 500 }
+            if (buang.isEmpty()) return@post
+            ukurLama("buang lensa lama") { egl.pakaiKosong(); buang.forEach(::hapus); pensiun.removeAll(buang.toSet()); pengembalian.tandai() }
+        }
+    }
+    private fun pensiunkan(m: Masukan) {
+        m.pensiunSejak = SystemClock.elapsedRealtime()
+        pensiun += m
+        h.postDelayed({ buangPensiun() }, 4000) // biasanya lebih cepat, saat kameranya selesai ditutup
+    }
 
     /** Batalkan lensa yang belum tampil karena pengguna kembali ke lensa [lama]. False bila sudah terlanjur berganti. */
     fun batalkanBaru(lama: String): Boolean {
         var bisa = false
         tunggu {
             if (kini?.lensa != lama) return@tunggu
-            pensiun += listOfNotNull(baru, calon)
+            listOfNotNull(baru, calon).forEach(::pensiunkan)
             baru = null
             calon = null
             pudar = 0f
@@ -1011,7 +1032,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letakDikenal(pasangan(a, b)) != null) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR) "" else ", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
             }
             if (pudar >= 1f) {
-                if (a === akanSiaga) parkir(a) else if (a.bertumpuk) { pensiun += a; h.postDelayed({ buangPensiun() }, 4000) } else hapus(a) // biasanya lebih cepat, saat kameranya selesai ditutup
+                if (a === akanSiaga) parkir(a) else if (a.bertumpuk) pensiunkan(a) else hapus(a)
                 b.sendiri = SystemClock.elapsedRealtime()
                 catatanGanti = (catatanGanti + ("${a.lensa}>${b.lensa} ${if (b.dariSiaga) "siaga" else if (b.lewatKecil) "ringan" else if (a.bertumpuk) "tumpuk" else "urut"} ${b.sejak - b.diminta}+$umur ms" +
                     (if (b.terukur) "" else if (letakDikenal(pasangan(a, b)) != null) ", letak diingat" else ", letak tak terukur") + (if (perekam != null) ", hilang ${hilang - hilangAwal}" else ""))).takeLast(4)
