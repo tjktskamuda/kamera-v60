@@ -430,7 +430,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val lalu = m.ukuran ?: letakDikenal(kunci)
         // Satu ukuran bisa keliru, misalnya karena benda bergerak. Baru dipercaya bila dua ukuran berturut-turut sepakat dan
         // selisihnya wajar; letak yang salah membuat gambarnya melompat dan berbayang, lebih buruk daripada tidak disejajarkan.
-        if (lalu == null || !layakDiingat(lalu, ini)) { m.ukuran = ini; return }
+        val sepakat = lalu != null && layakDiingat(lalu, ini)
+        Log.i("KameraPro", "Letak ${a.lensa}-${m.lensa}: ${ini.ringkas}${if (sepakat) "" else ", belum pasti"}")
+        if (lalu == null || !sepakat) { m.ukuran = ini; return }
         val k = lalu.menuju(ini, 0.5f)
         m.ukuran = k
         letakLensa[kunci] = k
@@ -810,7 +812,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
-                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.intip != null) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil"); tergantikan?.invoke() }
+                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.intip != null) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letakDikenal(pasangan(a, b)) != null) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR) "" else ", tanpa lebur"}"); tergantikan?.invoke() }
             }
             if (pudar >= 1f) {
                 if (a.bertumpuk) { pensiun += a; h.postDelayed({ buangPensiun() }, 4000) } else hapus(a) // biasanya lebih cepat, saat kameranya selesai ditutup

@@ -166,6 +166,7 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
     /** Masih mungkin untuk dua lensa di HP yang sama; di luar itu ukurannya pasti keliru. */
     val wajar get() = abs(x) < 0.06f && abs(y) < 0.06f && abs(skala - 1f) < 0.1f
     fun tulis() = "$x;$y;$skala"
+    val ringkas get() = "%.3f %.3f skala %.3f".format(java.util.Locale.ROOT, x, y, skala)
 
     companion object {
         val PAS = Sejajar(0f, 0f, 1f)

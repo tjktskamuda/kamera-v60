@@ -110,7 +110,7 @@ class Gerak(ctx: Context, val buku: BukuWarna) : SensorEventListener {
             repeat(1023) { if (saat[i] <= t || saat[i] == 0L) return i; i = (i - 1) and 1023 }
             return i
         }
-        if (dari <= 0L || saat[ke] == 0L || abs(saat[ke] - sampai) > 500_000_000L || abs(sampai - dari) > 2_000_000_000L) return 0f to 0f
+        if (dari <= 0L || saat[ke] == 0L || abs(saat[ke] - sampai) > 1_500_000_000L || abs(sampai - dari) > 2_000_000_000L) return 0f to 0f
         val a = cari(dari)
         val b = cari(sampai)
         if (saat[a] == 0L || saat[b] == 0L) return 0f to 0f
