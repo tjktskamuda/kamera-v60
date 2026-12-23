@@ -64,6 +64,7 @@ if stabil:
     if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1),('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)])
     if 'isi' in sys.argv[1]:
         ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),('jam - waktu < 700_000_000L','jam - waktu < 2_000_000_000L',1)])
+        if ' && !penimbang.kewalahan)' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[(' && !penimbang.kewalahan)',')',1)])
         if 'get() = stabilMs > 900f' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('get() = stabilMs > 900f / (perekam?.fps ?: 30)','get() = false',1)])
     if 'hadang' in sys.argv[1]: # utas gambar tertahan 0,45 detik berulang kali selama merekam
         ed('MesinGambar.kt',[('        lukisLalu = jam\n        egl.pakaiKosong()\n','        lukisLalu = jam\n        if (perekam != null && dari != null && ++ujiHadang % 25 == 0) Thread.sleep(450)\n        egl.pakaiKosong()\n',1),('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n','    private var ujiHadang = 0\n'+('    private var susulan = false\n' if 'private var susulan' in open(J+'MesinGambar.kt').read() else '    private var stabilMs = 0f\n'),1)])

@@ -601,6 +601,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         return true
     }
 
+    private val penimbang = Penimbang()
     private var susulan = false
     /** Semua gambar sedang dipegang: kembalikan begitu GPU selesai membacanya, tanpa menunggu gambar berikutnya yang tidak bisa datang. */
     private fun susulkanKembali(p: Penampung) {
@@ -640,6 +641,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun aturHitungan(fps: Int) {
         fpsHitung = fps
         rincian.ulang()
+        penimbang.ulang()
         hitungan = 0; hilang = 0; diisi = 0; hilangMula = 0; tertinggal = 0; pegang = 0
         perLensa.clear()
         kirimMs = 0f; tampilMs = 0f
@@ -695,6 +697,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (fpsHitung > 0) rincian.mulai()
         egl.pakaiKosong()
         rincian.ukur("kembalikan") { pengembalian.kembalikan() }
+        m.sumber?.let { p ->
+            // Tanpa rekaman tidak ada yang perlu diselamatkan: layar selalu mengejar gambar terbaru
+            if (perekam == null) p.sisakan(2)
+            else if (m === pemandu()) {
+                val n = penimbang.lewatkan(System.nanoTime(), p.menunggu, p.penuh)
+                if (n > 0) { p.sisakan(p.menunggu - n); buku.tulis("HP tertinggal, $n gambar dilewati") }
+            }
+        }
         if (!rincian.ukur("ambil") { ambil(m) }) return
         beku?.let { if (it.tahap == 1 && m in it.lama) { pengembalian.tandai(); return } } // gambarnya sudah dibekukan
         zoomBingkai(m)?.let { m.zoom = it }
@@ -1096,7 +1106,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             rincian.ukur("ukur") { p.periksaUkuran() }
             val ini = Jejak(if (b == null) listOf(satu(a, 1f)) else listOf(satu(a, 1f), satu(b, lebur)), l, tampil, waktu)
             // Tertinggal jauh berarti HP-nya yang kewalahan; gambar tambahan hanya memperparah
-            if (tempat != null && tempat.kosong in 1..12 && jam - waktu < 700_000_000L) jejak?.let { rincian.ukur("hitung") { isi(p, it, ini, tempat.kosong) } }
+            if (tempat != null && tempat.kosong in 1..12 && jam - waktu < 700_000_000L && !penimbang.kewalahan) jejak?.let { rincian.ukur("hitung") { isi(p, it, ini, tempat.kosong) } }
             rincian.ukur("hitung") { p.tahan(l, waktu, ini.lapisan) }
             jejak = ini
             if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(m.tekstur, m.matriks, UKUR, UKUR, l.cx, l.cy) }

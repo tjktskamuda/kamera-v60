@@ -247,7 +247,38 @@ class Antrean<T : Any>(private val maks: Int, private val buang: (T) -> Unit, pr
     /** Buang yang menunggu. True bila perlu [isiUlang], seperti pada [kembali]. */
     @Synchronized fun kosongkan(): Boolean { isi.forEach(buang); isi.clear(); return terhalang && !selesai }
 
+    /** Buang yang paling lama sampai paling banyak [n] yang menunggu. Mengembalikan banyaknya yang dibuang. */
+    @Synchronized fun sisakan(n: Int): Int { var b = 0; while (isi.size > n) { buang(isi.removeFirst()); b++ }; return b }
+
+    /** Sebelumnya antrean penuh, jadi mungkin ada gambar yang belum sempat diambil. */
+    val perluDiisi: Boolean @Synchronized get() = terhalang && !selesai
+
     @Synchronized fun tutup() { selesai = true; kosongkan() }
+}
+
+/**
+ * Antrean panjang ada untuk meredam hambatan sesaat. Bila tetap penuh berdetik-detik, HP-nya memang tidak sanggup: antrean itu
+ * hanya membuat layar tertinggal tanpa menyelamatkan satu gambar pun, jadi untuk sementara dipendekkan.
+ */
+class Penimbang {
+    private var sejak = 0L
+    private var sampai = 0L
+    /** Sedang memakai antrean pendek; gambar tambahan hanya memperparah. */
+    var kewalahan = false
+        private set
+
+    fun ulang() { sejak = 0L; sampai = 0L; kewalahan = false }
+
+    /** Banyaknya gambar terlama yang sebaiknya dilewati. [penuh] = kamera sudah tidak kebagian tempat. */
+    fun lewatkan(jam: Long, menunggu: Int, penuh: Boolean): Int {
+        if (!kewalahan) {
+            if (menunggu < 8) sejak = 0L else if (penuh && sejak == 0L) sejak = jam
+            if (sejak == 0L || jam - sejak < 3_000_000_000L) return 0
+            kewalahan = true
+            sampai = jam + 10_000_000_000L
+        } else if (jam > sampai) { ulang(); return 0 }
+        return (menunggu - 3).coerceIn(0, 3)
+    }
 }
 
 /** Ke mana waktu utas gambar habis. Dirangkum per detik, ditambah satu baris untuk tiap bingkai yang lamanya melewati [lama] ms. */

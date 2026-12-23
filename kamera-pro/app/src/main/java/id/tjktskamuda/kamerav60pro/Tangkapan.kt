@@ -87,6 +87,9 @@ class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean,
     /** Gambar yang datang tidak dibutuhkan lagi. */
     fun buang() { if (antrean.kosongkan()) PENGAMBIL.post { isiUlang() } }
 
+    /** Lewati yang paling lama sampai paling banyak [n] yang menunggu. Mengembalikan banyaknya yang dilewati. */
+    fun sisakan(n: Int): Int = antrean.sisakan(n).also { if (it > 0 && antrean.perluDiisi) PENGAMBIL.post { isiUlang() } }
+
     fun kembali() { if (antrean.kembali()) PENGAMBIL.post { isiUlang() }; if (antrean.habis) tutupPembaca() }
 
     /** Melepas belasan buffer 4K memakan waktu; jangan sampai menahan utas gambar. */
