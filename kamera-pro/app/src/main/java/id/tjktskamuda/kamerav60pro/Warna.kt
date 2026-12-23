@@ -67,6 +67,7 @@ data class Nada(val geser: Float, val kali: Float) {
     fun terapkan(c: Float) = ((c - geser) * kali).coerceIn(0f, 1f)
     fun pada(c: Cuplikan) = if (this == SAMA) c else Cuplikan(FloatArray(c.rgb.size) { val v = terapkan(sqrt(c.rgb[it])); v * v })
     fun menuju(n: Nada, t: Float) = Nada(geser + (n.geser - geser) * t, kali + (n.kali - kali) * t)
+    fun jarak(n: Nada) = maxOf(abs(geser - n.geser), abs(kali - n.kali) / 2)
     fun tulis() = "$geser;$kali"
 
     companion object {

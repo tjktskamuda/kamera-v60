@@ -229,6 +229,7 @@ void main(){
 class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi, val nada: Nada) {
     /** Gambar yang sama pada zoom [r] kali lebih besar. */
     fun untuk(r: Float) = Lapisan(gambar, matriks, bagianX / r, bagianY / r, geserX, geserY, alfa, koreksi, nada)
+    fun pudar(a: Float) = Lapisan(gambar, matriks, bagianX, bagianY, geserX, geserY, a, koreksi, nada)
 }
 
 /** Menggambar bingkai yang masih di buffer kameranya. Tiap utas GPU memakai miliknya sendiri. */
@@ -536,6 +537,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         /** Bingkai yang digambar utas lain sudah selesai dibaca. */
         fun selesai() { slot.dikirim = false; lepas(slot) }
     }
+
+    /** Bingkai yang sedang tampil, untuk memanaskan utas perekam sebelum merekam. Harus diakhiri dengan [Siap.selesai]. */
+    fun contoh(): Siap? = terakhir?.takeIf { it.lapisan != null && !it.dikirim && !merekam }?.let { it.dikirim = true; Siap(it, 0L, hasilLayar.copyOf(), false) }
 
     /**
      * Bingkai berikutnya untuk rekaman bila sudah waktunya. [kirim] mengembalikan true bila bingkainya digambar utas lain; gambarnya

@@ -364,6 +364,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun bacaKecil(m: Masukan): Boolean = m.gambar?.asal === m.intip && m.intip != null &&
         cuplik(m, zoomCuplik(m.besar, m.rasio) * 1.05f, kirimAcuan.value, isiKecilNada.value, Nada.SAMA) { kecilAda = it }
     private var kecilAda = false
+    private val nadaRagu = HashMap<String, Nada>()
 
     private fun ukurNada(m: Masukan) {
         cuplik(m, zoomCuplik(m.besar, m.rasio) * 1.05f, kirimBaru.value, isiPenuhNada.value, Nada.SAMA) { ada ->
@@ -373,7 +374,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 val n = Nada.ukur(Cuplikan.dari(isiKecilNada.value), Cuplikan.dari(isiPenuhNada.value))
                 h.post {
                     buku.tulis("nada aliran kecil L${m.lensa}: ${n?.let { "%.3f x%.3f".format(java.util.Locale.ROOT, it.geser, it.kali) } ?: "tidak terbaca"}, dipakai ${m.nada?.let { "%.3f x%.3f".format(java.util.Locale.ROOT, it.geser, it.kali) } ?: "-"}")
-                    if (n != null) { val lalu = Nada.baca(gerak.buku.baca(kunciNada(m))); gerak.buku.tulis(kunciNada(m), (lalu?.menuju(n, 0.5f) ?: n).tulis()) }
+                    if (n != null) {
+                        // Satu ukuran yang jauh berbeda biasanya karena HP sempat menoleh; baru dipercaya bila terulang
+                        val lalu = Nada.baca(gerak.buku.baca(kunciNada(m)))
+                        val ragu = nadaRagu.put(m.lensa, n)
+                        if (lalu == null || lalu.jarak(n) < 0.03f) gerak.buku.tulis(kunciNada(m), (lalu?.menuju(n, 0.5f) ?: n).tulis())
+                        else if (ragu != null && ragu.jarak(n) < 0.03f) gerak.buku.tulis(kunciNada(m), n.tulis())
+                    }
                 }
             }
         }
@@ -1439,7 +1446,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** Buka permukaan perekam sebelum tombol rekam ditekan, supaya bak gambarnya bisa dibuat lebih dulu lewat [IntiGambar.siapkanBak]. */
     fun siagakan(s: Surface): Boolean {
-        tunggu { buangSiaga(); siaga = egl.permukaan(s)?.let { s to it }; utasRekam.ulang(); hangatkanPencocok() }
+        tunggu { buangSiaga(); siaga = egl.permukaan(s)?.let { s to it }; hangatkanPencocok(); hangatkanPerekam() }
         return siaga?.first === s
     }
 
@@ -1449,6 +1456,16 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
      * tidak membuangnya, yang tertahan hanya utas itu dan pratinjaunya tetap jalan.
      */
     fun panaskan(s: Surface): Egl.Pemanas? = siaga?.takeIf { it.first === s }?.let { egl.Pemanas(it.second, 10).apply { start() } }
+
+    /** Program GPU di utas perekam baru benar-benar disiapkan saat pertama kali menggambar, dan itu tidak boleh terjadi di awal video. */
+    private fun hangatkanPerekam() {
+        if (perekamHangat || !utasRekam.bisa) return
+        val b = penstabil?.takeIf { penstabilJalan && !modeSinema }?.contoh() ?: return
+        perekamHangat = true
+        GLES30.glFlush()
+        utasRekam.kirim(UtasRekam.Tugas(null, 64, 64, 0L, checkNotNull(b.lapisan), b.h, 0, false, filter, kuat, 0f) { b.selesai(); pengembalian.tandai() })
+    }
+    private var perekamHangat = false
 
     private fun buangSiaga() { siaga?.let { egl.hapus(it.second) }; siaga = null }
     fun lepasSiaga() = tunggu { buangSiaga() }

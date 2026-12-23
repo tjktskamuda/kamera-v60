@@ -17,9 +17,12 @@ import java.util.concurrent.TimeUnit
  * Teksturnya milik bersama, tetapi tiap utas memakai program GPU-nya sendiri. Bingkai yang selesai dilaporkan ke [utama].
  */
 class UtasRekam(private val induk: Egl, private val utama: Handler, private val derau: (GambarKamera) -> Float, catat: (String) -> Unit) {
-    /** @param usai dipanggil di utas gambar setelah GPU selesai membaca gambar kameranya; false bila bingkainya dilewati */
+    /**
+     * @param ke permukaan perekam, atau null untuk pemanasan: digambar kecil di luar layar supaya program GPU-nya selesai disiapkan
+     * @param usai dipanggil di utas gambar setelah GPU selesai membaca gambar kameranya; false bila bingkainya dilewati
+     */
     class Tugas(
-        val ke: EGLSurface, val lebar: Int, val tinggi: Int, val waktu: Long, val lapisan: List<Lapisan>, val h: FloatArray, val cermin: Int,
+        val ke: EGLSurface?, val lebar: Int, val tinggi: Int, val waktu: Long, val lapisan: List<Lapisan>, val h: FloatArray, val cermin: Int,
         val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val usai: (Boolean) -> Unit,
     ) { val saat = System.nanoTime() }
 
@@ -87,6 +90,12 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
 
     private fun gambar(t: Tugas): Boolean {
         val e = egl ?: return false
+        if (t.ke == null) {
+            e.pakaiKosong()
+            for (alfa in listOf(1f, 0.5f)) pelukis.gambar(t.lapisan.map { it.pudar(alfa) }, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau)
+            GLES30.glFinish()
+            return true
+        }
         rincian.mulai()
         if (!e.pakai(t.ke)) return false
         // Perintah gambar pertama menunggu perekam menyediakan tempat kosong; dipisah supaya ketahuan bila di situ macetnya
