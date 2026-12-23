@@ -58,6 +58,7 @@ elif MODE.startswith('dunia'):
     rekamlayar('foto',bolak,11); foto('01'); ketuk('Video',7)
     if 'stabil' not in MODE: ketuk('Penstabil',2); ketuk('Mati',4); s('input keyevent 4'); time.sleep(2)
     for i in range(2): bolak()
+    if 'sedia' in MODE: s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(8); ketuk('Video',12); foto('09-dibuka-lagi')
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
     if 'bolak' in MODE:

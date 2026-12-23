@@ -645,10 +645,21 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         m.ulang()
         m.penampung?.buang()
         m.intip?.buang()
+        buangSisa(m)
         lensaSiaga = m
         pengembalian.tandai()
         // Belasan gambar 4K memakan ratusan MB. Dikembalikan setelah yang masih ditahan penstabil selesai dipakai.
         h.postDelayed({ if (lensaSiaga === m) m.penampung?.kosongkan() }, 700)
+    }
+
+    /**
+     * SurfaceTexture tidak mengabarkan gambar berikutnya selama masih ada satu yang belum diambil, jadi sisa dari sebelum lensanya
+     * diistirahatkan harus diambil dulu.
+     */
+    private fun buangSisa(m: Masukan) {
+        val st = m.st ?: return
+        egl.pakaiKosong()
+        try { st.updateTexImage() } catch (e: RuntimeException) { Log.w("KameraPro", "Membuang sisa gambar", e) }
     }
 
     /** Lensa ini tidak dipakai lagi. Yang akan siaga disimpan, bukan dibuang. */
@@ -676,6 +687,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             lensaSiaga = null
             m.penampung?.lupakan()
             m.intip?.lupakan()
+            buangSisa(m)
             buku.tulis("bangunkan lensa ${m.lensa}")
             mulaiTunggu(m)
             bisa = true
@@ -866,7 +878,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun bingkai(m: Masukan) {
         if (m !== baru && m !== kini && m !== calon) {
             m.sumber?.buang()
-            if (m === lensaSiaga) { egl.pakaiKosong(); m.st?.updateTexImage() } // supaya sisa ini tidak muncul saat lensanya dibangunkan
+            if (m === lensaSiaga) buangSisa(m)
             return
         }
         if (fpsHitung > 0) rincian.mulai()
