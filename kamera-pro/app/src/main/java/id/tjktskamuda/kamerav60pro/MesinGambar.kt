@@ -559,7 +559,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 if (pertama) { m.penuh = true; m.intip?.let { it.buang(); it.kosongkan() }; buku.tulis("L${m.lensa} gambar penuh pertama") }
                 bingkai(m)
                 // Gambar penuhnya bisa belum terambil; jangan sampai gambar kecil dibandingkan dengan dirinya sendiri
-                if (nadaDitunggu === m && m.gambar?.asal !== m.intip) { nadaDitunggu = null; ukurNada(m) }
+                if (nadaDitunggu === m && m.gambar != null && m.gambar?.asal !== m.intip) { nadaDitunggu = null; ukurNada(m) }
             } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
             // Lensa ini bisa tampil dan terekam dulu dari aliran kecilnya, jadi jumlahnya sama longgarnya; satu gambarnya hanya 1 sampai 2 MB
             val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, tahan + 20, false, pompa) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
@@ -613,6 +613,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     private fun hapus(m: Masukan) {
+        if (nadaDitunggu === m) nadaDitunggu = null
         m.penampung?.let { p ->
             m.gambar?.let(pengembalian::lepas)
             m.gambar = null
