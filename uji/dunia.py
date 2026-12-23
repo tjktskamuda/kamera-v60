@@ -1,7 +1,7 @@
 # Dunia buatan yang dihitung di shader: kedua lensa melihat pola yang sama, dengan letak, skala, dan terang yang sedikit berbeda,
 # sementara HP bergoyang. Dipakai untuk mengukur kehalusan pergantian lensa di video. Berlaku untuk versi lama (4.3) dan baru.
 import sys
-goyang=1 if 'goyang' in sys.argv[1] else 0
+stabil='stabil' in sys.argv[1]; goyang=1 if 'goyang' in sys.argv[1] or stabil else 0
 J='kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/'
 def ed(p,ps):
     s=open(J+p).read()
@@ -42,5 +42,20 @@ if baru:
     s=open(J+'Penstabil.kt').read(); i=s.index('    private val saat = LongArray(1024)'); j=s.index('    private var ke = 0\n',i)+len('    private var ke = 0\n')
     blok=s[i:j]; s=s[:i]+s[j:]; k=s.index('    init { kotlin.concurrent.thread'); s=s[:k]+blok+s[k:]; open(J+'Penstabil.kt','w').write(s)
 
+if stabil:
+    ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
+    ed('MesinGambar.kt',[('        m.waktu = waktuSensor(m)\n','        m.waktu = waktuSensor(m)\n        ujiDunia(m); m.gambar?.d = Uji.d.copyOf()\n',1),
+     ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
+     ('if (dari != null && dari === m) p.ukurNanti(','if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (dari != null && dari === m) p.ukurNanti(',1),
+     ('it.pajanan = pajananNs; it.sapuan = sapuanNs.coerceIn(0L, 50_000_000L)','it.pajanan = 0L; it.sapuan = 0L',1)])
+    ed('Penstabil.kt',[('uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + WARNA + """\nvec3 ambil(vec2 s){\n','uniform vec3 uKoreksi; uniform bool uSamakan;\n""" + DUNIA + WARNA + """\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
+     ('uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\nvoid main(){\n','uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\n""" + DUNIA + """\nvoid main(){\n',1),
+     ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
+     ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),
+     ('        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n','        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n        ujiPasang(pengecil, Uji.d)\n',1),
+     ('    private fun lukisKecil(','    private fun ujiPasang(p: Program, d: FloatArray) { GLES30.glUniform4f(p.u("uDunia"), d[0], d[1], d[2], d[3]); GLES30.glUniform1f(p.u("uTerangi"), d[4]); GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(p.u("uPola"), 7) }\n    private fun lukisKecil(',1),
+     ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
+     ('; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) }; Thread.sleep(3)',1)])
+    ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
     t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)); open(J+f,'w').write(t)

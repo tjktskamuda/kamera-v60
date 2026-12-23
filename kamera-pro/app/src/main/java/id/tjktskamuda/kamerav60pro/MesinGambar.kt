@@ -611,8 +611,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val umur = SystemClock.elapsedRealtime() - b.sejak
             // Gambar baru baru boleh terlihat setelah pajanan, warna, dan letaknya pas
             a.dekatiTujuan(dt)
-            val warnaSiap = acuan?.let { it.untuk !== b || (it.tenang && b.terukur && a.tuju?.let { t -> a.letak.jarak(t) > 0.002f } != true) || (it.tenang && umur > 700) || it.gagal >= 2 } ?: true
-            val siap = ((pajananSiap && umur > 60) || umur > 450) && (warnaSiap || umur > 900)
+            // Selama lensa lama masih berjalan tidak ada yang terasa menunggu, kecuali bila zoomnya tertahan karena ingin melebar
+            val sabar = if (!a.masihJalan) 900 else if (gerakZoom.tujuan < a.besar * 0.98f) 1200 else 2000
+            val warnaSiap = acuan?.let { it.untuk !== b || (it.tenang && b.terukur && a.tuju?.let { t -> a.letak.jarak(t) > 0.002f } != true) || (it.tenang && umur > sabar * 3 / 4) || it.gagal >= 2 } ?: true
+            val siap = ((pajananSiap && umur > 60) || umur > 450) && (warnaSiap || umur > sabar)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
                 // Geseran yang terlalu jauh akan membuat zoomnya memantul; cukup sejajarkan sebagian
                 while (b.bobot > 0.05f && tersempit(b) > maxOf(gerakZoom.tujuan, b.besar) * 1.07f) b.bobot -= 0.05f
