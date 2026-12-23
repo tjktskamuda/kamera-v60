@@ -37,7 +37,7 @@ if baru:
     ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true, priority = 10) { var n = SystemClock.elapsedRealtimeNanos(); while (true) { val kini = SystemClock.elapsedRealtimeNanos(); while (n < kini) { n += 2_500_000L; val t = n / 1e9 % 1000.0
         catat(n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat()) }; Thread.sleep(3) } } }
     override fun onAccuracyChanged(''',1),
-     ('{ catat(t, v[0], v[1]); IntiStabil.giroskop','{ IntiStabil.giroskop',1),
+     (('{ catat(t, v[0], v[1]); rasakan(t, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); IntiStabil.giroskop' if 'rasakan(t, sqrt' in open(J+'Penstabil.kt').read() else '{ catat(t, v[0], v[1]); IntiStabil.giroskop'),'{ IntiStabil.giroskop',1),
      ('    // Jumlah putaran sejak awal,','    // (dipindah) Jumlah putaran sejak awal,',1)])
     # larik giroskop harus sudah ada sebelum utasnya dimulai
     s=open(J+'Penstabil.kt').read(); i=s.index('    private val saat = LongArray(1024)'); j=s.index('    private var ke = 0\n',i)+len('    private var ke = 0\n')
