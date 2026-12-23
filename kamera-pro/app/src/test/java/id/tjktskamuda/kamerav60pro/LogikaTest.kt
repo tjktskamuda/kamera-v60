@@ -1,6 +1,7 @@
 package id.tjktskamuda.kamerav60pro
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,6 +79,29 @@ class LogikaTest {
         val u = (0..40).map { i -> z.pada(2.6 + i / 30.0, 1f + 0.03f * (1 - halus(i / 18f))) }
         assertTrue(u.zipWithNext().all { (a, b) -> b <= a + 1e-4f })
         assertEquals(1f, u.last(), 0.001f)
+    }
+
+    @Test fun letakLensaDiingatHanyaBilaMeyakinkan() {
+        val a = Sejajar(-0.011f, 0.007f, 0.985f)
+        assertTrue(layakDiingat(a, Sejajar(-0.013f, 0.006f, 0.98f)))
+        assertFalse(layakDiingat(a, Sejajar(-0.038f, 0.006f, 0.985f)))      // tidak sepakat
+        val aneh = Sejajar(-0.087f, 0.022f, 0.885f)                         // pernah terukur di emulator
+        assertFalse(layakDiingat(aneh, aneh))
+    }
+
+    @Test fun gambarYangHilangDiisiDenganJarakRata() {
+        val b = 1_000_000_000L / 30
+        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b, 30))              // tidak ada yang hilang
+        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b + 9_000_000, 30)) // hanya terlambat sedikit
+        assertEquals(listOf(6 * b), saatIsian(5 * b, 7 * b, 30))
+        assertEquals(4, saatIsian(0, 5 * b, 30).size)
+        assertEquals(emptyList<Long>(), saatIsian(0, 60 * b, 30))                 // terlalu lama untuk ditutupi
+        assertEquals(1, saatIsian(0, 2 * b / 2, 60).size)
+        // Pola yang terekam di V60 saat dua lensa berjalan bersamaan menjadi rata
+        val datang = listOf(0, 1, 3, 4, 6, 7, 14, 18, 23, 24).map { it * b }
+        val semua = (datang + datang.zipWithNext().flatMap { (x, y) -> saatIsian(x, y, 30) }).sorted()
+        assertEquals(25, semua.size)
+        assertTrue(semua.zipWithNext().all { (x, y) -> kotlin.math.abs(y - x - b) < 10 })
     }
 
     @Test fun lensaDisejajarkan() {

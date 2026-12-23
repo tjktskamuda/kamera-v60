@@ -17,6 +17,7 @@ import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import android.util.Range
 import android.util.Size
@@ -263,7 +264,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val p = perangkat
         when {
             t == null -> { tutupLama(); if (p != null) tutupPerangkat(p) }
-            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { tutupLama(); tutupPerangkat(p) } }
+            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
             p == null -> buka(t)
             aktif != t -> susun(p, t)
         }
@@ -296,6 +297,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         }
         dicoba += kunci
         mencoba = kunci
+        mesin.mulaiGanti = SystemClock.elapsedRealtime()
         val l = Lama(p, k, checkNotNull(sesi), permukaan, pembaca, pantau)
         lama = l
         pembaca = null

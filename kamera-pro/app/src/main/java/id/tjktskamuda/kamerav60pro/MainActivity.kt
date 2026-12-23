@@ -294,10 +294,10 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
         // Ukuran video tetap selama merekam; lensa yang tidak sanggup mengirim ukuran terbesar yang ia bisa.
         val st = stabilPakai
-        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { lajuResep(it, st) } else null
+        val v = if (video) cocokkanVideo(l.video, rekaman ?: if (sinema) VIDEO_SINEMATIK else if (st == Stabil.HORIZON) VIDEO_HORIZON else pilihanVideo)?.let { lajuResep(l, it, st) } else null
         if (video && v == null) { beriPesan("Lensa ini tidak bisa merekam video."); mode = Mode.FOTO; terapkan(); return }
         val langsung = ujian?.permukaan // uji: kamera mengirim langsung ke perekam, layar memakai aliran kecil
-        val r = v?.let { resepUntuk(it, st) }
+        val r = v?.let { resepUntuk(l, it, st) }
         val aliran = if (langsung != null) Ukuran(1920, 1080) else if (v == null || st == Stabil.MATI) null else aliranUntuk(l, v, st)
         // Semua video ditandai untuk perekam; tanpa tanda itu V60 kadang memperlakukannya sebagai pratinjau dan melewatkan gambar
         val guna = r?.guna ?: if (v != null && tingkat(l, v, st) and (1 or TANPA_TANDA) == 0) 1 else 0
@@ -322,10 +322,13 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         mesin.stabil = if (v == null || st == Stabil.MATI) null else {
             val hasil = rekaman ?: videoHasil(l, v)
             val lensa = if (depan) listOf(l) else listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE).mapNotNull(d::ambil)
-            Triple(st, hasil, lensa.minOf { x ->
+            val bentuk = lensa.map { x ->
                 val vx = cocokkanVideo(x.video, hasil) ?: hasil
                 aliranUntuk(x, vx, st)?.let { it.tinggi.toFloat() / it.lebar } ?: (vx.tinggi.toFloat() / vx.lebar)
-            })
+            }
+            // Pada kunci horizon luas hasilnya bergantung pada bentuk ini. Selain itu penampungnya boleh seluas lensa terluas,
+            // supaya lensa yang alirannya lebih sempit tidak ikut mengurangi ruang gerak lensa lain.
+            Triple(st, hasil, if (st == Stabil.HORIZON && !sinema) bentuk.min() else bentuk.max())
         }
         gerak.nyalakan(true) // juga di mode foto, untuk pergantian lensa
         if (konfig?.lensa !== l) {
@@ -345,22 +348,23 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     /** Ukuran video yang akan direkam. Mulai dari 0,6× tetap memakai pilihan pengguna, supaya pindah ke 1× atau 3× tidak turun mutu. */
     private fun videoHasil(l: Lensa, v: PilihanVideo): PilihanVideo =
         if (sinema || l.depan || stabilPakai == Stabil.HORIZON) v
-        else daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) }?.let { lajuResep(it, stabilPakai) } ?: v
+        else daftar?.ambil(Peran.UTAMA)?.let { u -> cocokkanVideo(u.video, pilihanVideo)?.let { lajuResep(u, it, stabilPakai) } } ?: v
 
     private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {
-        val biasa = resepUntuk(v, st)?.let { !it.luas } ?: (tingkat(l, v, st) and 2 != 0)
+        val biasa = resepUntuk(l, v, st)?.let { !it.luas } ?: (tingkat(l, v, st) and 2 != 0)
         return if (biasa) null else l.aliranStabil(v, st, sinema)
     }
 
-    /** Cara yang dipilih oleh uji kelancaran untuk ukuran video ini, atau yang sedang diuji. */
-    private fun resepUntuk(v: PilihanVideo, st: Stabil): Resep? {
+    /** Cara yang dipilih oleh uji kelancaran untuk lensa dan ukuran video ini, atau yang sedang diuji. */
+    private fun resepUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Resep? {
         ujian?.let { return it.resep }
         if (sinema || st != Stabil.STABIL) return null
-        return resep.getOrPut(kunciResep(v)) { Resep.baca(simpanan.getString(kunciResep(v), null)) }
+        return resep.getOrPut(kunciResep(l, v)) { Resep.baca(simpanan.getString(kunciResep(l, v), null)) }
     }
     private val resep = HashMap<String, Resep?>()
-    private fun kunciResep(v: PilihanVideo) = "resep_${v.lebar}" + if (v.fps > 30) "x${v.fps}" else ""
-    private fun lajuResep(v: PilihanVideo, st: Stabil) = resepUntuk(v, st)?.fps?.let { v.copy(fps = it) } ?: v
+    /** Tiap lensa punya kesanggupan sendiri, jadi hasil uji satu lensa tidak berlaku untuk lensa lain. */
+    private fun kunciResep(l: Lensa, v: PilihanVideo) = "resep_${v.lebar}" + (if (v.fps > 30) "x${v.fps}" else "") + (if (l.peran == Peran.UTAMA) "" else "_${l.peran}")
+    private fun lajuResep(l: Lensa, v: PilihanVideo, st: Stabil) = resepUntuk(l, v, st)?.fps?.let { v.copy(fps = it) } ?: v
 
     private var layarHemat = 0L
     /** Pratinjau yang lebih kecil dan layar 60 Hz meringankan GPU dan memori selama merekam. */
@@ -375,16 +379,17 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun kunciAliran(l: Lensa, v: PilihanVideo, st: Stabil) = "${l.id}/${v.lebar}x${v.fps}/${if (sinema) "s" else st.ordinal}"
     private fun tingkat(l: Lensa, v: PilihanVideo, st: Stabil): Int {
         val k = kunciAliran(l, v, st)
-        return sederhana.getOrPut(k) { if (simpanan.getBoolean("berat_$k", false)) 2 else 0 } or (if (tanpaSalinMati) 1 else 0)
+        // Telefoto V60 melewatkan sepertiga gambarnya pada aliran 4096 x 3072, jadi untuk 4K ia mulai dari aliran seukuran videonya
+        return sederhana.getOrPut(k) { if (simpanan.getBoolean("berat_$k", false) || (l.peran == Peran.TELE && v.lebar >= 3840)) 2 else 0 } or (if (tanpaSalinMati) 1 else 0)
     }
 
     override fun aliranDitolak(lensa: Lensa) = diUi {
         ujian?.let { it.ditolak = "ditolak kamera"; return@diUi }
         val k = konfig
         val v = k?.video
-        if (v != null && resepUntuk(v, k.stabil) != null) { // hasil uji tidak berlaku lagi
-            resep[kunciResep(v)] = null
-            simpanan.edit().remove(kunciResep(v)).apply()
+        if (v != null && resepUntuk(k.lensa, v, k.stabil) != null) { // hasil uji tidak berlaku lagi
+            resep[kunciResep(k.lensa, v)] = null
+            simpanan.edit().remove(kunciResep(k.lensa, v)).apply()
             konfig = null
             if (tampil) terapkan()
             return@diUi
@@ -414,10 +419,22 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun nilaiRekaman(k: Konfig?, h: MesinGambar.HasilRekam?) {
         // Kunci horizon tidak diringankan: tanpa aliran 4:3 gambarnya menjadi terlalu sempit
         if (k == null || h == null || sinema || k.stabil != Stabil.STABIL) return
-        if (h.bingkai + h.hilang < 60 || h.hilang < 0.04f * (h.bingkai + h.hilang)) return
-        if (k.video?.let { resepUntuk(it, k.stabil) } != null) return // sudah memakai cara terbaik menurut uji
-        if (k.aliran != null) ringankan(k, true)
-        beriPesan("Sebagian gambar video tadi hilang. Jalankan Uji kelancaran di Pengaturan supaya aplikasi mencari cara yang paling lancar.", 5000)
+        val d = daftar ?: return
+        for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
+            val l = d.ambil(p) ?: continue
+            val (datang, hilang) = h.perLensa[l.id] ?: continue
+            if (datang + hilang < 60 || hilang < BATAS_HILANG * (datang + hilang)) continue
+            val v = cocokkanVideo(l.video, pilihanVideo) ?: continue
+            Log.w("KameraPro", "Lensa ${l.id}: $hilang dari ${datang + hilang} gambar hilang")
+            if (resepUntuk(l, v, k.stabil) == null && tingkat(l, v, k.stabil) and 2 == 0 && l.aliranStabil(v, k.stabil, false) != null) {
+                val kunci = kunciAliran(l, v, k.stabil)
+                sederhana[kunci] = tingkat(l, v, k.stabil) or 2
+                simpanan.edit().putBoolean("berat_$kunci", true).apply()
+                if (tampil) terapkan()
+            }
+            beriPesan("Sebagian gambar dari lensa ${p.label}× tadi hilang. Pindah ke lensa itu, lalu jalankan Uji kelancaran di Pengaturan.", 6000)
+            return
+        }
     }
 
     private fun gambarMasuk() {
@@ -460,7 +477,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun periksaLaju(l: Lensa, jumlah: Int, kini: Long): Boolean {
         val k = konfig
         val fps = k?.video?.fps
-        if (k?.aliran == null || fps == null || resepUntuk(k.video, k.stabil) != null || merekam || rana.sibuk || jumlah < lajuDari || kamera.pantauan.rana > 1_100_000_000L / fps || mesin.gpuSibuk) {
+        if (k?.aliran == null || fps == null || resepUntuk(k.lensa, k.video, k.stabil) != null || merekam || rana.sibuk || jumlah < lajuDari || kamera.pantauan.rana > 1_100_000_000L / fps || mesin.gpuSibuk) {
             lajuDari = jumlah; lajuSejak = kini
             return false
         }
@@ -1633,20 +1650,20 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         saklar("Bunyi rana", null, bunyi) { bunyi = it }
         saklar("Selfie seperti cermin", "Kalau mati, tulisan di selfie tetap terbaca benar.", cermin) { cermin = it }
         saklar("Video H.265", "Berkas lebih kecil, tetapi sebagian aplikasi edit tidak bisa membukanya.", hevc) { hevc = it }
-        if (video && !sinema) daftar?.ambil(Peran.UTAMA)?.let { cocokkanVideo(it.video, pilihanVideo) }?.let { v ->
+        if (video && !sinema) lensaUji()?.let { l -> cocokkanVideo(l.video, pilihanVideo)?.let { v ->
             isi.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(12), 0, dp(12))
-                addView(teks(16f, Warna.AMBER, false).apply { text = "Uji kelancaran ${v.label}" })
+                addView(teks(16f, Warna.AMBER, false).apply { text = "Uji kelancaran ${v.label}, lensa ${l.peran.label}×" })
                 addView(teks(13f, Warna.REDUP, false).apply {
                     text = "Sekitar dua menit. Aplikasi mencoba beberapa cara merekam, lalu memakai yang paling lancar di HP ini." +
-                        (simpanan.getString(kunciResep(v), null)?.let { Resep.baca(it) }?.let { " Yang dipakai sekarang: ${it.nama}." } ?: "")
+                        (simpanan.getString(kunciResep(l, v), null)?.let { Resep.baca(it) }?.let { " Yang dipakai sekarang: ${it.nama}." } ?: " Lensa ini belum pernah diuji.")
                     setLineSpacing(0f, 1.2f); setPadding(0, dp(4), 0, 0)
                 })
                 contentDescription = "Uji kelancaran"
                 setOnClickListener { mulaiUji() }
             })
-        }
+        } }
         isi.addView(teks(14f, Warna.REDUP).apply { text = "Lensa"; setPadding(0, dp(18), 0, dp(6)) })
         for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
             val l = daftar?.ambil(p)
@@ -1663,7 +1680,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             text = "Filter meniru karakter warna merek yang disebut, bukan profil resmi. Foto dan video disimpan di album Kamera V60 dan tidak dikirim ke mana pun.\n\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}" +
                 (if (sinema) "\nSinematik: ${mesin.catatan}, ${pengenal.catatan}" else "") +
                 (konfig?.let { k -> mesin.catatanStabil(k.lensa.id)?.let { "\n$it, aliran ${k.aliran?.let { a -> "${a.lebar} x ${a.tinggi}" } ?: "biasa"}" } } ?: "") +
-                (if (video) mesin.hasilRekam?.let { "\nRekaman terakhir: ${it.bingkai} gambar, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%${if (it.langsung) ", langsung" else ""}, ${it.rinci}" } ?: "" else "")
+                (if (video) mesin.hasilRekam?.let { "\nRekaman terakhir: ${it.bingkai} gambar, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%${if (it.langsung) ", langsung" else ""}, ${it.rinci}" } ?: "" else "") +
+                (mesin.catatanGanti.takeIf { it.isNotEmpty() }?.let { "\nGanti lensa: ${it.joinToString("; ")}" } ?: "")
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })
@@ -1693,8 +1711,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
     @Volatile private var ujian: Ujian? = null
 
+    /** Uji berlaku untuk lensa belakang yang sedang dipakai. */
+    private fun lensaUji(): Lensa? = lensaKini()?.takeIf { !it.depan } ?: daftar?.ambil(Peran.UTAMA)
+
     private fun mulaiUji() {
-        val l = daftar?.ambil(Peran.UTAMA)
+        val l = lensaUji()
         val v = l?.let { cocokkanVideo(it.video, pilihanVideo) }
         if (l == null || v == null || merekam || rana.sibuk || ujian != null) return
         if (!gerak.ada) { beriPesan("HP ini tidak punya giroskop, jadi penstabilnya tidak bisa diuji."); return }
@@ -1703,8 +1724,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         lepasFokus()
         bukaPanel(Panel.TIDAK_ADA)
         rana.sibuk = true
-        depan = false; peran = Peran.UTAMA; zoom = 1f
+        depan = false; peran = l.peran; zoom = l.peran.dasar
         ujian = u
+        mesin.isiHilang = false
         val jumlah = RESEP_UJI.size + 2
         kemajuanUji(v, 0, jumlah)
         kerjaRekam.execute {
@@ -1722,11 +1744,12 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             diUi {
                 ujian = null
                 mesin.beban = Beban.REKAM
+                mesin.isiHilang = true
                 rana.sibuk = false
                 stabil = semula.first; peran = semula.second; zoom = semula.third
                 konfig = null
                 if (u.batal) { lembar.visibility = View.GONE; if (tampil) { terapkan(); beriPesan("Uji dibatalkan.") } }
-                else selesaiUji(v, hasil, cahaya)
+                else selesaiUji(l, v, hasil, cahaya)
             }
         }
     }
@@ -1837,22 +1860,22 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         setOnClickListener { aksi() }
     }
 
-    private fun selesaiUji(v: PilihanVideo, hasil: List<HasilUji>, cahaya: Pantauan) {
+    private fun selesaiUji(l: Lensa, v: PilihanVideo, hasil: List<HasilUji>, cahaya: Pantauan) {
         val pilihan = resepTerbaik(hasil)
         val perekamnya = if (hevc) "H.265" else "H.264"
         val lain = hasil.firstOrNull { it.gagal == null && it.resep.hevc != null }
         val catatan = ArrayList<String>()
         if (pilihan != null) {
-            resep[kunciResep(v)] = pilihan.resep
-            simpanan.edit().putString(kunciResep(v), pilihan.resep.tulis()).apply()
-            catatan += "Yang dipakai mulai sekarang: ${pilihan.resep.nama}. " + (pilihan.hilang * 100).roundToInt().let { if (it == 0) "Tidak ada gambar yang hilang." else "Masih $it% gambar yang hilang." }
+            resep[kunciResep(l, v)] = pilihan.resep
+            simpanan.edit().putString(kunciResep(l, v), pilihan.resep.tulis()).apply()
+            catatan += "Yang dipakai lensa ${l.peran.label}× mulai sekarang: ${pilihan.resep.nama}. " + (pilihan.hilang * 100).roundToInt().let { if (it == 0) "Tidak ada gambar yang hilang." else "Masih $it% gambar yang hilang." }
             // Perekam yang lain jauh lebih lancar: ganti sakelarnya, dan katakan
             if (lain != null && lain.hilang < pilihan.hilang - 0.02f) {
                 hevc = lain.resep.hevc == true
                 catatan += "Sakelar Video H.265 ${if (hevc) "dinyalakan" else "dimatikan"} karena rekamannya lebih lancar (${(lain.hilang * 100).roundToInt()}% hilang)."
             }
         } else catatan += "Tidak ada cara yang berhasil diuji. Susunannya tidak diubah."
-        val laporan = "Uji kelancaran ${v.label}\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $perekamnya, ISO ${cahaya.iso}, ${cahaya.rana / 1_000_000} ms\n" +
+        val laporan = "Uji kelancaran ${v.label}, lensa ${l.peran.label}×\nKamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $perekamnya, ISO ${cahaya.iso}, ${cahaya.rana / 1_000_000} ms\n" +
             hasil.mapIndexed { i, h -> "${i + 1}. ${h.baris()}" }.joinToString("\n") + "\n" + catatan.joinToString(" ")
         Log.i("KameraPro", laporan)
         terapkan()

@@ -120,6 +120,50 @@ def uji(nama, cara, tunda=10, sisi=-1, hilang=False): # sisi: -1 kamera belakang
     assert meleset < .5, "kisi terlalu kasar"
     if cara == 2: assert miring < 2, "horizon miring"
 
+def uji_lensa():
+    """Panjang fokus yang dipelajari berbeda di tiap lensa, tetapi ukuran gambar tidak boleh berubah saat lensa berganti."""
+    a = C.c_void_p(lib.stabil_buat())
+    lib.stabil_ingat(a, 0, C.c_float(0), C.c_float(1.07)); lib.stabil_ingat(a, 4, C.c_float(0), C.c_float(.98))
+    ay = SY / 1.15; ax = ay * 9 / 16
+    keluar, besar, i = np.zeros(87, np.float32), [], 0
+    for n in range(60):
+        s = .5 + n / 30
+        while i / 400 < s + .05:
+            ns = C.c_int64(int(i / 400 * 1e9)); i += 1
+            lib.stabil_percepatan(a, ns, C.c_float(0), C.c_float(9.81), C.c_float(0)); lib.stabil_giroskop(a, ns, C.c_float(0), C.c_float(0), C.c_float(0))
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0 if n < 30 else 4, None, C.c_float(0), C.c_float(0))
+        assert lib.stabil_hitung(a, 1, C.c_int64(n), 1, C.c_float(0), C.c_float(.3), C.c_float(ax), C.c_float(ay), P(keluar))
+        besar.append((keluar[85] / keluar[82], keluar[86] / keluar[83])) # luas keluaran dibanding luas gambar
+    besar = np.array(besar)
+    print(f"ganti lensa: ukuran gambar berubah paling banyak {np.abs(besar / [ax / SX, ay / SY] - 1).max() * 100:.3f}%")
+    assert np.abs(besar / [ax / SX, ay / SY] - 1).max() < 1e-4, "ukuran melompat saat lensa berganti"
+
+def uji_isian(nama):
+    """Bingkai yang hilang diganti gambar tetangganya yang diputar menurut giroskop: arah pandangnya harus sama dengan rekaman lengkap."""
+    def jalan(hilang):
+        t = np.arange(0, 14, .001); arah = Slerp(t, gerakan(nama, t)); a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 13.9, 1 / 400)
+        w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
+        ada = set(range(400)); k = 0
+        if hilang: ada = set(np.cumsum([0] + [int(c) for c in hilang * 3])) & ada
+        ay = SY / 1.15; ax = ay * 9 / 16; keluar = np.zeros(87, np.float32); hasil = {}; i = 0; asal = []
+        for n in range(330):
+            dekat = min(ada, key=lambda j: abs(j - n)); s = .5 + dekat / 30; tampil = .5 + n / 30; asal.append(s)
+            while tg[i] < tampil + .1:
+                ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, tampil, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+            if n >= 8:
+                assert lib.stabil_hitung(a, 1, C.c_int64(n - 8), 1, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
+                q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); d = arah(asal[n - 8]).as_matrix() @ (q / np.linalg.norm(q))
+                hasil[n - 8] = np.array([np.arctan2(d[0], d[1]), np.arcsin(d[2])]) * 540 / ax
+        return np.array([hasil[k] for k in sorted(hasil)])[12:-12], len([n for n in range(330) if n not in ada])
+    (penuh, _), (isi, banyak) = jalan(None), jalan(JEDA)
+    beda = np.linalg.norm(penuh - isi, axis=1)
+    print(f"{nama:9} {banyak} dari 330 bingkai diisi: selisih letak rata-rata {beda.mean():.2f}, paling jauh {beda.max():.2f} piksel")
+    assert beda.mean() < 1 and beda.max() < 5, "gambar pengisi meleset"
+
+uji_lensa()
+uji_isian("diam")
+uji_isian("jalan")
 uji("diam", 1)
 uji("jalan", 1)
 uji("jalan", 1, tunda=8)
