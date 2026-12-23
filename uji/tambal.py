@@ -49,7 +49,7 @@ ed('MesinGambar.kt',[
 '''),
 ('                pelukis.gambar(x.tekstur, x.matriks, Arah.LAYAR, lebar, tinggi, l.bagianX','                ujiPelukis.gambar(ujiTeks, ujiMatriks, Arah.LAYAR, lebar, tinggi, l.bagianX'),
 ('        val tengah = (m.waktu + tengahBaca(m)) * 1e-9\n','        val tengah = if (m.gambar != null) ujiT else ujiMaju()\n'),
-('(dari.waktu + tengahBaca(dari)) * 1e-9 else','tengah else'),
+('(dari.waktu + tengahBaca(dari) + geser) * 1e-9 else','tengah else'),
 ('p.perkecil(m.tekstur, m.matriks,','p.perkecil(ujiTeks, ujiMatriks,'),
 ('        m.pandang.matriks.copyInto(m.matriks)\n','        ujiMatriks.copyInto(m.matriks)\n'),
 ('tampilSensor, catatan(m.lensa).sapuan * 1e-9,','tampilSensor, 0.02,'),

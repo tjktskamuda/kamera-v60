@@ -994,7 +994,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             p.periksaUkuran()
             val ini = Jejak(if (b == null) listOf(satu(a, 1f)) else listOf(satu(a, 1f), satu(b, lebur)), l, tampil, waktu)
             // Tertinggal jauh berarti HP-nya yang kewalahan; gambar tambahan hanya memperparah
-            if (tempat != null && tempat.kosong > 0 && jam - waktu - jedaZoom < 600_000_000L) jejak?.let { isi(p, it, ini, tempat.kosong) }
+            if (tempat != null && tempat.kosong > 0 && jam - waktu < 700_000_000L) jejak?.let { isi(p, it, ini, tempat.kosong) }
             p.tahan(l, waktu, ini.lapisan)
             jejak = ini
             if (dari != null && dari === m) p.ukurNanti(m.tekstur, m.matriks, UKUR, UKUR, l.cx, l.cy)
