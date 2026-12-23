@@ -895,6 +895,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         private set
     /** Seberapa sering bingkai berikutnya sudah menunggu sebelum yang ini selesai, 0..1. */
     @Volatile private var macet = 0f
+    private var lamaTertinggal = 0f
+    private var tertinggalJam = 0L
+    /** HP-nya terus-menerus tertinggal, bukan hanya sebentar saat lensa berganti. Gambar pengisi akan memperparahnya. */
+    private val kewalahan get() = lamaTertinggal > 0.5f
     private var layarDilewati = 0
 
     private fun siapkanPenstabil(): Penstabil? {
@@ -969,7 +973,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun stabilkan(a: Masukan, b: Masukan?, dari: Masukan?, jam: Long, irama: Irama?, tempat: Irama.Tempat?, geser: Long) {
         // Saat merekam, pengisi mengikuti jarak bingkai yang rata, dan baru dibuat bila gambar aslinya jelas tidak datang
         val pengisi = irama.takeIf { dari == null && a.gambar != null }
-        if (pengisi != null) { if (!sudahTelat(pengisi, a, jam)) return }
+        if (pengisi != null) { if (kewalahan || !sudahTelat(pengisi, a, jam)) return }
         else if (!perluBingkai(dari, jam)) return
         val waktu = tempat?.saat ?: pengisi?.isi() ?: if (dari != null) waktuPerekam(dari.stempel) else antreWaktu + (jam - antreJam)
         if (dari != null && tempat == null && perekam != null && terlaluDini(waktu, antreWaktu)) return
@@ -994,7 +998,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             p.periksaUkuran()
             val ini = Jejak(if (b == null) listOf(satu(a, 1f)) else listOf(satu(a, 1f), satu(b, lebur)), l, tampil, waktu)
             // Tertinggal jauh berarti HP-nya yang kewalahan; gambar tambahan hanya memperparah
-            if (tempat != null && tempat.kosong > 0 && jam - waktu < 700_000_000L) jejak?.let { isi(p, it, ini, tempat.kosong) }
+            if (tempat != null && tempat.kosong > 0 && jam - waktu < 700_000_000L && !kewalahan) jejak?.let { isi(p, it, ini, tempat.kosong) }
             p.tahan(l, waktu, ini.lapisan)
             jejak = ini
             if (dari != null && dari === m) p.ukurNanti(m.tekstur, m.matriks, UKUR, UKUR, l.cx, l.cy)
@@ -1013,6 +1017,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         // Rekaman didahulukan: bila bingkai berikutnya sudah menunggu, layar boleh melewatkan satu atau dua gambar
         val menunggu = dari?.penampung?.menunggu() == true
         macet += ((if (menunggu) 1f else 0f) - macet) * 0.05f
+        if (dari != null) {
+            lamaTertinggal += ((if (menunggu) 1f else 0f) - lamaTertinggal) * (1f - exp(-(jam - tertinggalJam) / 3e9f))
+            tertinggalJam = jam
+        }
         if (menunggu && perekam != null && beku == null && layarDilewati < 2) layarDilewati++
         else { layarDilewati = 0; layarStabil(p) }
         egl.pakaiKosong()
