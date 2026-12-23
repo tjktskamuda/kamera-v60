@@ -94,6 +94,22 @@ class LogikaTest {
         }
     }
 
+    @Test fun zoomDiLayarMengikutiJamnyaSendiri() {
+        // Layar bertanya zoom pada saatnya sendiri, di antara gambar kamera, tanpa mengubah gerakannya
+        val z = GerakZoom(); val y = GerakZoom()
+        z.tuju(1.0, 3f, false); y.tuju(1.0, 3f, false)
+        val layar = ArrayList<Float>()
+        for (i in 0..30) {
+            val t = 1.0 + i / 30.0
+            assertEquals(y.pada(t, 1f), z.pada(t, 1f), 0f)
+            for (j in 0..1) layar += z.lihat(t + j / 60.0, 1f)
+        }
+        val l = layar.zipWithNext { a, b -> (b / a - 1) * 100 }
+        assertTrue(l.all { it > -0.001f } && l.max() < 5f && l.zipWithNext { a, b -> abs(b - a) }.max() < 0.6f)
+        assertEquals(3f, layar.last(), 0.001f)
+        assertEquals(3.17f, z.lihat(1.0, 3.17f), 0f) // tertahan oleh lensa yang sedang tampil
+    }
+
     @Test fun cuplikanDuaLensaMelihatLuasYangSama() {
         // Lensa utama 4:3, lensa 3x 16:9, seperti video 4K di V60; dulu yang dibandingkan berbeda 1,33 kali
         val lensa = listOf(1f to 0.75f, 3.17f to 0.5625f, 3.17f to 0.75f, 0.65f to 0.5625f)
@@ -263,6 +279,11 @@ class LogikaTest {
         // Antrean panjang yang sedang menyusut bukan tanda kewalahan
         p.ulang(); p.lewatkan(1, 12, true, 0); p.lewatkan(3 * d / 2, 7, false, 0)
         assertEquals(0, p.lewatkan(4 * d, 11, false, 0)); assertFalse(p.kewalahan)
+        // Lensa 3x dibuka pertama kali di V60: tertahan hampir satu detik, lalu tertinggalnya menyusut perlahan selama dua detik. Dulu
+        // ini dianggap tidak sanggup, sebelas gambar dibuang dan yang hilang tidak diisi selama sepuluh detik
+        p.ulang()
+        for (i in 0..90) assertEquals("$i", 0, p.lewatkan(d + i * d / 30, maxOf(2, 19 - i / 6), i < 3, 900_000_000L - i * 3_000_000L))
+        assertFalse(p.kewalahan)
         // Seperti di V60 saat berganti lensa: tertahan 573 ms, lalu antreannya dikejar 10 ms tiap gambar
         p.ulang()
         for (i in 0..16) assertEquals(0, p.lewatkan(d + i * 10_000_000L, 17 - i, i == 0, maxOf(0L, 750_000_000L - i * 23_000_000L)))
@@ -335,6 +356,15 @@ class LogikaTest {
         for (i in 0 until 30) { val t = 1_000_000_000L + (i + 1) * 34_000_000L; r.mulai(); r.ukur("tunggu perekam") { lewat(if (i == 9) 80 else 20) }; r.ukur("gambar") { lewat(4) }; lewat(2); r.selesai(if (i == 10) 3 else 0); jam = maxOf(jam, t) }
         assertEquals(listOf("satu gambar 86 ms (prosesor 3): tunggu perekam 80, gambar 4, lain 2, antre 0",
             "30 gambar, rata 28 terlama 86 ms (prosesor 3): tunggu perekam 22, gambar 4, lain 2, antre 3"), b)
+    }
+
+    @Test fun kelancaranLayarDicatat() {
+        val b = ArrayList<String>(); val c = CatatanLayar { b += it }
+        val ms = 1_000_000L
+        c.catat(5 * ms, false); c.catat(300 * ms, true)
+        for (i in 1..60) c.catat(300 * ms + i * 16 * ms + (if (i > 30) 40 * ms else 0), i < 60)
+        assertEquals(listOf("zoom di layar: 60 gambar/detik, jeda terlama 56 ms"), b)
+        c.catat(2000 * ms, false); c.catat(2300 * ms, false); assertEquals(1, b.size)
     }
 
     @Test fun iramaRekamanRata() {

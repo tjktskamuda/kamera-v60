@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sin
+import kotlin.math.sqrt
 import java.util.Random
 
 class WarnaTest {
@@ -88,5 +89,36 @@ class WarnaTest {
         assertTrue(bobotRona(0.05f, 0.05f) > 0.9f)
         assertTrue(bobotRona(0.46f, -0.55f) < 0.05f)
         assertTrue(kotakCahaya(kegelapan(3200, 33_000_000)) > kotakCahaya(kegelapan(50, 500_000)))
+    }
+
+    /** Adegan acak bernada gelap sampai terang, dilihat lewat aliran dengan nada tertentu. */
+    private fun adegan(benih: Int, n: Nada, geser: Float = 0f): Cuplikan {
+        val r = java.util.Random(benih.toLong()); val t = Array(9 * 12) { FloatArray(3) { 0.03f + 0.85f * r.nextFloat() } }; val s = java.util.Random(benih + 100L)
+        return Cuplikan(FloatArray(Cuplikan.L * Cuplikan.T * 3) { i ->
+            val x = (i / 3 % Cuplikan.L + geser).coerceIn(0f, Cuplikan.L - 1f); val y = i / 3 / Cuplikan.L
+            val c = t[(y * 12 / Cuplikan.T) * 9 + (x * 9 / Cuplikan.L).toInt()][i % 3]
+            (c / n.kali + n.geser + 0.004f * s.nextGaussian().toFloat()).coerceIn(0f, 1f).let { it * it }
+        })
+    }
+
+    @Test fun nadaAliranKecilTerukur() {
+        for (n in listOf(Nada.SAMA, Nada.TERBATAS, Nada(0.11f, 1.25f))) for (geser in listOf(0f, 0.6f)) {
+            val h = checkNotNull(Nada.ukur(adegan(3, n), adegan(3, Nada.SAMA, geser)))
+            assertEquals("$n", n.geser, h.geser, 0.012f); assertEquals("$n", n.kali, h.kali, 0.035f)
+            assertEquals(h, Nada.baca(h.tulis()))
+        }
+        assertEquals(Nada.SAMA, Nada.ukur(adegan(5, Nada.SAMA), adegan(5, Nada.SAMA)))
+        assertNull(Nada.ukur(adegan(5, Nada.SAMA), adegan(6, Nada(0.3f, 2f))))   // bukan adegan yang sama
+        val polos = Cuplikan(FloatArray(Cuplikan.L * Cuplikan.T * 3) { 0.2f }); assertNull(Nada.ukur(polos, polos))
+        for (s in listOf(null, "", "1", "NaN;1", "0.5;1", "0.1;3")) assertNull(Nada.baca(s))
+    }
+
+    @Test fun nadaDitebakDariLensaLama() {
+        val lama = adegan(4, Nada.SAMA)
+        fun redup(c: Cuplikan) = Cuplikan(FloatArray(c.rgb.size) { Koreksi.terapkan(c.rgb[it], 0.6f) })
+        val g = { c: Cuplikan -> checkNotNull(PencocokWarna.cocokkan(lama, c)).galat }
+        val pucat = Cuplikan(FloatArray(lama.rgb.size) { val c = sqrt(redup(adegan(4, Nada.SAMA)).rgb[it]); (c / Nada.TERBATAS.kali + Nada.TERBATAS.geser).let { v -> v * v } })
+        assertTrue(g(Nada.TERBATAS.pada(pucat)) < 0.7f * g(pucat))
+        val benar = redup(adegan(4, Nada.SAMA)); assertTrue(g(benar) < 0.7f * g(Nada.TERBATAS.pada(benar)))
     }
 }

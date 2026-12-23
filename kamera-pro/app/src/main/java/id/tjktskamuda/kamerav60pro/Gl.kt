@@ -127,19 +127,20 @@ private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
+  c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0); // lihat Nada di Warna.kt
   // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
   vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l));
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = keluar(c, uAlfa);
 }"""
 
-/** Konteks EGL sederhana untuk satu utas. */
-class Egl {
+/** Konteks EGL sederhana untuk satu utas. Dengan [induk], tekstur kedua konteks menjadi milik bersama. */
+class Egl(induk: Egl? = null) {
     private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     private val config: EGLConfig
     private val konteks: EGLContext
@@ -156,9 +157,10 @@ class Egl {
             EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
             EGLExt.EGL_RECORDABLE_ANDROID, 1, EGL14.EGL_NONE,
         ), 0, pilihan, 0, 1, jumlah, 0)
-        config = checkNotNull(pilihan[0]) { "Konfigurasi EGL tidak ada" }
-        konteks = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT,
+        config = induk?.config ?: checkNotNull(pilihan[0]) { "Konfigurasi EGL tidak ada" }
+        konteks = EGL14.eglCreateContext(display, config, induk?.konteks ?: EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+        check(konteks != EGL14.EGL_NO_CONTEXT) { "Konteks EGL ditolak" }
         kosong = EGL14.eglCreatePbufferSurface(display, config,
             intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         pakai(kosong)
@@ -316,7 +318,7 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null,
+        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null, nada: Nada = Nada.SAMA,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
@@ -325,6 +327,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
         GLES30.glUniform2f(u("uGeser"), geser?.first ?: 0f, geser?.second ?: 0f)
         GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(u("uAlfa"), alfa)
+        GLES30.glUniform2f(u("uNada"), nada.geser, nada.kali)
         GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)
         GLES30.glUniform1i(u("uYuv"), yuv)
         ukuran(lebar, tinggi, arah)

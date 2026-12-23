@@ -148,7 +148,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.tergantikan = { h.post { selesaiTumpuk() } }
     }
 
-    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna_${lensa}_${kotakCahaya(gelap) + geser}"
+    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna2_${lensa}_${kotakCahaya(gelap) + geser}"
     private fun catatan(lensa: String, gelap: Float): Koreksi? =
         listOf(0, 1, -1).firstNotNullOfOrNull { Koreksi.baca(buku.baca(kunciWarna(lensa, gelap, it))) }
 

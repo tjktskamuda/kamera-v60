@@ -446,7 +446,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
             val l = d.ambil(p) ?: continue
             val (datang, hilang) = h.perLensa[l.id] ?: continue
-            if (datang + hilang < 60 || hilang < BATAS_HILANG * (datang + hilang)) continue
+            if (datang + hilang < 60 || hilang < 2 * BATAS_HILANG * (datang + hilang)) continue // yang lebih sedikit dari ini sudah terisi
             val v = cocokkanVideo(l.video, pilihanVideo) ?: continue
             Log.w("KameraPro", "Lensa ${l.id}: $hilang dari ${datang + hilang} gambar hilang")
             if (hilang > 30 && hilang > 2 * BATAS_HILANG * (datang + hilang)) kamera.hindariIntip(l)

@@ -10,7 +10,7 @@ def ed(p,ps):
     open(J+p,'w').write(s)
 baru='class GerakZoom' in open(J+'Logika.kt').read()
 DUNIA='''uniform vec4 uDunia; uniform float uTerangi; uniform sampler2D uPola;
-vec3 dunia(vec2 s){ vec2 w = (s - 0.5)*2.0*uDunia.xy + uDunia.zw; vec3 k = texture(uPola, w*0.6 + 0.5).rgb; vec3 l = k*k; return sqrt(uTerangi*l/(1.0 + (uTerangi - 1.0)*l)); }
+vec3 dunia(vec2 s){ vec2 w = (s - 0.5)*2.0*uDunia.xy + uDunia.zw; vec3 k = texture(uPola, w*0.6 + 0.5).rgb; vec3 l = k*k; float g = abs(uTerangi); vec3 z = sqrt(g*l/(1.0 + (g - 1.0)*l)); return uTerangi < 0.0 ? z*0.8588 + 0.0627 : z; }
 '''
 POLA='''object Uji { var d = FloatArray(5); var pola = 0
     fun siap(): Int { if (pola != 0) return pola
@@ -26,7 +26,7 @@ hit='''
     /** Goyangan tangan buatan: sudut (tangen) ke kiri dan ke atas pada saat t. */
     private fun ujiSudut(ns: Long): Pair<Float, Float> { val t = ns / 1e9 % 1000.0; return (AMPX * kotlin.math.sin(2 * Math.PI * 0.55 * t)).toFloat() to (AMPY * kotlin.math.sin(2 * Math.PI * 0.8 * t + 1)).toFloat() }
     private fun ujiDunia(m: Masukan) { val tele = m.lensa == "1"; val (y, x) = ujiSudut(m.waktu); val p = (if (tele) 0.376f * 1.02f else 0.752f / 1.07f) / m.zoom
-        Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), if (tele) 1.35f else 1f) }
+        Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), (if (tele) 1.35f else 1f) * PUCAT) }
 '''
 CUPLIK=('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1) if 'bacaNanti(ke.pbo)' in open(J+'MesinGambar.kt').read() else ('        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n','        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n            ujiDunia(m)\n',1)
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
@@ -57,7 +57,8 @@ if stabil:
      ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
      ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),
      ('        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n','        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n        ujiPasang(pengecil, Uji.d)\n',1),
-     ('    private fun lukisKecil(','    private fun ujiPasang(p: Program, d: FloatArray) { GLES30.glUniform4f(p.u("uDunia"), d[0], d[1], d[2], d[3]); GLES30.glUniform1f(p.u("uTerangi"), d[4]); GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(p.u("uPola"), 7) }\n    private fun lukisKecil(',1),
+     (*(('/** Menggambar bingkai yang masih di buffer kameranya.','XX/** Menggambar bingkai yang masih di buffer kameranya.') if 'class PelukisStabil' in open(J+'Penstabil.kt').read() else ('    private fun lukisKecil(','XX    private fun lukisKecil(')),1),
+     ('XX','private fun ujiPasang(p: Program, d: FloatArray) { GLES30.glUniform4f(p.u("uDunia"), d[0], d[1], d[2], d[3]); GLES30.glUniform1f(p.u("uTerangi"), d[4]); GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(p.u("uPola"), 7) }\n',1),
      ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
      (' }; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) } }; Thread.sleep(3)',1)])
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
@@ -78,7 +79,7 @@ if 'pelan' in sys.argv[1]:
     for x,y in (('umur < 700_000_000L','umur < 3_500_000_000L'),('umur >= 700_000_000L','umur >= 3_500_000_000L')):
         if x in open(J+'Logika.kt').read(): ed('Logika.kt',[(x,y,1)])
 for f in ('MesinGambar.kt','Penstabil.kt'):
-    t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450'); open(J+f,'w').write(t)
+    t=open(J+f).read().replace('AMPX',str(0.020*goyang)).replace('AMPY',str(0.014*goyang)).replace('HADANG','900' if 'pelan' in sys.argv[1] else '450').replace('PUCAT','(if (m.intip != null && m.gambar?.asal === m.intip) -1f else 1f)' if 'pucat' in sys.argv[1] else '1f'); open(J+f,'w').write(t)
 
 if 'intip' in sys.argv[1]:
     LEBARINTIP='1440' if 'it.lebar - 1440' in open(J+'Logika.kt').read() else '1280'
@@ -95,3 +96,8 @@ if 'sempit' in sys.argv[1]:
     ed('MainActivity.kt',[('    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n','    private fun aliranUntuk(l: Lensa, v: PilihanVideo, st: Stabil): Ukuran? {\n        if (ujian == null) return if (l.id == "1") Ukuran(1280, 720) else Ukuran(1280, 960)\n',1)])
 
 if stabil and 'm === calon && !m.terukur) 2500' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('m === calon && !m.terukur) 2500','m === calon && !m.terukur) 9000',1)])
+
+# macet: perekam tertahan 350 ms berulang kali, seperti di V60 saat lensa lain dibuka
+if 'macet' in sys.argv[1]:
+    if 'lama' in sys.argv[1]: ed('MesinGambar.kt',[('            rincian.ukur("tunggu perekam") { ','            rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var stabilMs = 0f\n','    private var ujiMacet = 0\n    private var stabilMs = 0f\n',1)])
+    else: ed('Rekam.kt',[('        rincian.ukur("tunggu perekam") { ','        rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var sedang: Tugas? = null\n','    private var ujiMacet = 0\n    private var sedang: Tugas? = null\n',1)])
