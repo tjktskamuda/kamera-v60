@@ -1283,6 +1283,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         buku.selesai("selesai: ${hitungan} gambar, $hilang hilang, $diisi diisi")
         fpsHitung = 0
         hasilRekam?.let { Log.i("KameraPro", "Rekaman: ${it.bingkai} bingkai, ${it.hilang} hilang, tertinggal ${(it.antre * 100).toInt()}%, ${if (it.langsung) "langsung" else "salin"}") }
+        buku.isi().chunked(3500).forEach { Log.i("KameraPro", "Catatan rekaman\n$it") }
         perekam?.let { it.lepasKilas(); egl.hapus(it.egl) }
         perekam = null
         irama = null

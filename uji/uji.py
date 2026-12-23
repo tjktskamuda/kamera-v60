@@ -104,6 +104,11 @@ elif MODE.startswith('balik'):
         time.sleep(6); foto('97-beruntun'); rana(6); rana(4); tap(b); s('input keyevent 3'); time.sleep(5); s(f'am start -W -n {A}/.MainActivity'); time.sleep(8); foto('98-kembali'); ketuk('Foto',4); tap(b); time.sleep(4); foto('99-foto')
 elif MODE.startswith('laju'):
     ketuk('Video',8); foto('80-video'); ketuk('Pengaturan',2); foto('81-setelan'); s('input keyevent 4'); time.sleep(1); rana(12); foto('82-rekam'); rana(6); foto('83-selesai'); ketuk('Pengaturan',2); foto('84-setelan'); s('input keyevent 4'); time.sleep(1); print('memori video', re.findall(r'(?:TOTAL PSS|Graphics|GL mtrack|EGL mtrack|Native Heap).*', s(f'dumpsys meminfo {A}'))[:8]); ketuk('Foto',5); foto('85-foto'); print('memori foto', re.findall(r'(?:TOTAL PSS|Graphics|GL mtrack|EGL mtrack).*', s(f'dumpsys meminfo {A}'))[:8]); s('input keyevent 3'); time.sleep(4); mulai2=s(f'am start -W -n {A}/.MainActivity'); time.sleep(6); foto('86-kembali'); ketuk('Video',6); foto('87-video'); ketuk('Sinematik',12); foto('88-sinematik'); ketuk('Video',6); foto('89-video')
+elif MODE=='derau':
+    ketuk('Video',6); foto('01'); rana(5); print('goyang',sh('emu','sensor','set','gyroscope','0.8:0.5:0.1')); time.sleep(6); foto('02-goyang'); sh('emu','sensor','set','gyroscope','0:0:0'); time.sleep(5)
+    a=cari('Lensa Telefoto')
+    if a: tap(a); time.sleep(6)
+    rana(5); ketuk('Pengaturan',2); s('input swipe 500 1900 500 500 300'); time.sleep(1); s('input swipe 500 1900 500 500 300'); time.sleep(1); foto('03-bawah'); ketuk('Salin catatan rekaman',2); foto('04-salin')
 elif MODE=='depan':
     ketuk('Video',5); ketuk('Pengaturan',2); foto('50-setelan'); s('input keyevent 4'); time.sleep(1); ketuk('Ganti kamera',5); foto('51-depan'); ketuk('Penstabil',2); ketuk('Kunci horizon',5); foto('52-horizon')
     s('input keyevent 4'); time.sleep(1); rana(8); s('input tap 500 900'); time.sleep(3); foto('53-rekam'); rana(5); ketuk('Penstabil',2); ketuk('Mati',5); foto('54-mati'); s('input keyevent 4'); time.sleep(1); rana(5); rana(5); ketuk('Foto',4); foto('55-foto'); ketuk('Video',4); foto('56-video')
@@ -142,5 +147,5 @@ else: # macet: lensa telefoto terbuka tetapi tidak mengirim gambar
     ketuk('Lensa Telefoto',2); foto('95-macet'); time.sleep(4); foto('96-pulih'); time.sleep(3); foto('97-pulih'); print([n.get('text') for n in pohon().iter('node') if n.get('text')][:12])
 L=s('ls "/sdcard/DCIM/Kamera V60"').split('\n')
 os.makedirs(f'{O}/media',exist_ok=True); sh('pull','/sdcard/DCIM/Kamera V60/.',f'{O}/media',t=200); print(L)
-log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|UjiGerak|kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
+log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|UjiGerak|hilang |diminta|HP |utas gambar|L[0-9] |kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
 i=log.find('FATAL EXCEPTION'); open(f'{O}/crash.txt','w').write(log[i:i+4000] if i>=0 else '')
