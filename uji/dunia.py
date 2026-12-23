@@ -64,7 +64,7 @@ if stabil:
     ed('Logika.kt',[('if (v.lebar >= 3840) 3600 else 1900','1200',1)])
     ed('Penstabil.kt',[('        val v = buku.baca("stabil_$lensa")','        IntiStabil.ingat(inti, lensa, 0f, if (lensa == 0) 1.07f else 1f / 1.02f); if (lensa < 99) return\n        val v = buku.baca("stabil_$lensa")',1)])
     # Emulator hanya 5-10 gambar per detik; batas tunggunya ikut diperpanjang supaya pengukurannya sempat berjalan seperti di HP
-    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),('b.intip != null) 900','b.intip != null) 5000',1)]+([('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)] if 'b.dimintaPenuh > 700' in open(J+'MesinGambar.kt').read() else []))
+    if 'cepat' not in sys.argv[1]: ed('MesinGambar.kt',[('perekam != null) 700 else','perekam != null) 4000 else',1),(('b.lewatKecil) 900','b.lewatKecil) 5000',1) if 'b.lewatKecil) 900' in open(J+'MesinGambar.kt').read() else ('b.intip != null) 900','b.intip != null) 5000',1))]+([('b.dimintaPenuh > 700','b.dimintaPenuh > 4000',1)] if 'b.dimintaPenuh > 700' in open(J+'MesinGambar.kt').read() else []))
     if 'isi' in sys.argv[1]:
         ed('MesinGambar.kt',[('Keluaran(it, lebar, tinggi, cerminDepan, fps)','Keluaran(it, lebar, tinggi, cerminDepan, 10)',1),('Irama(fps)','Irama(10)',1),(BASI,'jam - waktu < 2_000_000_000L',1)])
         if ' && !penimbang.kewalahan)' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[(' && !penimbang.kewalahan)',')',1)])
@@ -101,3 +101,7 @@ if stabil and 'm === calon && !m.terukur) 2500' in open(J+'MesinGambar.kt').read
 if 'macet' in sys.argv[1]:
     if 'lama' in sys.argv[1]: ed('MesinGambar.kt',[('            rincian.ukur("tunggu perekam") { ','            rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var stabilMs = 0f\n','    private var ujiMacet = 0\n    private var stabilMs = 0f\n',1)])
     else: ed('Rekam.kt',[('        rincian.ukur("tunggu perekam") { ','        rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var sedang: Tugas? = null\n','    private var ujiMacet = 0\n    private var sedang: Tugas? = null\n',1)])
+
+# versi lama belum mencatat lamanya sejak lensa diminta
+if 'ms sejak diminta' not in open(J+'MesinGambar.kt').read() and '", tanpa lebur"}"); tergantikan' in open(J+'MesinGambar.kt').read():
+    ed('MesinGambar.kt',[('", tanpa lebur"}"); tergantikan','", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan',1)])

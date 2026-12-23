@@ -93,7 +93,7 @@ class GerakZoom(awal: Float = 1f) {
             2 * c[2] + x * (6 * c[3] + x * (12 * c[4] + x * 20 * c[5])))
     }
 
-    private fun arahkan(t: Double, ke: Double, denganJari: Boolean) {
+    private fun arahkan(t: Double, ke: Double, denganJari: Boolean, segera: Boolean = false) {
         val (p, v0, a) = keadaan(t)
         val dariJari = jari
         mulai = t
@@ -103,7 +103,7 @@ class GerakZoom(awal: Float = 1f) {
         val d = ke - p
         val v = v0.coerceIn(-4.0, 4.0)
         val a0 = if (dariJari) 0.0 else a
-        val l = (0.5 + 0.2 * abs(d) / LN2).coerceIn(0.35, 1.1)
+        val l = if (segera) 0.35 else (0.5 + 0.2 * abs(d) / LN2).coerceIn(0.35, 1.1)
         lama = l
         // Jerk minimum dari keadaan sekarang sampai diam di tujuan
         c[0] = p; c[1] = v; c[2] = a0 / 2
@@ -124,12 +124,13 @@ class GerakZoom(awal: Float = 1f) {
 
     /**
      * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
-     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika.
+     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika. [segera] = gerakannya
+     * pendek dan harus langsung terasa, lihat [MENDAHULUI].
      */
-    fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f): Float {
+    fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
         val b = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
         val ke = maxOf(ln(maxOf(tujuan, sasaran, 0.01f).toDouble()), b)
-        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari)
+        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari, segera)
         return exp(maxOf(keadaan(t).first, b)).toFloat()
     }
 
@@ -143,6 +144,19 @@ class GerakZoom(awal: Float = 1f) {
         const val LN2 = 0.6931471805599453
     }
 }
+
+/**
+ * Zoom keluar ke lensa yang lebih lebar boleh dimulai sebelum lensa itu siap, dengan meminjam sebagian ruang gerak penstabil: sampai
+ * sekian kali zoom terlebar lensa yang sedang tampil. Harus tetap lebih besar daripada 1 / [POTONG_STABIL], supaya tepi gambarnya tidak terlihat.
+ */
+const val MENDAHULUI = 0.93f
+
+/**
+ * Batas dan sasaran untuk [GerakZoom.pada] selama lensa dengan zoom terlebar [besar] tampil. [mendahului] = lensa yang lebih lebar
+ * sedang disiapkan. Bila batal, zoomnya kembali perlahan, tidak melompat.
+ */
+fun batasZoomLensa(besar: Float, tampil: Float, mendahului: Boolean): Pair<Float, Float> =
+    if (mendahului) besar * MENDAHULUI to 0f else if (tampil < besar) maxOf(tampil, besar * MENDAHULUI) to besar else besar to 0f
 
 /**
  * Pergeseran dan skala yang membuat gambar sebuah lensa jatuh tepat di atas gambar lensa sebelumnya.

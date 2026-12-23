@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.ln
 
 class LogikaTest {
     private val semua = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
@@ -598,6 +599,32 @@ class LogikaTest {
         assertEquals(pelan, resepTerbaik(listOf(h(video, 0.18f), h(pelan, 0f)))!!.resep)
         assertEquals(video, resepTerbaik(listOf(h(video, 0.02f), h(pelan, 0f)))!!.resep)
         assertEquals(pelan, Resep.baca(pelan.tulis()))
+    }
+
+    @Test fun zoomKeluarLangsungBergerakSebelumLensaSiap() {
+        fun jalan(siap: Double, batal: Double = 9.0): List<Float> {
+            val z = GerakZoom(3.17f); var tampil = 3.17f; z.tuju(0.0, 1f, false)
+            return (1..100).map { i ->
+                val t = i / 60.0
+                if (t >= batal && z.tujuan == 1f) z.tuju(t, 3.17f, false)
+                val lebar = t >= siap
+                val (b, s) = batasZoomLensa(if (lebar) 1f else 3.17f, tampil, !lebar && t < batal)
+                tampil = z.pada(t, b, s, !lebar && t < batal); tampil
+            }
+        }
+        for (siap in listOf(0.15, 0.3, 0.45, 0.8)) {
+            val z = jalan(siap)
+            assertTrue("bergerak dalam 0,15 detik", z[8] < 3.17f * 0.985f)
+            assertTrue("tepi gambar tidak terlihat", z.filterIndexed { i, _ -> (i + 1) / 60.0 < siap }.all { it >= 3.17f * MENDAHULUI - 1e-4f })
+            assertEquals(1f, z.last(), 0.002f)
+            z.zipWithNext { a, b -> assertTrue("tidak pernah mundur", b <= a * 1.0005f) }
+            val laju = z.zipWithNext { a, b -> ln(b / a) }
+            laju.zipWithNext { a, b -> assertTrue("tidak menyentak: ${abs(b - a)}", abs(b - a) < 0.012f) }
+        }
+        val z = jalan(9.0, 0.2)
+        assertEquals(3.17f, z.last(), 0.004f)
+        z.zipWithNext { a, b -> assertTrue("kembali tanpa melompat", abs(ln(b / a)) < 0.012f) }
+        assertTrue(MENDAHULUI > 1 / POTONG_STABIL + 0.05f)
     }
 
     @Test fun duaPuluhEmpatMemakaiUkuranTigaPuluh() {
