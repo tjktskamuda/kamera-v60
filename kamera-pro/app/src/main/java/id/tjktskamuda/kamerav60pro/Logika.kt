@@ -170,6 +170,9 @@ class Sejajar(val x: Float, val y: Float, val skala: Float) {
 fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, Float>) =
     Sejajar(letak.x / Cuplikan.L * bagianX + gerak.first, -letak.y / Cuplikan.T * bagianY + gerak.second, letak.skala)
 
+/** Dua ukuran letak berturut-turut sepakat, dan selisihnya masih masuk akal untuk dua lensa di HP yang sama. */
+fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && listOf(lalu, ini).all { abs(it.x) < 0.06f && abs(it.y) < 0.06f && abs(it.skala - 1f) < 0.1f }
+
 /**
  * Saat-saat yang harus diisi di antara dua bingkai rekaman (nanodetik, jarak rata) karena kamera melewatkan gambarnya.
  * Kosong bila tidak ada yang hilang, atau jedanya terlalu lama untuk ditutupi.

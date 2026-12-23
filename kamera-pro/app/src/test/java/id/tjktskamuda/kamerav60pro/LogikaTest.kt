@@ -80,6 +80,14 @@ class LogikaTest {
         assertEquals(1f, u.last(), 0.001f)
     }
 
+    @Test fun letakLensaDiingatHanyaBilaMeyakinkan() {
+        val a = Sejajar(-0.011f, 0.007f, 0.985f)
+        assertTrue(layakDiingat(a, Sejajar(-0.013f, 0.006f, 0.98f)))
+        assertFalse(layakDiingat(a, Sejajar(-0.038f, 0.006f, 0.985f)))      // tidak sepakat
+        val aneh = Sejajar(-0.087f, 0.022f, 0.885f)                         // pernah terukur di emulator
+        assertFalse(layakDiingat(aneh, aneh))
+    }
+
     @Test fun gambarYangHilangDiisiDenganJarakRata() {
         val b = 1_000_000_000L / 30
         assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b, 30))              // tidak ada yang hilang
