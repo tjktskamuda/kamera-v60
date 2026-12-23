@@ -1290,8 +1290,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (p == null || !p.siap || !penstabilJalan || modeSinema || beku != null) return@FrameCallback
         val t = detik(System.nanoTime())
         val bergerak = !gerakZoom.selesai(t)
-        // Layar 120 Hz cukup digambar 60 kali per detik
-        if (saat - layarLalu < 11_000_000L) { mintaLayar(); return@FrameCallback }
+        // Layar 120 Hz cukup digambar 60 kali per detik, dan 30 kali selama perekam tertinggal: rekamannya didahulukan
+        val jarak = if (rekamAda && utasRekam.menunggu > 3) 28_000_000L else 11_000_000L
+        if (saat - layarLalu < jarak) { mintaLayar(); return@FrameCallback }
         layarLalu = saat
         val r = if (bergerak || zoomBergerak) (gerakZoom.lihat(t, batasTampil) / tampilSlot).coerceIn(0.75f, 1.35f) else 1f
         layarStabil(p, if (abs(r - 1f) < 0.0005f) 1f else r)
