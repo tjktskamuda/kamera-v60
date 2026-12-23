@@ -364,6 +364,9 @@ class Kanvas(val lebar: Int, val tinggi: Int, format: List<Int>, private val tin
  * Gambar kecil yang hasilnya dibaca prosesor di utas lain. glReadPixels tidak dipakai karena di GPU Adreno perintah itu menahan
  * pemanggilnya sampai GPU selesai, juga bila tujuannya buffer GPU: di V60 14 sampai 21 ms untuk tiap bingkai 4K. Di sini gambarnya
  * dikirim seperti ke layar, dan yang menunggu GPU adalah utas [baca].
+ *
+ * Android membuang kiriman yang belum sempat diambil saat kiriman berikutnya datang. Jadi dua gambar yang sama-sama dibutuhkan
+ * tidak boleh dikirim beruntun lewat kanvas yang sama.
  */
 class KanvasKirim(private val egl: Egl, val lebar: Int, val tinggi: Int, baca: Handler) {
     private class Pesanan(val nomor: Long, val ke: ByteBuffer, val saat: Long, val selesai: (Boolean) -> Unit)

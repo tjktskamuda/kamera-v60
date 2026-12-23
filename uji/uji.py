@@ -112,6 +112,11 @@ elif MODE=='derau':
     a=cari('Lensa Telefoto')
     if a: tap(a); time.sleep(6)
     rana(5); ketuk('Pengaturan',2); s('input swipe 500 1900 500 500 300'); time.sleep(1); s('input swipe 500 1900 500 500 300'); time.sleep(1); foto('03-bawah'); ketuk('Salin catatan rekaman',2); foto('04-salin')
+elif MODE=='gelap':
+    def teks(): return [n.get('text') for n in pohon().iter('node') if n.get('text')]
+    ketuk('Video',6); print('awal',teks()[:6]); foto('01'); ketuk('Pengaturan',2); s('input swipe 500 1900 500 900 300'); time.sleep(1); foto('02-sakelar'); ketuk('Fps cahaya rendah otomatis',3); foto('03-nyala'); s('input keyevent 4'); time.sleep(4); print('nyala',teks()[:6]); foto('04-24')
+    rana(8); foto('05-rekam'); rana(6); ketuk('Resolusi video',3); print('ganti resolusi',teks()[:6]); ketuk('Resolusi video',3); print('ganti lagi',teks()[:6]); ketuk('Foto',4); ketuk('Video',5); print('kembali ke video',teks()[:6]); ketuk('Sinematik',12); print('sinematik',teks()[:6]); ketuk('Video',6)
+    ketuk('Pengaturan',2); s('input swipe 500 1900 500 900 300'); time.sleep(1); ketuk('Fps cahaya rendah otomatis',3); s('input keyevent 4'); time.sleep(3); print('mati',teks()[:6]); foto('06-mati'); rana(6); rana(6)
 elif MODE=='depan':
     ketuk('Video',5); ketuk('Pengaturan',2); foto('50-setelan'); s('input keyevent 4'); time.sleep(1); ketuk('Ganti kamera',5); foto('51-depan'); ketuk('Penstabil',2); ketuk('Kunci horizon',5); foto('52-horizon')
     s('input keyevent 4'); time.sleep(1); rana(8); s('input tap 500 900'); time.sleep(3); foto('53-rekam'); rana(5); ketuk('Penstabil',2); ketuk('Mati',5); foto('54-mati'); s('input keyevent 4'); time.sleep(1); rana(5); rana(5); ketuk('Foto',4); foto('55-foto'); ketuk('Video',4); foto('56-video')

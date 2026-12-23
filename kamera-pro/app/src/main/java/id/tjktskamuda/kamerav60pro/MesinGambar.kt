@@ -324,17 +324,18 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Yang menunggu GPU menyelesaikan gambar kecil, supaya utas gambar tidak ikut menunggu. */
     private val utasBaca = HandlerThread("pembaca", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val pembaca = Handler(utasBaca.looper)
-    private val kirimCuplik = lazy(LazyThreadSafetyMode.NONE) { KanvasKirim(egl, Cuplikan.L * Cuplikan.PETAK, Cuplikan.T * Cuplikan.PETAK, pembaca) }
+    /** Satu untuk gambar lensa lama, satu untuk lensa baru, karena keduanya dikirim beruntun. */
+    private val kirimAcuan = lazy(LazyThreadSafetyMode.NONE) { KanvasKirim(egl, Cuplikan.L * Cuplikan.PETAK, Cuplikan.T * Cuplikan.PETAK, pembaca) }
+    private val kirimBaru = lazy(LazyThreadSafetyMode.NONE) { KanvasKirim(egl, Cuplikan.L * Cuplikan.PETAK, Cuplikan.T * Cuplikan.PETAK, pembaca) }
 
     /**
      * Baca bagian tengah gambar yang tampak pada [zoom], tanpa filter dan tanpa koreksi, ke [ke]. [selesai] dipanggil di utas gambar
      * setelah isinya siap, atau dengan false bila gambarnya tidak pernah sampai. Mengembalikan false bila tidak bisa dikirim sekarang.
      */
-    private fun cuplik(m: Masukan, zoom: Float, ke: ByteBuffer, selesai: ((Boolean) -> Unit)?): Boolean {
-        val k = kirimCuplik.value
+    private fun cuplik(m: Masukan, zoom: Float, k: KanvasKirim, ke: ByteBuffer, selesai: (Boolean) -> Unit): Boolean {
         val z = bagianTampil(m.besar, zoom)
         val (pl, pt) = potongan(m.rasio, k.lebar.toFloat() / k.tinggi)
-        return k.kirim(ke, { ada -> selesai?.let { h.post { it(ada) } } }) {
+        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {
             pelukis.gambar(m.tekstur, m.matriks, Arah.LAYAR, k.lebar, k.tinggi, pl * z to pt * z, 0, DAFTAR_FILTER[0], 0f, 0f)
         }.also { egl.pakaiKosong() }
     }
@@ -345,7 +346,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val k = lama.koreksi
         a.waktu = lama.waktu + tengahBaca(lama)
         acuan = a
-        a.sibuk = cuplik(lama, a.zoom, isiAcuan) { ada -> if (!ada) a.sibuk = false else if (acuan === a) hitung(a, { a.gambar = Cuplikan.dari(isiAcuan, k); null }) { a.sibuk = false } }
+        a.sibuk = cuplik(lama, a.zoom, kirimAcuan.value, isiAcuan) { ada -> if (!ada) a.sibuk = false else if (acuan === a) hitung(a, { a.gambar = Cuplikan.dari(isiAcuan, k); null }) { a.sibuk = false } }
     }
 
     private fun <R> hitung(a: Acuan, kerja: () -> R, terima: (R?) -> Unit) = pencocok.execute {
@@ -374,12 +375,16 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         // Selama lensa lama masih berjalan, bandingkan dengan gambarnya yang terbaru, bukan yang diambil saat lensa mulai diganti
         val lama = kini?.takeIf { it !== m && it.masihJalan }
         val koreksiLama = lama?.koreksi ?: Koreksi.NETRAL
-        if (lama != null) { if (!cuplik(lama, a.zoom, isiAcuan, null)) return; a.waktu = lama.waktu + tengahBaca(lama) }
+        var tunggu = if (lama != null) 2 else 1
+        var lengkap = true
+        lateinit var lanjut: () -> Unit
+        fun sampai(ada: Boolean) { lengkap = lengkap && ada; if (--tunggu == 0) { if (lengkap) lanjut() else a.sibuk = false } }
+        if (lama != null) { if (!cuplik(lama, a.zoom, kirimAcuan.value, isiAcuan, ::sampai)) return; a.waktu = lama.waktu + tengahBaca(lama) }
         val z = bagianTampil(m.besar, a.zoom)
         val (pl, pt) = potongan(m.rasio, Cuplikan.L.toFloat() / Cuplikan.T)
         val gerakHp = geseran(m, a.waktu, m.waktu + tengahBaca(m))
-        // Dibaca menurut urutannya, jadi saat yang ini siap, gambar lensa lama juga sudah siap
-        a.sibuk = cuplik(m, a.zoom, isiBaru) { ada -> if (!ada) a.sibuk = false else if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl * z, pt * z, gerakHp) }
+        lanjut = { if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl * z, pt * z, gerakHp) }
+        a.sibuk = cuplik(m, a.zoom, kirimBaru.value, isiBaru, ::sampai)
     }
 
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
@@ -1318,7 +1323,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 (listOfNotNull(baru, calon, kini) + pensiun).forEach(::hapus)
                 pengembalian.tandai()
                 pengembalian.kembalikan(200_000_000L)
-                if (kirimCuplik.isInitialized()) kirimCuplik.value.tutup()
+                for (k in listOf(kirimAcuan, kirimBaru)) if (k.isInitialized()) k.value.tutup()
                 layar?.let { egl.hapus(it.egl) }
                 perekam?.let { egl.hapus(it.egl) }
                 egl.tutup()

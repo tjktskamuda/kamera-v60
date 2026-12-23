@@ -28,7 +28,7 @@ hit='''
     private fun ujiDunia(m: Masukan) { val tele = m.lensa == "1"; val (y, x) = ujiSudut(m.waktu); val p = (if (tele) 0.376f * 1.02f else 0.752f / 1.07f) / m.zoom
         Uji.d = floatArrayOf(p * m.rasio, p, -y + (if (tele) 0.012f else 0f), x + (if (tele) -0.009f else 0f), if (tele) 1.35f else 1f) }
 '''
-CUPLIK=('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1) if 'bacaNanti(ke.pbo)' in open(J+'MesinGambar.kt').read() else ('        return k.kirim(ke, { ada -> selesai?.let { h.post { it(ada) } } }) {\n','        return k.kirim(ke, { ada -> selesai?.let { h.post { it(ada) } } }) {\n            ujiDunia(m)\n',1)
+CUPLIK=('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1) if 'bacaNanti(ke.pbo)' in open(J+'MesinGambar.kt').read() else ('        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n','        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n            ujiDunia(m)\n',1)
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
  CUPLIK,
  ('            val z = bagianTampil(m.besar, tampil)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
