@@ -174,13 +174,45 @@ fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, 
 fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && listOf(lalu, ini).all { abs(it.x) < 0.06f && abs(it.y) < 0.06f && abs(it.skala - 1f) < 0.1f }
 
 /**
- * Saat-saat yang harus diisi di antara dua bingkai rekaman (nanodetik, jarak rata) karena kamera melewatkan gambarnya.
- * Kosong bila tidak ada yang hilang, atau jedanya terlalu lama untuk ditutupi.
+ * Irama rekaman: tiap bingkai mendapat tempat berjarak rata (nanodetik), walau kamera melewatkan gambar atau lensanya berganti
+ * dan lensa berikutnya memotret pada saat yang sedikit berbeda. Tempatnya mengikuti jam kamera secara perlahan.
  */
-fun saatIsian(dari: Long, sampai: Long, fps: Int): List<Long> {
-    val n = Math.round((sampai - dari) * fps / 1e9).toInt()
-    return if (n !in 2..fps * 3 / 5) emptyList() else (1 until n).map { dari + (sampai - dari) * it / n }
+class Irama(fps: Int) {
+    val langkah = 1_000_000_000L / fps
+    private val terpanjang = fps
+    /** Tempat terakhir yang sudah terisi, 0 = belum ada. */
+    var akhir = 0L
+        private set
+
+    class Tempat(val saat: Long, /** Tempat sebelum ini yang tidak kebagian gambar. */ val kosong: Int)
+
+    /** Tempat untuk gambar yang dipotret pada [waktu], atau null bila tempatnya sudah diisi. */
+    fun terima(waktu: Long): Tempat? {
+        val n = Math.round((waktu - akhir).toDouble() / langkah)
+        when {
+            akhir == 0L || n > terpanjang -> akhir = waktu
+            waktu < akhir - 400_000_000L -> { akhir += langkah; return Tempat(akhir, 0) } // jam kameranya berbeda
+            n <= 0 -> return null
+            else -> {
+                val tepat = akhir + n * langkah
+                akhir = tepat + ((waktu - tepat) / 8).coerceIn(-langkah / 20, langkah / 20)
+                return Tempat(akhir, (n - 1).toInt())
+            }
+        }
+        return Tempat(akhir, 0)
+    }
+
+    /** Tempat berikutnya diisi gambar pengganti. */
+    fun isi(): Long { akhir += langkah; return akhir }
+
+    /** Gambar berikutnya memulai irama baru. */
+    fun ulang() { akhir = 0L }
 }
+
+/** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1280. */
+fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada
+    .filter { it.lebar in 960..1920 && it.tinggi <= 1440 && abs(it.lebar.toFloat() / it.tinggi / (penuh.lebar.toFloat() / penuh.tinggi) - 1f) < 0.01f }
+    .minByOrNull { abs(it.lebar - 1280) }
 
 /** 0 sampai 1, mulai dan berakhir pelan. */
 fun halus(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }

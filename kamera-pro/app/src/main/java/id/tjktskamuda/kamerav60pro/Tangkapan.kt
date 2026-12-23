@@ -81,6 +81,9 @@ class Penampung(lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, h: 
 
     fun kosongkan() { if (!selesai) pembaca.discardFreeBuffers() }
 
+    /** Gambar yang datang tidak dibutuhkan lagi. */
+    fun buang() { while (!selesai) { berikut?.close(); berikut = null; berikut = terima() ?: return } }
+
     fun kembali() { ditahan--; if (selesai && ditahan == 0) pembaca.close() }
 
     /** Tutup setelah semua gambar yang masih dipakai dikembalikan. */

@@ -426,6 +426,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             if (datang + hilang < 60 || hilang < BATAS_HILANG * (datang + hilang)) continue
             val v = cocokkanVideo(l.video, pilihanVideo) ?: continue
             Log.w("KameraPro", "Lensa ${l.id}: $hilang dari ${datang + hilang} gambar hilang")
+            if (hilang > 30 && hilang > 2 * BATAS_HILANG * (datang + hilang)) kamera.hindariIntip(l)
             if (resepUntuk(l, v, k.stabil) == null && tingkat(l, v, k.stabil) and 2 == 0 && l.aliranStabil(v, k.stabil, false) != null) {
                 val kunci = kunciAliran(l, v, k.stabil)
                 sederhana[kunci] = tingkat(l, v, k.stabil) or 2

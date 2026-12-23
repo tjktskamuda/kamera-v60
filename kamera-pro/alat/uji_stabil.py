@@ -24,6 +24,10 @@ def gerakan(nama, t):
         s = np.clip((t - 2) / 3.5, 0, 1); q = np.clip((t - 7) / 3.5, 0, 1)
         halus = lambda a: a * a * (3 - 2 * a)
         y, p, r = 95 * (halus(s) - halus(q)) + getar(.3, .3, 6), getar(.35, .3, 7), getar(.3, .3, 6)
+    elif nama == "toleh": # menoleh mendadak, seperti orang merekam seisi ruangan
+        halus = lambda a: a * a * (3 - 2 * a)
+        y = sum(b * halus(np.clip((t - m) / .9, 0, 1)) for m, b in ((1.5, 70), (3.6, -80), (5.8, 75), (8.2, -65))) + getar(.3, .3, 6)
+        p, r = getar(.35, .3, 7), getar(.3, .3, 6)
     elif nama == "diam": y, p, r = getar(.4, .2, 9), getar(.35, .2, 9), getar(.4, .2, 8)
     else:
         y = 1.1 * np.sin(2 * np.pi * .95 * t) + getar(.35, 2, 7)
@@ -138,7 +142,10 @@ def uji_lensa():
     print(f"ganti lensa: ukuran gambar berubah paling banyak {np.abs(besar / [ax / SX, ay / SY] - 1).max() * 100:.3f}%")
     assert np.abs(besar / [ax / SX, ay / SY] - 1).max() < 1e-4, "ukuran melompat saat lensa berganti"
 
-def uji_isian(nama):
+# Kehilangan yang tersisa saat dua lensa berjalan: satu gambar di antara dua yang datang
+JARANG = "1" * 30 + "21" * 8 + "1" * 20 + "221" * 6 + "1" * 30 + "2" * 10 + "1" * 60 + "212" * 8 + "1" * 60
+
+def uji_isian(nama, jeda=JEDA, batas=(1, 5)):
     """Bingkai yang hilang diganti gambar tetangganya yang diputar menurut giroskop: arah pandangnya harus sama dengan rekaman lengkap."""
     def jalan(hilang):
         t = np.arange(0, 14, .001); arah = Slerp(t, gerakan(nama, t)); a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 13.9, 1 / 400)
@@ -156,14 +163,48 @@ def uji_isian(nama):
                 q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); d = arah(asal[n - 8]).as_matrix() @ (q / np.linalg.norm(q))
                 hasil[n - 8] = np.array([np.arctan2(d[0], d[1]), np.arcsin(d[2])]) * 540 / ax
         return np.array([hasil[k] for k in sorted(hasil)])[12:-12], len([n for n in range(330) if n not in ada])
-    (penuh, _), (isi, banyak) = jalan(None), jalan(JEDA)
+    (penuh, _), (isi, banyak) = jalan(None), jalan(jeda)
     beda = np.linalg.norm(penuh - isi, axis=1)
     print(f"{nama:9} {banyak} dari 330 bingkai diisi: selisih letak rata-rata {beda.mean():.2f}, paling jauh {beda.max():.2f} piksel")
-    assert beda.mean() < 1 and beda.max() < 5, "gambar pengisi meleset"
+    langkah = np.linalg.norm(np.diff(penuh, axis=0), axis=1).max()
+    print(f"{'':9} gerakan tercepat {langkah:.0f} piksel per bingkai")
+    assert beda.mean() < batas[0] and beda.max() < batas[1], "gambar pengisi meleset"
+
+def uji_menoleh(derajat, cara=1, tunda=8):
+    """Saat HP menoleh, gambarnya harus meluncur rata. Laju keluaran tidak boleh naik-turun lebih kasar daripada gerakan HP-nya."""
+    t = np.arange(0, 9, .001); halus = lambda a: a * a * (3 - 2 * a); acak = np.random.default_rng(4)
+    getar = lambda a: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(.3, 6, 14))
+    y = derajat * (halus(np.clip((t - 1.5) / 1.2, 0, 1)) - halus(np.clip((t - 4.5) / 1.2, 0, 1))) + getar(.25)
+    v = lambda a, s: Rot.from_rotvec(np.outer(np.radians(a), s))
+    arah = Slerp(t, v(y, [0, 0, 1]) * TEGAK * v(getar(.3), [1, 0, 0]) * v(getar(.25), [0, 0, 1]))
+    a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 8.9, 1 / 400); i = 0
+    w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
+    ay = SY / 1.15 if cara == 1 else .92 * SX * 16 / np.hypot(16, 9); ax = ay * 9 / 16
+    keluar, jalur, asli = np.zeros(87, np.float32), [], []
+    for n in range(230):
+        s = .5 + n / 30
+        while tg[i] < s + .1:
+            ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+        if n < tunda: continue
+        assert lib.stabil_hitung(a, 1, C.c_int64(n - tunda), cara, C.c_float(0), C.c_float(tunda / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
+        R = arah(s - tunda / 30).as_matrix()
+        for d, o in ((keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]), jalur), (np.array([0, 0, -1.]), asli)):
+            d = R @ (d / np.linalg.norm(d)); o.append(np.arctan2(d[0], d[1]) * 540 / ax)
+    laju, gerak = np.diff(np.unwrap(jalur, period=2 * np.pi * 540 / ax))[5:], np.diff(np.unwrap(asli, period=2 * np.pi * 540 / ax))[5:]
+    kasar, wajar = np.abs(np.diff(laju)).max(), np.abs(np.diff(gerak)).max()
+    print(f"menoleh {derajat:3} derajat, cara {cara}: tercepat {np.abs(gerak).max():.0f} piksel per bingkai, perubahan laju paling kasar {kasar:.1f} (HP-nya {wajar:.1f})")
+    assert kasar < max(8, wajar * 1.6), "gambar tersendat saat HP menoleh"
 
 uji_lensa()
+for derajat in (10, 30, 60, 90): uji_menoleh(derajat)
+for derajat in (10, 30, 60): uji_menoleh(derajat, 2)
+uji_menoleh(60, tunda=16)
 uji_isian("diam")
 uji_isian("jalan")
+uji_isian("sapu")
+uji_isian("toleh", batas=(5, 160)) # HP menoleh 90 piksel per bingkai: kadang gambar terdekat tidak memuat bagian yang harus tampil
+uji_isian("toleh", JARANG, (1.5, 80))
 uji("diam", 1)
 uji("jalan", 1)
 uji("jalan", 1, tunda=8)

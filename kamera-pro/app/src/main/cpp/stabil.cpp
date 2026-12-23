@@ -94,6 +94,7 @@ struct Jalur {
     int cara = 0;
     float ikut = 0;        // layar: seberapa banyak gerakan asli yang terpaksa diikutkan
     Q v;                   // arah kamera khayal; pada kunci horizon tanpa kemiringan acuan
+    Q halus;               // arah HP yang sudah dihaluskan pada bingkai sebelumnya
     double miring = 0;     // kemiringan acuan yang sedang dipakai (radian)
     double t = 0;
 };
@@ -343,27 +344,17 @@ struct Stabil {
         Q s = rata(tj, depan, lebar, horizon, j.miring);
         Q putarMiring = dariPutaran({0, 0, j.miring});
         auto khayal = [&](const Q& q) { return horizon ? (q * putarMiring).normal() : q; };
-        if (baru) j.v = s;
-        // Bingkai yang hilang tidak boleh mengubah jalur: selangnya ditempuh selangkah demi selangkah, seolah semua
-        // bingkai ada. Kalau tidak, gambar melompat setiap kali ada yang hilang lalu tertahan sesudahnya.
-        else for (int banyak = std::max(1, (int) std::lround(dt * 30)), i = 1; i <= banyak; i++) {
-            const double langkah = dt / banyak;
-            const Q s = rata(tj - (banyak - i) * langkah, depan, lebar, horizon, j.miring);
-            // Selama kamera khayal masih jauh dari batas, ia nyaris diam seperti di atas tripod. Makin dekat
-            // ke batas, makin ia mengikuti. Ukurannya memakai arah yang sudah halus supaya tidak ikut bergetar.
-            Hasil a;
-            M3 m = matriks(khayal(s).konj() * khayal(j.v)), pusat = matriks(Q{});
-            for (auto& x : a.m) x = m;
-            a.sapu = 0; a.sisi = b.sisi; a.ax = ax; a.ay = ay;
-            float kini = pakai(a, b);
-            if (horizon) kini = pakaiHorizon(b, khayal(s), khayal(j.v), ax, ay);
-            for (auto& x : a.m) x = pusat;
-            float dasar = horizon ? 0 : pakai(a, b);
-            float n = jepit((kini - dasar) / std::max(0.02f, 1 - dasar), 0.f, 1.f);
-            double k = 0.012 + 0.988 * std::pow(halus(0.02f, 0.85f, n), 1.6);
-            k = 1 - std::pow(1 - k, langkah * 30);
-            j.v = antara(j.v, s, k);
-            if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
+        if (baru) j.v = j.halus = s;
+        // Jalurnya ditempuh dengan langkah kecil, bukan sekali per bingkai. Kalau sekali saja, saat HP menoleh cepat kamera
+        // khayal bergantian diam lalu melompat, dan videonya patah-patah walau semua bingkainya ada. Dengan begitu pula
+        // bingkai yang hilang tidak mengubah jalurnya.
+        else {
+            const int banyak = std::max(1, (int) std::lround(dt * 30));
+            for (int i = 1; i <= banyak; i++) {
+                const Q dari = j.halus, ke = i == banyak ? s : rata(tj - (banyak - i) * dt / banyak, depan, lebar, horizon, j.miring);
+                for (int n = 1; n <= PECAH; n++) ikuti(b, j, antara(dari, ke, n / double(PECAH)), dt / banyak / PECAH, horizon, putarMiring, ax, ay);
+                j.halus = ke;
+            }
         }
         if (baru && horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
 
@@ -398,7 +389,9 @@ struct Stabil {
             j.ikut = baru ? p : std::max(p, j.ikut * std::exp(float(-dt / 0.6)));
             ikut = j.ikut;
         }
-        Q aman = arahJalur(t, horizon, j.miring), akhir = antara(j.v, aman, ikut);
+        // Yang diikuti adalah arah HP pada saat bingkai ini tayang. Bagi bingkai pengisi itu berbeda dari saat gambarnya
+        // dipotret; kalau yang dipakai saat potretnya, pengisi nyaris diam ketika HP menoleh cepat.
+        Q aman = arahJalur(t, horizon, j.miring), akhir = antara(j.v, arahJalur(std::min(tj, terbaru()), horizon, j.miring), ikut);
         isi(b, khayal(akhir), ax, ay, h);
         // Pengaman terakhir: tepi gambar tidak boleh terlihat
         if (pakai(h, b) > 0.999f) cariIkut(b, akhir, aman, putarMiring, horizon, ax, ay, h);
@@ -406,6 +399,31 @@ struct Stabil {
         j.cara = cara;
         j.t = tj;
         return true;
+    }
+
+    static constexpr int PECAH = 8;
+
+    /**
+     * Gerakkan kamera khayal selama [dt] detik menuju arah halus [s]. Selama masih jauh dari batas, ia nyaris diam seperti di
+     * atas tripod. Makin dekat ke batas, makin ia mengikuti. Ukurannya memakai arah yang sudah halus supaya tidak ikut bergetar.
+     */
+    void ikuti(const Bingkai& b, Jalur& j, const Q& s, double dt, bool horizon, const Q& putarMiring, float ax, float ay) const {
+        auto khayal = [&](const Q& q) { return horizon ? (q * putarMiring).normal() : q; };
+        Hasil a;
+        a.sapu = 0; a.sisi = b.sisi; a.ax = ax; a.ay = ay;
+        float kini, dasar = 0;
+        if (horizon) kini = pakaiHorizon(b, khayal(s), khayal(j.v), ax, ay);
+        else {
+            M3 m = matriks(khayal(s).konj() * khayal(j.v)), pusat = matriks(Q{});
+            for (auto& x : a.m) x = m;
+            kini = pakai(a, b);
+            for (auto& x : a.m) x = pusat;
+            dasar = pakai(a, b);
+        }
+        float n = jepit((kini - dasar) / std::max(0.02f, 1 - dasar), 0.f, 1.f);
+        double k = std::min(0.9995, 0.012 + 0.988 * std::pow(halus(0.02f, 0.85f, n), 1.6));
+        j.v = antara(j.v, s, 1 - std::pow(1 - k, dt * 30));
+        if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
     }
 
     /** Bagian terkecil dari gerakan asli yang harus ikut supaya tepi gambar tidak terlihat; [h] diisi hasilnya. */
@@ -643,7 +661,7 @@ struct Stabil {
         geserWaktu += (tau - geserWaktu) * std::min(1.0, dt / 1.5);
         if (syy < 0.01 || nilai < 0.95) return;
         float& s = skala[b.lensa & 15];
-        s = jepit(s * (1 + float((sxy[baik] / sxx[baik] - 1) * std::min(1.0, dt / 3))), 0.85f, 1.18f);
+        s = jepit(s * (1 + float((sxy[baik] / sxx[baik] - 1) * std::min(1.0, dt / 3))), 0.96f, 1.04f);
     }
 };
 
@@ -701,7 +719,7 @@ void stabil_balikkan(void* a, float* p) {
     p[0] = (gx / h.ax + 1) / 2;
     p[1] = (1 - gy / h.ay) / 2;
 }
-void stabil_ingat(void* a, int lensa, float jam, float skala) { Stabil& s = ((Alat*) a)->s; std::lock_guard<std::mutex> k(s.kunci); s.geserWaktu = jepit(jam, -20.f, 20.f) / 1000; s.skala[lensa & 15] = jepit(skala, 0.85f, 1.18f); }
+void stabil_ingat(void* a, int lensa, float jam, float skala) { Stabil& s = ((Alat*) a)->s; std::lock_guard<std::mutex> k(s.kunci); s.geserWaktu = jepit(jam, -20.f, 20.f) / 1000; s.skala[lensa & 15] = jepit(skala, 0.96f, 1.04f); }
 // {selisih jam (ms), kecocokan, skala fokus, geseran x, geseran y, sampel giroskop per detik}
 void stabil_keadaan(void* a, int lensa, float* k) {
     Stabil& s = ((Alat*) a)->s;

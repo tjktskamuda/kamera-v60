@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class LogikaTest {
     private val semua = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
@@ -89,19 +90,43 @@ class LogikaTest {
         assertFalse(layakDiingat(aneh, aneh))
     }
 
-    @Test fun gambarYangHilangDiisiDenganJarakRata() {
+    @Test fun iramaRekamanRata() {
         val b = 1_000_000_000L / 30
-        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b, 30))              // tidak ada yang hilang
-        assertEquals(emptyList<Long>(), saatIsian(5 * b, 6 * b + 9_000_000, 30)) // hanya terlambat sedikit
-        assertEquals(listOf(6 * b), saatIsian(5 * b, 7 * b, 30))
-        assertEquals(4, saatIsian(0, 5 * b, 30).size)
-        assertEquals(emptyList<Long>(), saatIsian(0, 60 * b, 30))                 // terlalu lama untuk ditutupi
-        assertEquals(1, saatIsian(0, 2 * b / 2, 60).size)
-        // Pola yang terekam di V60 saat dua lensa berjalan bersamaan menjadi rata
-        val datang = listOf(0, 1, 3, 4, 6, 7, 14, 18, 23, 24).map { it * b }
-        val semua = (datang + datang.zipWithNext().flatMap { (x, y) -> saatIsian(x, y, 30) }).sorted()
-        assertEquals(25, semua.size)
-        assertTrue(semua.zipWithNext().all { (x, y) -> kotlin.math.abs(y - x - b) < 10 })
+        // Pola yang terekam di V60 saat dua lensa berjalan bersamaan: gambar hilang, lalu lensa lain dengan saat potret berbeda
+        val r = Irama(30)
+        val saat = ArrayList<Long>()
+        var kosong = 0
+        for (w in listOf(0, 1, 3, 4, 6, 7, 14, 18, 23, 24).map { 5 * b + it * b } + (0 until 40).map { 30 * b + it * b + b * 2 / 5 }) {
+            val lalu = r.akhir
+            val t = checkNotNull(r.terima(w))
+            for (i in 1..t.kosong) saat += lalu + (t.saat - lalu) * i / (t.kosong + 1)
+            kosong += t.kosong
+            saat += t.saat
+        }
+        assertEquals(15, kosong - 0)
+        assertTrue(saat.zipWithNext().all { (x, y) -> abs(y - x - b) <= b / 20 + 10 })
+        assertTrue(abs(saat.last() - (69 * b + b * 2 / 5)) < b / 50) // sudah kembali mengikuti jam kameranya
+    }
+
+    @Test fun iramaMenolakTempatYangSudahDiisi() {
+        val b = 1_000_000_000L / 30
+        val r = Irama(30)
+        r.terima(10 * b)
+        assertEquals(11 * b, r.isi())
+        assertEquals(12 * b, r.isi())
+        assertNull(r.terima(11 * b))                       // terlambat, tempatnya sudah diisi pengganti
+        assertEquals(0, r.terima(13 * b)!!.kosong)
+        assertEquals(0, r.terima(200 * b)!!.kosong)         // berhenti terlalu lama untuk ditutupi
+        assertEquals(201 * b, r.terima(50 * b)!!.saat)       // jam kamera lain: tetap direkam, waktunya tetap maju
+        r.ulang()
+        assertEquals(7 * b, r.terima(7 * b)!!.saat)
+    }
+
+    @Test fun aliranKecilSebangun() {
+        val ada = listOf(Ukuran(4096, 3072), Ukuran(3840, 2160), Ukuran(1920, 1440), Ukuran(1920, 1080), Ukuran(1440, 1080), Ukuran(1280, 960), Ukuran(1280, 720), Ukuran(640, 480))
+        assertEquals(Ukuran(1280, 960), pilihIntip(ada, Ukuran(4096, 3072)))
+        assertEquals(Ukuran(1280, 720), pilihIntip(ada, Ukuran(3840, 2160)))
+        assertNull(pilihIntip(listOf(Ukuran(4096, 3072), Ukuran(1920, 1080), Ukuran(640, 480)), Ukuran(4096, 3072)))
     }
 
     @Test fun lensaDisejajarkan() {
