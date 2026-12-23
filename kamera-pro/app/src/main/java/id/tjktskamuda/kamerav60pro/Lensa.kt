@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics as CC
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureRequest
 import android.media.MediaRecorder
 import android.os.Build
 import android.util.Range
@@ -85,7 +86,14 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     val rentangEv: Range<Int> = c[CC.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
     val langkahEv: Float = c[CC.CONTROL_AE_COMPENSATION_STEP]?.toFloat() ?: 0f
     val modeWb: Set<Int> = c[CC.CONTROL_AWB_AVAILABLE_MODES]?.toSet().orEmpty()
+    /** Sakelar khusus pembuat chip untuk peredam bintik yang mencampur gambar sebelumnya. Tidak semua HP memberikannya. */
+    @Suppress("UNCHECKED_CAST")
+    val kunciTemporal = c.availableCaptureRequestKeys.firstOrNull { it.name == "org.codeaurora.qcamera3.temporal_denoise.enable" } as CaptureRequest.Key<Byte>?
+    val catatanDerau = "derau ${c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.joinToString("/") ?: "-"}" + c.availableCaptureRequestKeys.map { it.name }.filter { n -> listOf("denoise", "tnr", "mctf", "noise").any { it in n.lowercase() } && !n.startsWith("android.") }
+        .joinToString("") { " $it" }
     val modeDerau: Set<Int> = c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.toSet().orEmpty()
+    /** Mode tanpa peredam bintik, null bila lensa ini tidak menyediakannya. */
+    val tanpaRedam = listOf(CaptureRequest.NOISE_REDUCTION_MODE_OFF, CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL).firstOrNull { it in modeDerau }
     val modeTepi: Set<Int> = c[CC.EDGE_AVAILABLE_EDGE_MODES]?.toSet().orEmpty()
 
     companion object {
@@ -104,7 +112,7 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
  */
 class DaftarLensa(manager: CameraManager) {
     private val rusak = HashSet<String>()
-    private val semua: List<Lensa>
+    val semua: List<Lensa>
 
     init {
         val terdaftar = manager.cameraIdList.toList()

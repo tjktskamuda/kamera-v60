@@ -28,6 +28,8 @@ class TanpaSalinGagal : RuntimeException("Buffer kamera ditolak GPU")
 class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: Int, private val egl: Long) {
     var pemakai = 1
     val waktu: Long = image.timestamp
+    /** Lensa pengirimnya. */
+    var lensa = ""
 
     fun tutup() {
         GLES30.glDeleteTextures(1, intArrayOf(tekstur), 0)
@@ -84,7 +86,10 @@ class Penampung(lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, h: 
     /** Gambar yang datang tidak dibutuhkan lagi. */
     fun buang() { while (!selesai) { berikut?.close(); berikut = null; berikut = terima() ?: return } }
 
-    fun kembali() { ditahan--; if (selesai && ditahan == 0) pembaca.close() }
+    fun kembali() { ditahan--; if (selesai && ditahan == 0) tutupPembaca() }
+
+    /** Melepas belasan buffer 4K memakan waktu; jangan sampai menahan utas gambar. */
+    private fun tutupPembaca() { PENUTUP.execute { pembaca.close() } }
 
     /** Tutup setelah semua gambar yang masih dipakai dikembalikan. */
     fun tutup() {
@@ -93,7 +98,11 @@ class Penampung(lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, h: 
         pembaca.setOnImageAvailableListener(null, null)
         berikut?.close()
         berikut = null
-        if (ditahan == 0) pembaca.close()
+        if (ditahan == 0) tutupPembaca()
+    }
+
+    private companion object {
+        val PENUTUP: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "penutup").apply { isDaemon = true } }
     }
 }
 

@@ -61,7 +61,7 @@ def uji(nama, cara, tunda=10, sisi=-1, hilang=False): # sisi: -1 kamera belakang
     berat = arah(tg).inv().apply([0, 0, 9.81]) + 1.5 * np.sin(np.outer(tg, [12, 24, 12]))
     bingkai = np.arange(.5, 12, 1 / 30)
     if hilang: bingkai = .5 + np.cumsum([0] + [int(c) for c in hilang * 3]) / 30; bingkai = bingkai[bingkai < 12]
-    keluar, hasil, i = np.zeros(87, np.float32), [], 0
+    keluar, hasil, i = np.zeros(88, np.float32), [], 0
     def ambil(id, depan):
         assert lib.stabil_hitung(a, 1, C.c_int64(id), cara, C.c_float(0), C.c_float(depan), C.c_float(ax), C.c_float(ay), P(keluar))
         hasil.append(keluar.copy())
@@ -129,7 +129,7 @@ def uji_lensa():
     a = C.c_void_p(lib.stabil_buat())
     lib.stabil_ingat(a, 0, C.c_float(0), C.c_float(1.07)); lib.stabil_ingat(a, 4, C.c_float(0), C.c_float(.98))
     ay = SY / 1.15; ax = ay * 9 / 16
-    keluar, besar, i = np.zeros(87, np.float32), [], 0
+    keluar, besar, i = np.zeros(88, np.float32), [], 0
     for n in range(60):
         s = .5 + n / 30
         while i / 400 < s + .05:
@@ -152,15 +152,19 @@ def uji_isian(nama, jeda=JEDA, batas=(1, 5)):
         w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
         ada = set(range(400)); k = 0
         if hilang: ada = set(np.cumsum([0] + [int(c) for c in hilang * 3])) & ada
-        ay = SY / 1.15; ax = ay * 9 / 16; keluar = np.zeros(87, np.float32); hasil = {}; i = 0; asal = []
+        ay = SY / 1.15; ax = ay * 9 / 16; keluar = np.zeros(88, np.float32); hasil = {}; i = 0; asal = []
         for n in range(330):
             dekat = min(ada, key=lambda j: abs(j - n)); s = .5 + dekat / 30; tampil = .5 + n / 30; asal.append(s)
             while tg[i] < tampil + .1:
                 ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
             lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, tampil, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+            if n not in ada: # tetangga di sisi satunya menjadi cadangan
+                lain = [j for j in ada if (j > n) != (dekat > n)]
+                if lain: lib.stabil_ganti(a, C.c_int64(n), C.c_double(.5 + min(lain, key=lambda j: abs(j - n)) / 30), P(np.array([SX, SY, SX, SY], np.float32)))
+            asal[-1] = (s, .5 + min(lain, key=lambda j: abs(j - n)) / 30) if n not in ada and lain else (s, s)
             if n >= 8:
                 assert lib.stabil_hitung(a, 1, C.c_int64(n - 8), 1, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
-                q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); d = arah(asal[n - 8]).as_matrix() @ (q / np.linalg.norm(q))
+                q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); d = arah(asal[n - 8][int(keluar[87])]).as_matrix() @ (q / np.linalg.norm(q))
                 hasil[n - 8] = np.array([np.arctan2(d[0], d[1]), np.arcsin(d[2])]) * 540 / ax
         return np.array([hasil[k] for k in sorted(hasil)])[12:-12], len([n for n in range(330) if n not in ada])
     (penuh, _), (isi, banyak) = jalan(None), jalan(jeda)
@@ -180,7 +184,7 @@ def uji_menoleh(derajat, cara=1, tunda=8):
     a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 8.9, 1 / 400); i = 0
     w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
     ay = SY / 1.15 if cara == 1 else .92 * SX * 16 / np.hypot(16, 9); ax = ay * 9 / 16
-    keluar, jalur, asli = np.zeros(87, np.float32), [], []
+    keluar, jalur, asli = np.zeros(88, np.float32), [], []
     for n in range(230):
         s = .5 + n / 30
         while tg[i] < s + .1:
@@ -203,8 +207,8 @@ uji_menoleh(60, tunda=16)
 uji_isian("diam")
 uji_isian("jalan")
 uji_isian("sapu")
-uji_isian("toleh", batas=(5, 160)) # HP menoleh 90 piksel per bingkai: kadang gambar terdekat tidak memuat bagian yang harus tampil
-uji_isian("toleh", JARANG, (1.5, 80))
+uji_isian("toleh", batas=(3, 80)) # HP menoleh 90 piksel per bingkai: kadang gambar terdekat tidak memuat bagian yang harus tampil
+uji_isian("toleh", JARANG, (1, 12))
 uji("diam", 1)
 uji("jalan", 1)
 uji("jalan", 1, tunda=8)

@@ -87,6 +87,10 @@ struct Bingkai {
     float sisi = -1;
     float ox = 0, oy = 0;  // geseran gambar yang tidak terbaca giroskop (penstabil lensa, langkah kaki)
     int lensa = 0;
+    // Bingkai pengisi: gambar tetangga satunya, dipakai bila gambar utamanya tidak memuat bagian yang harus tampil
+    bool adaGanti = false;
+    double tGanti = 0;
+    float luasGanti[4] = {1, 1, 1, 1}; // hx, hy, lx, ly
 };
 
 struct Jalur {
@@ -99,7 +103,7 @@ struct Jalur {
     double t = 0;
 };
 
-struct Hasil { M3 m[BARIS]; float sapu = 0, hx = 1, hy = 1, sisi = -1, ax = 1, ay = 1; bool ada = false; };
+struct Hasil { M3 m[BARIS]; float sapu = 0, hx = 1, hy = 1, sisi = -1, ax = 1, ay = 1; bool ada = false, ganti = false; };
 
 struct Stabil {
     std::mutex kunci;
@@ -391,10 +395,29 @@ struct Stabil {
         }
         // Yang diikuti adalah arah HP pada saat bingkai ini tayang. Bagi bingkai pengisi itu berbeda dari saat gambarnya
         // dipotret; kalau yang dipakai saat potretnya, pengisi nyaris diam ketika HP menoleh cepat.
-        Q aman = arahJalur(t, horizon, j.miring), akhir = antara(j.v, arahJalur(std::min(tj, terbaru()), horizon, j.miring), ikut);
+        Q akhir = antara(j.v, arahJalur(std::min(tj, terbaru()), horizon, j.miring), ikut);
+        if (depan > 0.2 && b.tampil != b.t) {
+            // Bingkai pengisi ditahan di tepi yang sama dengan bingkai asli yang seharusnya ada pada saat itu. Kalau tidak,
+            // letaknya berbeda dari tetangganya setiap kali HP berhenti menoleh dan kamera khayal menyentuh tepi.
+            Bingkai d = b;
+            d.id = -9;
+            d.t = std::min(b.tampil, terbaru() - geserWaktu);
+            const Q asli = arahJalur(d.t + geserWaktu, horizon, j.miring);
+            Hasil x;
+            isi(d, khayal(akhir), ax, ay, x);
+            if (pakai(x, d) > 0.999f) akhir = antara(akhir, asli, cariIkut(d, akhir, asli, putarMiring, horizon, ax, ay, x));
+        }
         isi(b, khayal(akhir), ax, ay, h);
+        Bingkai g = b;
+        if (b.adaGanti && pakai(h, b) > 0.985f) {
+            g.t = b.tGanti;
+            g.hx = b.luasGanti[0]; g.hy = b.luasGanti[1]; g.lx = b.luasGanti[2]; g.ly = b.luasGanti[3];
+            Hasil lain;
+            isi(g, khayal(akhir), ax, ay, lain);
+            if (pakai(lain, g) < pakai(h, b)) { h = lain; h.ganti = true; } else g = b;
+        }
         // Pengaman terakhir: tepi gambar tidak boleh terlihat
-        if (pakai(h, b) > 0.999f) cariIkut(b, akhir, aman, putarMiring, horizon, ax, ay, h);
+        if (pakai(h, g) > 0.999f) cariIkut(g, akhir, arahJalur(g.t + geserWaktu, horizon, j.miring), putarMiring, horizon, ax, ay, h);
         j.ada = true;
         j.cara = cara;
         j.t = tj;
@@ -687,14 +710,25 @@ void stabil_bingkai(void* a, int64_t id, const double* d, const float* f, int le
 
 void stabil_ukur(void* a, int64_t id, const uint8_t* kecil, float cx, float cy) { ((Alat*) a)->s.ukurNanti(id, kecil, cx, cy); }
 
-// jalur 0 = layar, 1 = rekaman. o: 9 matriks 3x3 (baris demi baris), lalu {sapu, hx, hy, sisi, ax, ay}
+/** Gambar cadangan untuk bingkai pengisi: waktu potretnya dan {hx, hy, lx, ly}. */
+void stabil_ganti(void* a, int64_t id, double waktu, const float* f) {
+    Stabil& s = ((Alat*) a)->s;
+    std::lock_guard<std::mutex> k(s.kunci);
+    Bingkai* b = const_cast<Bingkai*>(s.cari(id));
+    if (!b) return;
+    b->adaGanti = true;
+    b->tGanti = waktu;
+    for (int i = 0; i < 4; i++) b->luasGanti[i] = f[i] * b->fokus;
+}
+
+// jalur 0 = layar, 1 = rekaman. o: 9 matriks 3x3 (baris demi baris), lalu {sapu, hx, hy, sisi, ax, ay, memakai gambar cadangan}
 bool stabil_hitung(void* a, int jalur, int64_t id, int cara, float miring, float depan, float ax, float ay, float* o) {
     Alat& t = *(Alat*) a;
     Hasil h;
     if (!t.s.hitung(id, t.jalur[jalur], cara, miring, depan, ax, ay, h)) return false;
     { std::lock_guard<std::mutex> k(t.s.kunci); t.hasil[jalur] = h; }
     for (int k = 0; k < BARIS; k++) memcpy(o + 9 * k, h.m[k].m, sizeof h.m[k].m);
-    const float r[6] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay};
+    const float r[7] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay, h.ganti ? 1.f : 0.f};
     memcpy(o + 9 * BARIS, r, sizeof r);
     return true;
 }
@@ -747,10 +781,14 @@ JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong a, jlong id, jdou
 }
 JNIEXPORT void JNICALL FN(ukur)(JNIEnv* env, jobject, jlong a, jlong id, jobject kecil, jfloat cx, jfloat cy) { stabil_ukur((void*) a, id, (const uint8_t*) env->GetDirectBufferAddress(kecil), cx, cy); }
 JNIEXPORT jboolean JNICALL FN(hitung)(JNIEnv* env, jobject, jlong a, jint jalur, jlong id, jint cara, jfloat miring, jfloat depan, jfloat ax, jfloat ay, jfloatArray o) {
-    float r[9 * BARIS + 6];
+    float r[9 * BARIS + 7];
     if (!stabil_hitung((void*) a, jalur, id, cara, miring, depan, ax, ay, r)) return false;
-    env->SetFloatArrayRegion(o, 0, 9 * BARIS + 6, r);
+    env->SetFloatArrayRegion(o, 0, 9 * BARIS + 7, r);
     return true;
+}
+JNIEXPORT void JNICALL FN(ganti)(JNIEnv* env, jobject, jlong a, jlong id, jdouble waktu, jfloat hx, jfloat hy, jfloat lx, jfloat ly) {
+    const float f[4] = {hx, hy, lx, ly};
+    stabil_ganti((void*) a, id, waktu, f);
 }
 JNIEXPORT void JNICALL FN(ulang)(JNIEnv*, jobject, jlong a, jint jalur) { stabil_ulang((void*) a, jalur); }
 JNIEXPORT void JNICALL FN(petakan)(JNIEnv* env, jobject, jlong a, jfloatArray p, jboolean balik) {

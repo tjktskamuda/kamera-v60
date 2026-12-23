@@ -90,6 +90,42 @@ class LogikaTest {
         assertFalse(layakDiingat(aneh, aneh))
     }
 
+    @Test fun goyanganDikenali() {
+        val g = Guncangan()
+        val berubah = ArrayList<Pair<Double, Boolean>>()
+        // diam 1 detik, mengayun bolak-balik 3 detik (lajunya sesaat nol di ujung ayunan), lalu diam
+        for (i in 0 until 2800) {
+            val t = 10 + i / 400.0
+            val laju = if (t < 11 || t > 14) 0.05f else abs(1.2 * kotlin.math.sin((t - 11) * 6)).toFloat()
+            if (g.terima(t, laju)) berubah += t to g.goyang
+        }
+        assertEquals(listOf(true, false), berubah.map { it.second })
+        assertTrue(berubah[0].first < 11.1)
+        assertTrue(berubah[1].first in 15.0..16.5)
+    }
+
+    @Test fun bintikMengikutiIso() {
+        assertEquals(0.008f, besarBintik(100), 1e-6f)
+        assertEquals(0.032f, besarBintik(1600), 1e-6f)
+        assertEquals(0.05f, besarBintik(12800), 1e-6f)
+    }
+
+    @Test fun bukuRekamHanyaMencatatSelamaMerekam() {
+        var jam = 5_000_000_000L
+        val b = BukuRekam { jam }
+        b.tulis("sebelum")
+        assertFalse(b.ada)
+        b.mulai("Rekaman")
+        jam += 1_230_000_000L
+        b.tulis("L0 hilang 2")
+        b.selesai("selesai")
+        b.tulis("sesudah")
+        assertEquals("Rekaman\n1.23 L0 hilang 2\n1.23 selesai", b.isi())
+        b.mulai("Lagi")
+        repeat(600) { b.tulis("x") }
+        assertTrue(b.isi().endsWith("(101 baris lagi tidak dimuat)"))
+    }
+
     @Test fun iramaRekamanRata() {
         val b = 1_000_000_000L / 30
         // Pola yang terekam di V60 saat dua lensa berjalan bersamaan: gambar hilang, lalu lensa lain dengan saat potret berbeda
