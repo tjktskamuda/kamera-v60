@@ -1675,6 +1675,34 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         irama = null
     }
 
+    // ---- Tirai ----
+
+    /**
+     * Salinan kecil dan buram dari gambar yang sedang tampil, atau null bila belum ada. Dikerjakan mendahului antrean, supaya sempat
+     * diambil sebelum kameranya disusun ulang. [selesai] dipanggil di utas gambar.
+     */
+    fun salinBuram(selesai: (Bitmap?) -> Unit) {
+        h.postAtFrontOfQueue {
+            selesai(try { kini?.takeIf { it.tekstur != 0 && it.stempel != 0L }?.let(::salinan) } catch (e: RuntimeException) { Log.w("KameraPro", "Salinan layar", e); null })
+        }
+    }
+
+    private fun salinan(m: Masukan): Bitmap {
+        val rasio = layar?.let { it.lebar.toFloat() / it.tinggi } ?: (9f / 16)
+        val lebar = 72
+        val tinggi = (lebar / rasio).toInt().coerceIn(72, 160)
+        egl.pakaiKosong()
+        val kanvas = kanvasTirai?.takeIf { it.second == tinggi }?.first ?: KanvasBitmap(lebar, tinggi).also { kanvasTirai = it to tinggi }
+        val z = bagianTampil(m.besar, tampil)
+        val (pl, pt) = potongan(m.rasio, rasio)
+        val b = kanvas.ambil { pelukis.gambar(m.tekstur, m.matriks, Arah.BITMAP, lebar, tinggi, pl * z to pt * z, 0, filter, kuat, 0f, koreksi = m.koreksi) }
+        val p = IntArray(lebar * tinggi)
+        b.getPixels(p, 0, lebar, 0, 0, lebar, tinggi)
+        buramkan(p, lebar, tinggi, 3)
+        return Bitmap.createBitmap(p, lebar, tinggi, Bitmap.Config.ARGB_8888)
+    }
+    private var kanvasTirai: Pair<KanvasBitmap, Int>? = null
+
     // ---- Contoh filter ----
 
     /** Gambar kamera saat ini dengan setiap filter, untuk deretan pilihan. */

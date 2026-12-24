@@ -61,7 +61,7 @@ elif MODE.startswith('sahut'):
     print('mode sesudah berhenti:',[n.get('text') for n in pohon().iter('node') if n.get('selected')=='true'])
     tap(b['Ganti kamera']); time.sleep(5); tap(b['Ganti kamera']); time.sleep(5)
     s('input keyevent 3'); time.sleep(3); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('04-kembali'); tap(b['Video']); time.sleep(6); rana(5); rana(5); ketuk('Pengaturan',2); foto('05')
-    print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan'"))
+    print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan|Salinan'"))
 elif MODE.startswith('redam'): # video tanpa penstabil, Sinematik, dan lewat salinan: peredam satu gambar harus jalan di semuanya
     ketuk('Video',8); ketuk('Penstabil',2); ketuk('Mati',5); foto('01-mati'); rana(8); rana(6); ketuk('Penstabil',2); ketuk('Stabil',6); rana(8); rana(6); foto('02-stabil'); ketuk('Sinematik',14); rana(8); rana(8); foto('03-sinematik'); ketuk('Foto',5); foto('04-foto')
     print(s("logcat -d -s KameraPro | grep -E 'Rekaman:|peredam|Shader|gagal'"))

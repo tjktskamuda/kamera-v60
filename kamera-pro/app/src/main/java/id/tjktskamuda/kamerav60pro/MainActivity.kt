@@ -30,7 +30,6 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.HapticFeedbackConstants
 import android.view.OrientationEventListener
-import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -55,9 +54,6 @@ import kotlin.math.roundToInt
 
 /** Tingkat susunan video: lensa ini menolak aliran yang ditandai untuk perekam. */
 private const val TANPA_TANDA = 4
-
-/** Lebar salinan gambar layar untuk tirai. */
-private const val TIRAI_L = 72
 
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
@@ -181,6 +177,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sahutan.mulai("buka aplikasi")
+        val mula = SystemClock.elapsedRealtime()
         // Daftar lensa dibaca sementara tampilannya disusun
         if (punyaIzin(Manifest.permission.CAMERA)) bacaLensa()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -191,7 +188,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
+        val siap = SystemClock.elapsedRealtime()
         bangun()
+        Log.i("KameraPro", "Mesin disiapkan ${siap - mula} ms, tampilan ${SystemClock.elapsedRealtime() - siap} ms")
         window.insetsController?.apply {
             hide(WindowInsets.Type.statusBars())
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -885,19 +884,24 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         kerjaRekam.execute {
             mesin.lepasPerekam()
             val hasil = mesin.hasilRekam
-            val u = perekam?.selesai()
-            val ada = perekam != null
-            perekam = null
+            // Semua gambarnya sudah diterima penyandi. Menutup berkasnya tidak lagi membutuhkan kamera, jadi tombolnya boleh dipakai;
+            // rekaman berikutnya tetap menunggu gilirannya di utas ini.
             diUi {
-                sahutan.sampai("berhenti merekam", "siap lagi")
-                if (bunyi && tampil) suara.play(MediaActionSound.STOP_VIDEO_RECORDING)
-                if (u != null) mediaTerakhir = u
-                else if (ada && tampil) beriPesan("Video terlalu pendek, jadi tidak disimpan.")
+                sahutan.sampai("berhenti merekam", "siap lagi", false)
                 nilaiRekaman(k, hasil)
                 jadwalkanSiaga()
                 luang()
             }
-            // Videonya sudah tersimpan. Gambar kecil dan pemeriksaannya makin lama untuk video yang panjang, jadi tombolnya tidak ikut menunggu
+            val u = perekam?.selesai()
+            val ada = perekam != null
+            perekam = null
+            diUi {
+                sahutan.sampai("berhenti merekam", "tersimpan")
+                if (bunyi && tampil && !merekam) suara.play(MediaActionSound.STOP_VIDEO_RECORDING) // jangan ikut terekam di video berikutnya
+                if (u != null) mediaTerakhir = u
+                else if (ada && tampil) beriPesan("Video terlalu pendek, jadi tidak disimpan.")
+            }
+            // Gambar kecil dan pemeriksaannya makin lama untuk video yang panjang, jadi dikerjakan di utas lain
             if (u != null) try { kerja.execute {
                 val kecil = galeri.gambarKecil(u)
                 diUi { if (mediaTerakhir == u) pasangGambarKecil(kecil) }
@@ -977,18 +981,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             tirai.setImageBitmap(b)
             tirai.alpha = 1f
         }
-        val b = Bitmap.createBitmap(TIRAI_L, TIRAI_L * 16 / 9, Bitmap.Config.ARGB_8888)
-        try {
-            PixelCopy.request(layar, b, { hasil ->
-                turunkan(if (hasil != PixelCopy.SUCCESS) null else b.also {
-                    val p = IntArray(it.width * it.height)
-                    it.getPixels(p, 0, it.width, 0, 0, it.width, it.height)
-                    buramkan(p, it.width, it.height, 3)
-                    it.setPixels(p, 0, it.width, 0, 0, it.width, it.height)
-                })
-            }, ui)
-            ui.postDelayed({ turunkan(null) }, 120)
-        } catch (e: IllegalArgumentException) { turunkan(null) } // permukaannya sedang dibuat ulang
+        mesin.salinBuram { b -> ui.post { turunkan(b) } }
+        ui.postDelayed({ turunkan(null) }, 250)
     }
 
     private fun gantiKilat() {
@@ -1126,7 +1120,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun bangun() {
         akar = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         layar = SurfaceView(this).apply { holder.addCallback(this@MainActivity) }
-        tirai = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.FIT_XY }
+        tirai = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.CENTER_CROP }
         sentuhan = LapisanSentuh(this, this).apply { garis = this@MainActivity.garis }
         akar.addView(layar)
         akar.addView(tirai)
