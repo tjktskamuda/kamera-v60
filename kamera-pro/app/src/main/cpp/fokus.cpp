@@ -540,7 +540,7 @@ struct Fokus {
         if (pasti < N / 125) { ragu = 1; sungguhan = false; return; }
         const float r = std::min(2.f, float(bimbang) / pasti);
         ragu = ragu >= 1 ? r : ragu + (r - ragu) * 0.25f;
-        sungguhan = ragu < (sungguhan ? 0.5f : 0.32f);
+        sungguhan = ragu < (sungguhan ? 0.6f : 0.4f);
     }
 
     // Topeng orang kadang menempel pada wajah hewan atau boneka. Tepi orang sungguhan hampir selalu

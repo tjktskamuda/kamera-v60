@@ -1,6 +1,6 @@
 # Mengganti kamera dan giroskop dengan klip buatan. Hanya untuk uji di emulator.
 import sys, re
-J='kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/'; mode=sys.argv[1]; salin='salin' in mode; klip='putar' if mode=='stabilputar' else 'jalan'
+J='kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/'; mode=sys.argv[1]; salin='salin' in mode; klip='putar' if mode=='stabilputar' else 'orang' if mode=='orang' else 'jalan'
 def ed(p,ps):
     s=open(J+p).read()
     for a,b in ps:
