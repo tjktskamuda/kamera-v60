@@ -606,6 +606,23 @@ val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
 
 val DAFTAR_BUKAAN = listOf(1.4f, 1.8f, 2f, 2.2f, 2.8f, 3.2f, 4f, 4.5f, 5.6f, 6.3f, 8f, 11f, 16f)
 
+/** Satu tempat rekaman yang diisi ulang. [dariBaru] = memakai gambar sesudahnya, bukan yang sebelumnya. [x] = letaknya di antara keduanya. */
+class Isian(val dariBaru: Boolean, val x: Float, /** Zoomnya dibanding gambar yang dipakai. */ val besar: Float)
+
+/**
+ * Cara mengisi [kosong] tempat di antara dua gambar dengan zoom [zoomLama] dan [zoomBaru]. Yang dipakai adalah gambar terdekat, supaya
+ * isinya paling lama berhenti separuh jarak itu. Gambar yang sudah dipotong tidak bisa dilihat lebih lebar daripada isinya ([ruangLama],
+ * [ruangBaru] = zoom terkecil terhadapnya); kalau yang terdekat tidak cukup lebar, dipakai yang satunya.
+ */
+fun susunIsian(kosong: Int, zoomLama: Float, zoomBaru: Float, ruangLama: Float, ruangBaru: Float): List<Isian> = List(kosong) { i ->
+    val x = (i + 1) / (kosong + 1f)
+    val zoom = zoomLama * Math.pow((zoomBaru / zoomLama).toDouble(), x.toDouble()).toFloat()
+    val lamaMuat = zoom / zoomLama >= ruangLama
+    val baruMuat = zoom / zoomBaru >= ruangBaru
+    val baru = if (x > 0.5f) baruMuat || !lamaMuat else !lamaMuat && baruMuat
+    Isian(baru, x, zoom / if (baru) zoomBaru else zoomLama)
+}
+
 /**
  * Ukuran masukan model kedalaman (0 = paling rinci, 2 = paling ringan) menurut lamanya sekali hitung. Yang paling ringan sering salah
  * menilai bagian benda, sedangkan hasil yang terlambat masih bisa digeser mengikuti gerakan. Karena itu ia pilihan terakhir, dan

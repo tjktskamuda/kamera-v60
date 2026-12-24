@@ -131,4 +131,4 @@ if 'cepat' not in sys.argv[1]: ed('Kamera.kt',[('            aktif = null\n     
 if 'sinema' in sys.argv[1]:
     ed('Sinematik.kt',[('Kanvas(1216, 2160, tingkat = 5)','Kanvas(304, 540, tingkat = 5)',1)])
     ed('Logika.kt',[('    val t = if (sinema) 2160f else','    val t = if (sinema) 540f else',1)])
-    P=open(J+'Pengenal.kt').read(); import re; P,n=re.subn(r'maxOf\((85|100)f, rataDalam \* 1\.35f\)','maxOf(6000f, rataDalam * 1.35f)',P); assert n==1; open(J+'Pengenal.kt','w').write(P)
+    P=open(J+'Pengenal.kt').read(); import re; P,n=re.subn(r'maxOf\((?:85|100|150)f, rataDalam \* 1\.(?:35|6)f\)','maxOf(6000f, rataDalam * 1.35f)',P); assert n==1; open(J+'Pengenal.kt','w').write(P)

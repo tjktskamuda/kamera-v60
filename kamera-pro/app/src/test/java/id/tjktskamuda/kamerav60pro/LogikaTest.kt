@@ -714,4 +714,21 @@ class LogikaTest {
             }
         }
     }
+
+    @Test fun isianMemakaiGambarTerdekatYangCukupLebar() {
+        // Zoom diam: paruh pertama dari gambar lama, paruh kedua dari yang baru, dan zoomnya tidak berubah
+        val diam = susunIsian(4, 1f, 1f, 0.9f, 0.9f)
+        assertEquals(listOf(false, false, true, true), diam.map { it.dariBaru }); diam.forEach { assertEquals(1f, it.besar, 1e-4f) }
+        // Zoom mendekat jauh: gambar baru terlalu sempit untuk zoom yang lebih lebar, jadi semua dari yang lama
+        assertTrue(susunIsian(6, 1f, 3f, 0.9f, 0.9f).dropLast(1).none { it.dariBaru })
+        // Zoom menjauh: kebalikannya
+        assertTrue(susunIsian(6, 3f, 1f, 0.9f, 0.9f).drop(1).all { it.dariBaru })
+        // Zoom yang terlihat selalu di jalurnya, gambar mana pun yang dipakai, dan tidak pernah lebih lebar daripada isinya bila ada pilihan
+        for (n in 1..20) for ((a, b) in listOf(1f to 1.4f, 1.4f to 1f, 1f to 3f, 3f to 1f, 2f to 2f)) susunIsian(n, a, b, 0.95f, 0.95f).forEachIndexed { i, p ->
+            val x = (i + 1) / (n + 1f)
+            assertEquals(x, p.x, 1e-5f)
+            assertEquals(a * Math.pow((b / a).toDouble(), x.toDouble()).toFloat(), p.besar * if (p.dariBaru) b else a, 1e-3f)
+            assertTrue(p.besar >= 0.95f || a == b)
+        }
+    }
 }

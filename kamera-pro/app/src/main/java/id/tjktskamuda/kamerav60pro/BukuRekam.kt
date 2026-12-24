@@ -33,6 +33,23 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
     private companion object { const val BATAS = 700 }
 }
 
+/** Menempatkan utas di inti prosesor yang cepat, lihat cpp/prosesor.cpp. */
+object Prosesor {
+    init { System.loadLibrary("fokus") }
+    /** @param utas nomor utasnya, null = yang memanggil. Mengembalikan inti cepatnya (satu bit per inti), 0 bila semua inti setara. */
+    external fun tempatkan(utas: IntArray?, diCepat: Boolean): Long
+    /** Inti yang sedang menjalankan pemanggilnya. */
+    external fun kini(): Int
+}
+
+/** Di inti prosesor mana saja sebuah pekerjaan berjalan, untuk catatan rekaman. */
+class CatatanInti {
+    private val n = IntArray(16)
+    fun tandai() { n[Prosesor.kini().coerceIn(0, 15)]++ }
+    /** Misalnya "inti 4:20 7:11", lalu mulai dari nol lagi. */
+    fun ambil(): String = "inti " + n.withIndex().filter { it.value > 0 }.joinToString(" ") { "${it.index}:${it.value}" }.also { n.fill(0) }
+}
+
 /** Melaporkan lamanya pekerjaan tiap bingkai ke Android, supaya kecepatan prosesor dijaga selama utas ini masih dikejar waktu. */
 @TargetApi(31)
 class Pemacu(ctx: Context, private val sasaran: Long = 10_000_000L) {
