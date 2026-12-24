@@ -143,7 +143,7 @@ vec3 bersih(vec2 s, vec3 c){
     ny += y*w; wy += w; nk += (q - y)*v; wk += v;
   }
   float y = ny/wy; vec3 k = nk/wk, n = k*0.3; float w = 0.3; vec2 p = 0.8/vec2(textureSize(uPeta, 0));
-  for (int i = 0; i < 9; i++) {
+  for (int i = 0; i < 9; i += 2) { // tengah dan keempat sudutnya
     vec3 m = texture(uPeta, s + vec2(float(i % 3 - 1), float(i/3 - 1))*p).rgb; vec2 q = m.gb - 0.50049;
     vec3 v = vec3(q.x, -(0.2126*q.x + 0.0722*q.y)/0.7152, q.y), e = (v - k)/uDerau;
     float a = (m.r - y)/uDerau, b = exp(-0.3*a*a - 0.1*dot(e, e)); n += v*b; w += b;

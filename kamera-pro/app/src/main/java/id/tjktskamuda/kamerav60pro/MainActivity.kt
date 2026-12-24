@@ -55,6 +55,9 @@ import kotlin.math.roundToInt
 /** Tingkat susunan video: lensa ini menolak aliran yang ditandai untuk perekam. */
 private const val TANPA_TANDA = 4
 
+/** Penanda jadwal tirai tanpa gambar, supaya bisa dibatalkan. */
+private val TIRAI = Any()
+
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
     private enum class Mode(val label: String) { FOTO("Foto"), VIDEO("Video"), SINEMATIK("Sinematik") }
@@ -283,10 +286,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val d = try { DaftarLensa(getSystemService(CameraManager::class.java)) } catch (e: Exception) {
                 Log.e("KameraPro", "Membaca lensa", e); null
             }
-            ui.post {
+            // Mendahului penggambaran tampilan yang pertama, supaya kameranya mulai terbuka bersamaan dengannya
+            ui.postAtFrontOfQueue {
                 membacaLensa = false
-                if (isDestroyed) return@post
-                if (d == null) { beriPesan("Kamera tidak terbaca. Buka ulang aplikasinya."); return@post }
+                if (isDestroyed) return@postAtFrontOfQueue
+                if (d == null) { beriPesan("Kamera tidak terbaca. Buka ulang aplikasinya."); return@postAtFrontOfQueue }
                 daftar = d
                 sahutan.sampai("buka aplikasi", "daftar lensa", false)
                 bangunKeping()
@@ -993,14 +997,14 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         tirai.animate().cancel()
         if (tirai.alpha > 0.5f) { tirai.alpha = 1f; return } // belum sempat terbuka: gambarnya masih yang tadi
         val ke = ++tiraiKe
+        val mula = SystemClock.elapsedRealtime()
         fun turunkan(b: Bitmap?) {
-            if (ke != tiraiKe || isDestroyed) return
-            tiraiKe++
+            if (ke != tiraiKe || isDestroyed) return // kamera yang baru sudah mengirim gambar
             tirai.setImageBitmap(b)
             tirai.alpha = 1f
         }
-        mesin.salinBuram { b -> ui.post { turunkan(b) } }
-        ui.postDelayed({ turunkan(null) }, 250)
+        mesin.salinBuram { b -> ui.post { ui.removeCallbacksAndMessages(TIRAI); Log.i("KameraPro", "Tirai ${if (b == null) "kosong" else "jadi"} ${SystemClock.elapsedRealtime() - mula} ms"); turunkan(b) } }
+        ui.postDelayed({ turunkan(null) }, TIRAI, 250)
     }
 
     private fun gantiKilat() {

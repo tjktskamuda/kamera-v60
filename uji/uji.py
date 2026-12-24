@@ -61,7 +61,7 @@ elif MODE.startswith('sahut'):
     print('mode sesudah berhenti:',[n.get('text') for n in pohon().iter('node') if n.get('selected')=='true'])
     tap(b['Ganti kamera']); time.sleep(5); tap(b['Ganti kamera']); time.sleep(5)
     s('input keyevent 3'); time.sleep(3); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('04-kembali'); tap(b['Video']); time.sleep(6); rana(5); rana(5); ketuk('Pengaturan',2); foto('05')
-    print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan|Salinan'"))
+    print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan|Salinan|Tirai'"))
 elif MODE.startswith('redam'): # video tanpa penstabil, Sinematik, dan lewat salinan: peredam satu gambar harus jalan di semuanya
     ketuk('Video',8); ketuk('Penstabil',2); ketuk('Mati',5); foto('01-mati'); rana(8); rana(6); ketuk('Penstabil',2); ketuk('Stabil',6); rana(8); rana(6); foto('02-stabil'); ketuk('Sinematik',14); rana(8); rana(8); foto('03-sinematik'); ketuk('Foto',5); foto('04-foto')
     print(s("logcat -d -s KameraPro | grep -E 'Rekaman:|peredam|Shader|gagal'"))
@@ -96,8 +96,8 @@ elif MODE.startswith('lensaroda'):
     def pegang(n,dx,ms=900): # potret layar tepat sesudah jari diangkat, selagi rodanya masih tampak
         s(f'input swipe {x} {y} {x+dx} {y+30} {ms}'); foto(n); time.sleep(3)
     foto('01-diam'); tap(d); time.sleep(3); foto('02-dua'); tap(a); time.sleep(3); pegang('03-kecil',250); pegang('04-tele',-420); foto('05-hilang'); pegang('06-besar',-420); pegang('07-besar',-420); tap(a); time.sleep(3)
-    ketuk('Video',7); a=cari('Lensa Utama'); x,y=(a[0]+a[2])//2,(a[1]+a[3])//2; pegang('08-video',-300); rekamlayar('09-putar',lambda:(s(f'input swipe {x} {y} {x-420} {y} 2500'),s(f'input swipe {x-420} {y} {x+260} {y} 2500')),10)
-    rana(4); pegang('10-rekam',-380,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); pegang('13-panel-roda',-200); foto('14-panel-kembali')
+    ketuk('Video',7); a=cari('Lensa Utama'); x,y=(a[0]+a[2])//2,(a[1]+a[3])//2; pegang('08-video',-300); rekamlayar('09-putar',lambda:(s(f'input swipe {x} {y} {x-300} {y} 2500'),s(f'input swipe {x-300} {y+200} {x+400} {y+200} 2500')),10)
+    rana(4); pegang('10-rekam',-300,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); pegang('13-panel-roda',-200); foto('14-panel-kembali')
     s(f'input swipe {x} {y} {x} {y} 700'); foto('15-tahan'); s('input keyevent 3'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('16-kembali')
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')

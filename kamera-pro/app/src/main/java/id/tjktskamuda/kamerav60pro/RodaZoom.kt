@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -43,7 +44,7 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
     private fun huruf(sp: Float, warna: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TEBAL; textAlign = Paint.Align.CENTER; textSize = context.huruf(sp); color = warna }
     private val nilai = huruf(22f, Warna.AMBER).apply { fontFeatureSettings = "tnum"; setShadowLayer(ctx.dp(4f), 0f, 0f, 0x80000000.toInt()) }
     private val angka = huruf(12.5f, Warna.PUTIH)
-    private val mm = huruf(10f, 0x99FFFFFF.toInt())
+    private val mm = huruf(8.5f, 0x99FFFFFF.toInt())
     private val jari get() = width * 0.564f
 
     init { visibility = GONE; contentDescription = "Roda zoom" }
@@ -63,6 +64,8 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
             alpha = 0f
             translationY = context.dp(10f)
             animate().alpha(1f).translationY(0f).setDuration(130).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
+            // Memutar roda dari tepi layar bukan perintah kembali
+            systemGestureExclusionRects = listOf(Rect(0, puncak.toInt(), width, puncak.toInt() + context.dp(195)))
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             dengar.tampak(true)
         }
@@ -90,6 +93,7 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
         tampil = false
         animate().cancel()
         if (halus) animate().alpha(0f).setDuration(180).withEndAction { visibility = GONE }.start() else visibility = GONE
+        systemGestureExclusionRects = emptyList()
         dengar.tampak(false)
     }
 
@@ -146,7 +150,7 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
             c.rotate(a, cx, cy)
             angka.alpha = (255 * p).toInt()
             c.drawText(labelRoda(t.nilai).dropLast(1), cx, puncak + context.dp(34f), angka)
-            t.mm?.let { mm.alpha = (150 * p).toInt(); c.drawText("$it mm", cx, puncak + context.dp(47f), mm) }
+            t.mm?.let { mm.alpha = (150 * p).toInt(); c.drawText("$it mm", cx, puncak + context.dp(46f), mm) }
             c.restore()
         }
         garis.color = Warna.AMBER
