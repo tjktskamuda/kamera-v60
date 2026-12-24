@@ -142,6 +142,39 @@ def uji_lensa():
     print(f"ganti lensa: ukuran gambar berubah paling banyak {np.abs(besar / [ax / SX, ay / SY] - 1).max() * 100:.3f}%")
     assert np.abs(besar / [ax / SX, ay / SY] - 1).max() < 1e-4, "ukuran melompat saat lensa berganti"
 
+def uji_sisa():
+    """Sisa goyangan yang diukur dari gambar: nol saat HP diam walau polanya hanya di satu sisi, dan tidak dibuang mendadak saat lensa berganti."""
+    acak = np.random.default_rng(2)
+    pola = np.kron(acak.integers(40, 216, (60, 70)), np.ones((4, 4)))
+    for _ in range(2): pola = (pola + np.roll(pola, 1, 0) + np.roll(pola, 1, 1) + np.roll(pola, -1, 0) + np.roll(pola, -1, 1)) / 5
+    kx, ky, ax = SX * .98, SY * .98, SY / 1.15 * 9 / 16
+    def jalan(timpang, geser, ganti=None, banyak=90):
+        a, k, keluar, letak, i = C.c_void_p(lib.stabil_buat()), np.zeros(6, np.float32), np.zeros(88, np.float32), [], 0
+        for n in range(banyak):
+            s, tele = .5 + n / 30, ganti is not None and n >= ganti
+            while i / 400 < s + .05:
+                ns = C.c_int64(int(i / 400 * 1e9)); i += 1
+                lib.stabil_percepatan(a, ns, C.c_float(0), C.c_float(9.81), C.c_float(0)); lib.stabil_giroskop(a, ns, C.c_float(0), C.c_float(0), C.c_float(0))
+            g = geser(n) # titik gambar kecil, ke kiri
+            b = pola[40:200, 60 + int(np.floor(g)):180 + int(np.floor(g))] * (1 - g % 1) + pola[40:200, 61 + int(np.floor(g)):181 + int(np.floor(g))] * (g % 1)
+            if timpang: b = np.where(np.arange(120) < 70, 120, b)
+            b = np.repeat(np.clip(b + acak.normal(0, 1, b.shape), 0, 255)[..., None], 4, 2).astype(np.uint8).copy()
+            z = 3 if tele else 1
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P((np.array([SX, SY, SX, SY, -SX, -1]) / [z, z, z, z, z, 1]).astype(np.float32)),
+                               4 if tele else 0, P(b), C.c_float(kx / z), C.c_float(ky / z))
+            lib.stabil_keadaan(a, 0, P(k))
+            assert lib.stabil_hitung(a, 0, C.c_int64(n), 1, C.c_float(0), C.c_float(0), C.c_float(ax / 3), C.c_float(SY / 1.15 / 3), P(keluar))
+            q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.])
+            letak.append((k[3], k[4], -q[0] / q[2] * 1620 / ax)) # titik pada zoom 3x
+        return np.array(letak)
+    diam = jalan(True, lambda n: 0.)
+    print(f"HP diam, pola hanya di satu sisi: geseran semu paling besar {np.abs(diam[:, :2]).max():.4f} (tangen)")
+    assert np.abs(diam[:, :2]).max() < .002, "gambar diam terbaca bergeser"
+    langkah = jalan(False, lambda n: 2 * np.sin(2 * np.pi * 1.6 * n / 30), 50)
+    biasa, ganti = np.abs(np.diff(langkah[20:50, 2])).max(), abs(langkah[50, 2] - langkah[49, 2])
+    print(f"lensa berganti saat ada sisa goyangan {langkah[49, 0]:+.4f}: gambar bergeser {ganti:.0f} titik (biasanya paling besar {biasa:.0f})")
+    assert abs(langkah[49, 0]) > .005 and ganti < biasa * 1.2 + 3, "gambar melompat saat lensa berganti"
+
 # Kehilangan yang tersisa saat dua lensa berjalan: satu gambar di antara dua yang datang
 JARANG = "1" * 30 + "21" * 8 + "1" * 20 + "221" * 6 + "1" * 30 + "2" * 10 + "1" * 60 + "212" * 8 + "1" * 60
 
@@ -271,6 +304,7 @@ def uji_mendahului(tunggu, batas=16, kali=1.):
     assert max(kasar) < batas, "gambar melompat"
 
 uji_lensa()
+uji_sisa()
 uji_zoom()
 uji_zoom(lensa=True, batas=16)
 uji_zoom(cara=2)

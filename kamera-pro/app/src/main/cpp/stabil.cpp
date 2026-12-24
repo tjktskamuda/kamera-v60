@@ -528,6 +528,7 @@ struct Stabil {
     float sisaX = 0, sisaY = 0;
     float ragam = 0, derau = 0.001f;
     int lensaLalu = -1;
+    float sisiLalu = 0;
     double sxx[NTAU], sxy[NTAU], syy = 0;
     float cocok = 0;
     float penstabilLensa = 0; // 1 = gambar jelas bergerak berbeda dari giroskop, jadi OIS masih bekerja
@@ -622,9 +623,14 @@ struct Stabil {
             sisaX = jepit(sisaX * surut - tx * pakai, -0.03f, 0.03f);
             sisaY = jepit(sisaY * surut - ty * pakai, -0.03f, 0.03f);
             belajar(b, t, dt, (gu[GY / 2][GX / 2] + dx + 0.5f) / CL * 2 * cxLalu - cxLalu, cyLalu - (gv[GY / 2][GX / 2] + dy + 0.5f) / CT * 2 * cyLalu, setuju > 0.7f ? yakin : 0);
-        } else if (lensaLalu != b.lensa) { sisaX = sisaY = 0; kosongkanUkur(); }
+        } else if (lensaLalu != b.lensa) {
+            // Gambarnya sedang digeser sebanyak ini. Kalau dibuang sekaligus, seluruh gambar melompat tepat saat lensa berganti.
+            const float tersisa = sisiLalu == b.sisi && std::fabs(dt) < 0.5 ? (float) std::exp(-std::fabs(dt) / 0.7) : 0.f;
+            sisaX *= tersisa; sisaY *= tersisa;
+            kosongkanUkur();
+        }
         else { sisaX *= 0.5f; sisaY *= 0.5f; }
-        tLalu = b.t; cxLalu = cx; cyLalu = cy; lensaLalu = b.lensa;
+        tLalu = b.t; cxLalu = cx; cyLalu = cy; lensaLalu = b.lensa; sisiLalu = b.sisi;
     }
 
     static float contoh(const std::vector<float>& s, float x, float y) {
@@ -641,11 +647,11 @@ struct Stabil {
             double hxx[P] = {}, hxy[P] = {}, hyy[P] = {}, bx[P] = {}, by[P] = {}, galat[P] = {};
             int n[P] = {};
             for (int y = 3; y < CT - 3; y++) {
-                float fy = y / float(CT - 1) * (gy - 1);
+                float fy = (y + 0.5f) / CT * (gy - 1); // kisinya membentang dari tepi ke tepi, bukan dari tengah titik pertama
                 int j = std::min((int) fy, gy - 2);
                 fy -= j;
                 for (int x = 3; x < CL - 3; x++) {
-                    float fx = x / float(CL - 1) * (gx - 1);
+                    float fx = (x + 0.5f) / CL * (gx - 1);
                     int i = std::min((int) fx, gx - 2);
                     fx -= i;
                     float u = (gu[j][i] * (1 - fx) + gu[j][i + 1] * fx) * (1 - fy) + (gu[j + 1][i] * (1 - fx) + gu[j + 1][i + 1] * fx) * fy + dx;
