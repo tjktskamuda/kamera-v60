@@ -160,28 +160,11 @@ class LogikaTest {
         for (s in listOf(null, "", "1;2", "NaN;0;1", aneh.tulis())) assertEquals(null, Sejajar.baca(s))
     }
 
-    @Test fun campuranMasukBertahap() {
-        assertEquals(0f, bobotCampur(besarBintik(200)), 0f)
-        assertEquals(1f, bobotCampur(besarBintik(1600)), 0f)
-        var lalu = 0f
-        for (iso in 200..1600 step 10) { val b = bobotCampur(besarBintik(iso)); assertTrue(b >= lalu && b - lalu < 0.05f); lalu = b }
-    }
-
-    @Test fun campuran4KDimulaiLebihSedikit() {
-        assertEquals(4, campurAwal(1080, 1920, 60))
-        assertEquals(2, campurAwal(2160, 3840, 24))
-        assertEquals(2, campurAwal(3840, 2160, 30))
-    }
-
-    @Test fun campuranDikurangiHanyaBilaGpuBerat() {
-        assertEquals(4, campurSanggup(4, 11f, 30, 0))
-        assertEquals(4, campurSanggup(4, 11f, 30, 20))   // antrean karena perekam tertahan, bukan karena GPU
-        assertEquals(2, campurSanggup(4, 17f, 30, 0))
-        assertEquals(4, campurSanggup(4, 17f, 24, 0))    // 24 per detik memberi waktu lebih lama
-        assertEquals(0, campurSanggup(1, 30f, 30, 0))
-        assertEquals(0, campurSanggup(0, 30f, 30, 9))
-        assertEquals(2, campurSanggup(4, null, 30, 9))
-        assertEquals(4, campurSanggup(4, null, 30, 2))
+    @Test fun penajamanBerkurangBertahap() {
+        assertEquals(1f, penajaman(besarBintik(200)), 0f)
+        assertEquals(0f, penajaman(besarBintik(1600)), 0f)
+        var lalu = 1f
+        for (iso in 200..1600 step 10) { val b = penajaman(besarBintik(iso)); assertTrue(b <= lalu && lalu - b < 0.05f); lalu = b }
     }
 
     @Test fun penghalusLayarMengikutiPengecilan() {
@@ -657,5 +640,64 @@ class LogikaTest {
         val (l2, h2) = nilaiWaktu(semua.filterIndexed { i, _ -> i % 5 != 3 }.toLongArray(), 30)!!
         assertEquals(24f, l2, 0.4f); assertEquals(0.2f, h2, 0.01f)
         assertEquals(null, nilaiWaktu(LongArray(3), 30))
+    }
+
+    @Test fun sahutanMencatatLamanya() {
+        var jam = 1000L
+        val ke = ArrayList<String>()
+        val s = Sahutan({ jam }) { ke += it }
+        s.sampai("jepret", "rana") // belum dimulai: tidak dicatat
+        s.mulai("jepret"); jam += 80
+        s.sampai("jepret", "rana", false); jam += 300
+        s.sampai("jepret", "foto jadi"); jam += 50
+        s.sampai("jepret", "foto jadi") // sudah selesai
+        s.mulai("ganti mode"); s.batal("ganti mode"); s.sampai("ganti mode", "gambar pertama")
+        assertEquals(listOf("jepret: rana 80 ms", "jepret: foto jadi 380 ms"), ke)
+        assertEquals(ke.joinToString("\n"), s.isi())
+        repeat(100) { s.mulai("x"); s.sampai("x", "$it") }
+        assertEquals(60, s.isi().lines().size)
+    }
+
+    @Test fun tiraiMemburamTanpaMengubahKecerahan() {
+        val l = 36; val t = 64
+        val rata = IntArray(l * t) { 0xFF406080.toInt() }
+        buramkan(rata, l, t, 3)
+        assertTrue(rata.all { it == 0xFF406080.toInt() })
+        val belah = IntArray(l * t) { if (it % l < l / 2) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        buramkan(belah, l, t, 3)
+        val baris = (0 until l).map { belah[32 * l + it] and 255 }
+        assertEquals(0, baris.first()); assertEquals(255, baris.last())
+        assertTrue(baris.zipWithNext().all { (a, b) -> b >= a && b - a < 60 })
+    }
+
+    private val semuaLensa = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
+
+    @Test fun rodaZoomMelipatDuaTiapDerajatnya() {
+        assertEquals(0.6f..15f, batasZoom(false, semuaLensa, true)); assertEquals(0.6f..30f, batasZoom(false, semuaLensa)); assertEquals(1f..5f, batasZoom(true, semuaLensa, true))
+        val s = skalaZoom(batasZoom(false, semuaLensa, true)) { if (it == 1f) 23 else null }
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f, 15f), s.tanda.map { it.nilai }); assertEquals(23, s.tanda[1].mm)
+        assertEquals(19.1f, s.sudut(2f, 1f), 0.01f); assertEquals(-14.1f, s.sudut(0.6f, 1f), 0.1f)
+        assertEquals(2f, s.geser(1f, 19.1f), 0.001f); assertEquals(1f, s.geser(2f, -19.1f), 0.001f)
+        assertEquals(15f, s.geser(12f, 90f), 0f); assertEquals(0.6f, s.geser(1f, -90f), 0f)
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f), skalaZoom(0.6f..30f) { null }.tanda.map { it.nilai })
+        assertEquals(listOf(1f, 2f, 3f, 5f), skalaZoom(1f..5f) { null }.tanda.map { it.nilai })
+    }
+
+    @Test fun rodaZoomBerhentiTepatDiAngkaBulatTetapiTidakTersangkut() {
+        val s = skalaZoom(0.6f..15f) { null }
+        assertEquals(3f, s.tempel(3.04f), 0f); assertEquals(1f, s.tempel(0.985f), 0f); assertEquals(3.2f, s.tempel(3.2f), 0f)
+        // Digeser pelan dari 0,6 sampai 15: zoomnya tidak pernah mundur, dan melewati semua angka
+        var mentah = 0.6f; var lalu = 0.6f; var dilewati = 0
+        repeat(1000) {
+            mentah = s.geser(mentah, 0.1f)
+            val z = s.tempel(mentah)
+            assertTrue(z >= lalu)
+            if (z != lalu && s.melewati(lalu, z)) dilewati++
+            lalu = z
+        }
+        assertEquals(15f, lalu, 0f); assertTrue(dilewati >= 5)
+        assertEquals("10,3×", labelRoda(10.34f)); assertEquals("15×", labelRoda(15f)); assertEquals("0,6×", labelRoda(0.6f))
+        val angka = listOf(0.6f, 1f, 2f, 3f)
+        assertEquals(listOf(0, 0, 1, 1, 2, 3, 3), listOf(0.6f, 0.9f, 1f, 1.9f, 2f, 3f, 12f).map { angkaMenyala(angka, it) })
     }
 }

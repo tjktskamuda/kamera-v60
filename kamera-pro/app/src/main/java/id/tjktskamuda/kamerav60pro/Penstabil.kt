@@ -31,8 +31,6 @@ object IntiStabil {
     external fun bingkai(a: Long, id: Long, waktu: DoubleArray, luas: FloatArray, lensa: Int, kecil: ByteBuffer?, cx: Float, cy: Float)
     external fun ukur(a: Long, id: Long, kecil: ByteBuffer, cx: Float, cy: Float)
     external fun hitung(a: Long, jalur: Int, id: Long, cara: Int, miring: Float, depan: Float, ax: Float, ay: Float, o: FloatArray): Boolean
-    /** Bingkai [id] dilihat dari kamera khayal yang sama dengan [hitung] terakhir pada [jalur]. */
-    external fun tetangga(a: Long, jalur: Int, id: Long, o: FloatArray): Boolean
     /** Gambar cadangan untuk bingkai pengisi [id]. */
     external fun ganti(a: Long, id: Long, waktu: Double, hx: Float, hy: Float, lx: Float, ly: Float)
     external fun ulang(a: Long, jalur: Int)
@@ -166,13 +164,12 @@ void main(){
 }"""
 
 /** Bingkai yang masih berada di buffer kamera. Rumus koreksi warnanya sama dengan [Pelukis]. */
-private fun langsung(campur: Boolean) = """#version 300 es
+private const val LANGSUNG = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float; precision highp int;
 in vec2 vP; in vec2 vT; out vec4 o; uniform vec2 uNada;
-uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform bool uSamakan; uniform float uDerau; uniform float uJauh; uniform int uKetuk;
-""" + WARNA + """
-const vec3 TERANG = vec3(0.2126, 0.7152, 0.0722);
+uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform bool uSamakan;
+""" + WARNA + REDAM + """
 vec3 ambil(vec2 s){
   if (uTajam < 0.01) return texture(uGambar, s).rgb;
   vec2 uk = vec2(textureSize(uGambar, 0)), p = s*uk, t = floor(p - 0.5) + 0.5, f = p - t;
@@ -183,50 +180,9 @@ vec3 ambil(vec2 s){
   j = clamp(j/(w.x*w0.y + w0.x*w.y + w.x*w.y + w3.x*w.y + w.x*w3.y), 0.0, 1.0);
   return uTajam > 0.99 ? j : mix(texture(uGambar, s).rgb, j, uTajam);
 }
-/**
- * Haluskan bintik dengan tetangga yang terangnya mirip; warnanya dihaluskan lebih kuat. uDerau = besar bintik di gambar ini.
- * Pada gambar yang diperbesar, gumpalan bintiknya ikut membesar dan terlihat, jadi jangkauannya (uJauh) dilebarkan.
- */
-void redam(vec2 s, vec2 d, out float terang, out vec3 warna){
-  vec3 c = ambil(s); float y = dot(c, TERANG), ny = y, wy = 1.0, wk = 1.0; vec3 nk = c - y;
-  for (int i = 0; i < uKetuk; i++) {
-    vec2 o = i < 4 ? vec2(i % 2 == 0 ? 1.3 : -1.3, i < 2 ? 1.3 : -1.3) : i < 6 ? vec2(i == 4 ? 3.0 : -3.0, 0.0) : vec2(0.0, i == 6 ? 3.0 : -3.0);
-    vec3 q = texture(uGambar, s + o*d).rgb; float yq = dot(q, TERANG), b = (yq - y)/uDerau; b *= b;
-    float w = exp(-0.16*b), v = exp(-0.04*b);
-    ny += yq*w; wy += w; nk += (q - yq)*v; wk += v;
-  }
-  terang = ny/wy; warna = nk/wk;
-}
-""" + (if (!campur) "" else """in vec2 vN[$CAMPUR]; uniform int uBanyak; uniform float uBobot;
-""" + (0 until CAMPUR).joinToString("") { "uniform samplerExternalOES uTetangga$it; " } + """
-float ny, wy, wk, y0; vec3 nk, k0;
-/**
- * Tiga ketukan dari satu gambar tetangga: [a] dan [b] mengapit titiknya, [c] lebih jauh dan hanya dipakai untuk warna. Bobotnya habis
- * bila isinya berbeda dari gambar ini, misalnya karena bendanya bergerak, sehingga tidak ada bayangan.
- */
-void campurkan(vec3 a, vec3 b, vec3 c){
-  vec3 m = (a + b)*0.5; float y = dot(m, TERANG), l = (y - y0)/uDerau; vec3 k = m - y, e = (k - k0)/uDerau;
-  float s = 0.03*dot(e, e), w = 2.0*uBobot*exp(-0.5*l*l - s), v = 2.0*uBobot*exp(-0.05*l*l - s);
-  ny += y*w; wy += w; nk += k*v; wk += v;
-  y = dot(c, TERANG); l = (y - y0)/uDerau; k = c - y; e = (k - k0)/uDerau; v = uBobot*exp(-0.05*l*l - 0.03*dot(e, e));
-  nk += k*v; wk += v;
-}
-bool didalam(vec2 s){ vec2 a = abs(s - 0.5); return max(a.x, a.y) < 0.499; }
-""") + """
 void main(){
-  vec3 c;
-  if (uDerau > 0.0) {
-    vec2 d = uJauh/vec2(textureSize(uGambar, 0)); float y; vec3 k;
-    redam(vT, d, y, k);
-""" + (if (!campur) "" else """    // Gambar ini sendiri sudah rata-rata beberapa titik, jadi bobotnya lebih besar daripada satu ketukan tetangga
-    y0 = y; k0 = k; ny = y*3.0; wy = 3.0; nk = k*3.0; wk = 3.0;
-""" + (0 until CAMPUR).joinToString("") { n ->
-    // Arah ketukannya berbeda di tiap gambar supaya bersama-sama mengelilingi titiknya
-    fun arah(sudut: Double, jauh: Double) = "vec2(%.3f, %.3f)*d".format(java.util.Locale.ROOT, jauh * kotlin.math.cos(sudut), jauh * kotlin.math.sin(sudut))
-    val dekat = arah(n * 0.785, 0.8)
-    "    if (uBanyak > $n && didalam(vN[$n])) campurkan(texture(uTetangga$n, vN[$n] + $dekat).rgb, texture(uTetangga$n, vN[$n] - $dekat).rgb, texture(uTetangga$n, vN[$n] + ${arah(n * 2.4 + 0.6, 10.0)}).rgb);\n"
-} + "    y = ny/wy; k = nk/wk;\n") + """    c = y + k;
-  } else c = ambil(vT);
+  vec3 c = ambil(vT);
+  if (uDerau > 0.0) c = bersih(vT, c);
   c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0);
   if (uSamakan) { vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l)); }
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
@@ -258,38 +214,30 @@ class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Fl
     fun pudar(a: Float) = Lapisan(gambar, matriks, bagianX, bagianY, geserX, geserY, a, koreksi, nada)
 }
 
-/** Gambar berikutnya dari lensa yang sama, dilihat dari kamera khayal bingkai yang sedang digambar. [h] seperti pada [PelukisStabil.gambar]. */
-class Tetangga(val lapisan: Lapisan, val h: FloatArray)
-
 /** Menggambar bingkai yang masih di buffer kameranya. Tiap utas GPU memakai miliknya sendiri. */
 class PelukisStabil {
-    private val biasa = Program(langsung(false), VERTEX_STABIL)
-    /** Null bila GPU-nya tidak sanggup membaca lima gambar kamera sekaligus. */
-    private val pencampur by lazy(LazyThreadSafetyMode.NONE) {
-        try { Program(langsung(true), VERTEX_CAMPUR) } catch (e: IllegalStateException) { Log.w("KameraPro", "Pencampur ditolak", e); null }
-    }
+    private val program = Program(LANGSUNG, VERTEX_STABIL)
+    private val peta = PetaWarna()
 
     /**
-     * @param h hasil hitungan [IntiStabil.hitung]
-     * @param derau besar bintik tiap gambar
-     * @param tetangga gambar lain yang ikut dirata-rata supaya bintiknya hilang tanpa mengaburkan isinya
+     * Hitung petanya sebelum permukaan tujuannya dipakai. Berganti sasaran di tengah menggambar membuat GPU HP menyimpan dan membaca
+     * ulang seluruh gambarnya.
      */
-    fun gambar(lapisan: List<Lapisan>, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean, derau: (GambarKamera) -> Float, tetangga: List<Tetangga> = emptyList()) {
+    fun siapkan(lapisan: List<Lapisan>, derau: (GambarKamera) -> Float) = lapisan.forEach { peta(it.gambar, derau(it.gambar)) }
+    private fun peta(g: GambarKamera, besar: Float) = if (besar > 0f) peta.untuk(g, g.waktu, g.tekstur, besar) else 0
+
+    /** @param h hasil hitungan [IntiStabil.hitung]. @param derau besar bintik tiap gambar, 0 = sudah bersih */
+    fun gambar(lapisan: List<Lapisan>, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean, derau: (GambarKamera) -> Float) {
+        val p = program
         val n = 9 * IntiStabil.BARIS
+        siapkan(lapisan, derau)
         for (l in lapisan) {
             val besar = derau(l.gambar)
-            val campur = if (tetangga.isEmpty() || besar <= 0f || lapisan.size > 1) null else pencampur
-            val p = campur ?: biasa
-            p.mulai(lebar, tinggi, arah)
-            GLES30.glUniform1f(p.u("uDerau"), besar)
             val perbesaran = maxOf(lebar, tinggi) / (l.gambar.asal.lebar * l.bagianY * h[n + 5] / h[n + 2])
-            GLES30.glUniform1f(p.u("uJauh"), if (arah == Arah.LAYAR) jangkauanLayar(perbesaran) else jangkauanRedam(perbesaran))
-            // Layar kecil dan 4K yang sudah dicampur penuh cukup dengan empat ketukan
-            val bobot = bobotCampur(besar)
-            GLES30.glUniform1i(p.u("uKetuk"), if (arah == Arah.LAYAR || campur != null && bobot == 1f && lebar * tinggi > 4_000_000) 4 else 8)
-            if (campur != null) GLES30.glUniform1f(p.u("uBobot"), bobot)
+            val r = if (besar > 0f) Redaman(besar, peta(l.gambar, besar), jangkauan(arah, perbesaran), ketukan(arah)) else null
+            p.mulai(lebar, tinggi, arah)
+            p.redam(r)
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
-            if (campur != null) pasangTetangga(campur, l, tetangga)
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
             GLES30.glUniform2f(p.u("uPotong"), l.bagianX, l.bagianY)
             GLES30.glUniform2f(p.u("uGeser"), l.geserX, l.geserY)
@@ -298,31 +246,15 @@ class PelukisStabil {
             GLES30.glUniform3f(p.u("uKoreksi"), l.koreksi.r, l.koreksi.g, l.koreksi.b)
             GLES30.glUniform1i(p.u("uSamakan"), if (l.koreksi == Koreksi.NETRAL) 0 else 1)
             if (l.alfa < 1f) { GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE) }
-            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f - bobot else 0f)
+            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) penajaman(besar) else 0f)
             if (l.alfa < 1f) GLES30.glDisable(GLES30.GL_BLEND)
         }
     }
-
-    private val matriks = FloatArray(9 * IntiStabil.BARIS * CAMPUR)
-    private val luas = FloatArray(4 * CAMPUR)
-    private val letak = FloatArray(4 * CAMPUR)
-    private fun pasangTetangga(p: Program, utama: Lapisan, tetangga: List<Tetangga>) {
-        val n = 9 * IntiStabil.BARIS
-        for (i in 0 until CAMPUR) {
-            val t = tetangga.getOrNull(i)
-            // Yang tidak dipakai tetap harus menunjuk gambar yang sah
-            p.tekstur(1 + i, (t?.lapisan ?: utama).gambar.tekstur, "uTetangga$i", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
-            if (t == null) continue
-            t.h.copyInto(matriks, i * n, 0, n)
-            luas[4 * i] = t.h[n + 1]; luas[4 * i + 1] = t.h[n + 2]; luas[4 * i + 2] = t.lapisan.bagianX; luas[4 * i + 3] = t.lapisan.bagianY
-            letak[4 * i] = t.lapisan.geserX; letak[4 * i + 1] = t.lapisan.geserY; letak[4 * i + 2] = t.h[n]
-        }
-        GLES30.glUniformMatrix3fv(p.u("uN[0]"), IntiStabil.BARIS * CAMPUR, true, matriks, 0)
-        GLES30.glUniform4fv(p.u("uNLuas[0]"), CAMPUR, luas, 0)
-        GLES30.glUniform4fv(p.u("uNLetak[0]"), CAMPUR, letak, 0)
-        GLES30.glUniform1i(p.u("uBanyak"), minOf(CAMPUR, tetangga.size))
-    }
 }
+
+/** Jarak dan banyaknya ketukan peredam bintik. Titik di layar mewakili beberapa titik gambar, jadi ketukannya cukup empat. */
+fun jangkauan(arah: Arah, perbesaran: Float) = if (arah == Arah.LAYAR) jangkauanLayar(perbesaran) else jangkauanRedam(perbesaran)
+fun ketukan(arah: Arah) = if (arah == Arah.LAYAR) 4 else 8
 
 /** Bagian yang sama untuk bingkai langsung dan salinan. */
 private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Float) {
@@ -558,13 +490,6 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     /** Besar bintik pada satu gambar kamera, 0 = sudah diredam oleh kameranya. */
     var derau: (GambarKamera) -> Float = { 0f }
-    /** Banyaknya gambar tetangga yang boleh ikut dicampur; dikurangi bila GPU-nya kewalahan. */
-    var campur = CAMPUR
-    private var dicampur = 0
-    private var direkam = 0
-    /** Rata-rata banyaknya gambar tetangga yang benar-benar dicampur ke tiap bingkai rekaman, untuk catatan. */
-    val campurRata get() = if (direkam == 0) 0f else dicampur.toFloat() / direkam
-
     /** Gambar bingkai terakhir ke layar. [r] = berapa kali lebih besar zoomnya sekarang dibanding saat bingkai itu diterima. */
     fun gambarLayar(lebar: Int, tinggi: Int, filter: Filter, kuat: Float, waktu: Float, r: Float = 1f) {
         val s = terakhir ?: return
@@ -579,7 +504,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     private fun tajam(lebar: Int, tinggi: Int) = maxOf(lebar, tinggi) <= 2560 && (susunan?.fps ?: 30) <= 30
 
-    private fun gambar(s: Slot, lapisan: List<Lapisan>?, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tetangga: List<Tetangga> = emptyList()) {
+    private fun gambar(s: Slot, lapisan: List<Lapisan>?, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float) {
         val tajam = arah == Arah.PEREKAM && tajam(lebar, tinggi)
         val k = s.salinan
         if (k != null) {
@@ -592,41 +517,20 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f else 0f)
             return
         }
-        pelukis.gambar(lapisan ?: return, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam, derau, tetangga)
+        pelukis.gambar(lapisan ?: return, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam, derau)
     }
 
     // ---- Rekaman ----
 
-    fun mulaiRekam() { merekam = true; dicampur = 0; direkam = 0; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
+    fun mulaiRekam() { merekam = true; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
 
     /** Satu bingkai yang siap direkam. [lapisan] null bila bingkainya berupa salinan, yang hanya bisa digambar lewat [gambar]. */
-    inner class Siap(private val slot: Slot, val waktu: Long, val h: FloatArray, /** Dari kamera depan, jadi cerminnya berlaku. */ val depan: Boolean, val tetangga: List<Tetangga> = emptyList()) {
-        init { tetangga.forEach { it.lapisan.gambar.pemakai++ } }
+    inner class Siap(private val slot: Slot, val waktu: Long, val h: FloatArray, /** Dari kamera depan, jadi cerminnya berlaku. */ val depan: Boolean) {
         val lapisan = if (h[IntiStabil.HASIL - 1] > 0.5f) slot.cadangan ?: slot.lapisan else slot.lapisan
         fun tajam(lebar: Int, tinggi: Int) = this@Penstabil.tajam(lebar, tinggi)
-        fun gambar(lebar: Int, tinggi: Int, cermin: Int, f: Filter, k: Float, w: Float) = gambar(slot, lapisan, h, Arah.PEREKAM, lebar, tinggi, if (depan) cermin else 0, f, k, w, tetangga)
+        fun gambar(lebar: Int, tinggi: Int, cermin: Int, f: Filter, k: Float, w: Float) = gambar(slot, lapisan, h, Arah.PEREKAM, lebar, tinggi, if (depan) cermin else 0, f, k, w)
         /** Bingkai yang digambar utas lain sudah selesai dibaca. */
-        fun selesai() { slot.dikirim = false; lepas(slot); lepasTetangga() }
-        fun lepasTetangga() = tetangga.forEach { pengembalian.lepas(it.lapisan.gambar) }
-    }
-
-    /**
-     * Gambar-gambar berikutnya yang masih menunggu direkam. Letaknya terhadap bingkai [s] diketahui dari giroskop sampai kira-kira
-     * seperempat piksel, jadi bila dirata-rata bintiknya hilang dan isinya tetap tegas. Peredam bintik kamera mencampur gambar tanpa
-     * mengetahui letaknya setepat itu; hasilnya memudar seperti berkabut begitu HP didiamkan.
-     */
-    private fun tetangga(s: Slot, h: FloatArray): List<Tetangga> {
-        val utama = (if (h[IntiStabil.HASIL - 1] > 0.5f) s.cadangan ?: s.lapisan else s.lapisan)?.singleOrNull() ?: return emptyList()
-        if (campur == 0 || derau(utama.gambar) < BINTIK_CAMPUR) return emptyList()
-        val o = ArrayList<Tetangga>(campur)
-        for ((t, _) in antre) {
-            if (o.size >= campur) break
-            val l = t.lapisan?.singleOrNull() ?: continue
-            // Pengisi memakai gambar yang sama dengan tetangganya; mengulangnya tidak mengurangi bintik
-            if (l.gambar === utama.gambar || l.gambar.asal !== utama.gambar.asal || o.any { it.lapisan.gambar === l.gambar }) continue
-            if (IntiStabil.tetangga(gerak.inti, 1, t.id, hasil)) o += Tetangga(l, hasil.copyOf())
-        }
-        return o
+        fun selesai() { slot.dikirim = false; lepas(slot) }
     }
 
     /** Bingkai yang sedang tampil, untuk memanaskan utas perekam sebelum merekam. Harus diakhiri dengan [Siap.selesai]. */
@@ -641,13 +545,8 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         val tunda = minOf(u.tunda, batas - 2).coerceAtLeast(0)
         while (antre.isNotEmpty() && (habiskan || antre.size > tunda)) {
             val (s, l) = antre.first()
-            val ada = IntiStabil.hitung(gerak.inti, 1, s.id, u.cara, miring(), maxOf(0.21f, (antre.size - 1).toFloat() / u.fps + 0.02f), l.ax, l.ay, hasil)
-            if (!ada) netral(l)
-            val h = hasil.copyOf()
-            val b = Siap(s, s.waktu, h, l.sisi > 0f, if (ada) tetangga(s, h) else emptyList())
-            direkam++; dicampur += b.tetangga.size
-            s.dikirim = kirim(b)
-            if (!s.dikirim) b.lepasTetangga()
+            if (!IntiStabil.hitung(gerak.inti, 1, s.id, u.cara, miring(), maxOf(0.21f, (antre.size - 1).toFloat() / u.fps + 0.02f), l.ax, l.ay, hasil)) netral(l)
+            s.dikirim = kirim(Siap(s, s.waktu, hasil.copyOf(), l.sisi > 0f))
             antre.removeFirst()
             lepas(s)
         }
