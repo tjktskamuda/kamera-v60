@@ -77,7 +77,7 @@ elif MODE=='gaya':
 elif MODE.startswith('dunia'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(4); tap(c); time.sleep(4)
-    rekamlayar('foto',bolak,11); foto('01'); ketuk('Video',7)
+    rekamlayar('foto',bolak,11); foto('01'); ketuk('Sinematik' if 'sinema' in MODE else 'Video',20 if 'sinema' in MODE else 7)
     if 'stabil' not in MODE: ketuk('Penstabil',2); ketuk('Mati',4); s('input keyevent 4'); time.sleep(2)
     if 'sedia' in MODE: a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     for i in range(2): bolak()

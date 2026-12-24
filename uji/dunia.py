@@ -126,3 +126,9 @@ if 'ms sejak diminta' not in open(J+'MesinGambar.kt').read() and '", tanpa lebur
 
 # Gambar penuh pertama di emulator bisa butuh lebih dari 2,5 detik; di V60 0,3 detik
 if 'cepat' not in sys.argv[1]: ed('Kamera.kt',[('            aktif = null\n            proses()\n        }, 2500)','            aktif = null\n            proses()\n        }, 8000)',1)])
+
+# Sinematik dengan dua lensa: ukurannya dikecilkan supaya emulator sanggup beberapa gambar per detik
+if 'sinema' in sys.argv[1]:
+    ed('Sinematik.kt',[('Kanvas(1216, 2160, tingkat = 5)','Kanvas(304, 540, tingkat = 5)',1)])
+    ed('Logika.kt',[('    val t = if (sinema) 2160f else','    val t = if (sinema) 540f else',1)])
+    P=open(J+'Pengenal.kt').read(); import re; P,n=re.subn(r'maxOf\((85|100)f, rataDalam \* 1\.35f\)','maxOf(6000f, rataDalam * 1.35f)',P); assert n==1; open(J+'Pengenal.kt','w').write(P)
