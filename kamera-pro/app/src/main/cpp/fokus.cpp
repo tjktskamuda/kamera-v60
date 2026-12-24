@@ -55,6 +55,15 @@ template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, in
     return s;
 }
 
+/** Seperti [selisih], tetapi berhenti di tengah jalan begitu jelas tidak akan lebih kecil dari [batas]. */
+template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy, int batas) {
+    const uint8_t* p = a.titik(x, y);
+    const uint8_t* q = b.titik(x + dx, y + dy);
+    int s = 0;
+    for (int j = 0; j < S && s < batas;) for (const int k = j + S / 2; j < k; j++, p += a.s, q += b.s) for (int i = 0; i < S; i++) s += abs(int(p[i]) - int(q[i]));
+    return s;
+}
+
 struct Fokus {
     Abu kini, lalu, kiniK, laluK;
     bool adaLalu = false;
@@ -128,14 +137,16 @@ struct Fokus {
             int kx = bx * 2 - 2, ky = by * 2 - 2, mx = ux, my = uy;
             int m = selisih<6>(kiniK, laluK, kx, ky, ux, uy);
             for (int dy = uy - 6; dy <= uy + 6; dy++) for (int dx = ux - 6; dx <= ux + 6; dx++) {
-                int s = selisih<6>(kiniK, laluK, kx, ky, dx, dy) + (abs(dx - ux) + abs(dy - uy)) * 7 + 10;
+                const int jauh = (abs(dx - ux) + abs(dy - uy)) * 7 + 10;
+                if (jauh >= m) continue; // di tembok polos hampir semuanya gugur di sini
+                int s = selisih<6>(kiniK, laluK, kx, ky, dx, dy, m - jauh) + jauh;
                 if (s < m) { m = s; mx = dx; my = dy; }
             }
             // Halus di gambar sedang, sampai pecahan piksel
             int x0 = bx * BLOK - 2, y0 = by * BLOK - 2, nx = mx * 2, ny = my * 2;
             int n = selisih<8>(kini, lalu, x0, y0, nx, ny);
             for (int dy = my * 2 - 2; dy <= my * 2 + 2; dy++) for (int dx = mx * 2 - 2; dx <= mx * 2 + 2; dx++) {
-                int s = selisih<8>(kini, lalu, x0, y0, dx, dy) + 4;
+                int s = selisih<8>(kini, lalu, x0, y0, dx, dy, n - 4) + 4;
                 if (s < n) { n = s; nx = dx; ny = dy; }
             }
             int i = by * BL + bx;

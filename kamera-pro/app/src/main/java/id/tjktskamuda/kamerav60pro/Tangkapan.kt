@@ -49,6 +49,8 @@ class GambarKamera(val asal: Penampung, private val image: Image, val tekstur: I
 class Pompa(private val h: Handler) {
     private val daftar = ArrayList<Penampung>() // hanya dari utas gambar
     private val terjadwal = AtomicBoolean()
+    /** True bila gambar berikutnya belum punya tempat; ia lalu menunggu di antreannya sampai [bangunkan] dipanggil lagi. */
+    var tahan: () -> Boolean = { false }
 
     fun tambah(p: Penampung) { daftar += p }
     fun lepas(p: Penampung) { daftar -= p }
@@ -58,6 +60,7 @@ class Pompa(private val h: Handler) {
 
     private fun satu() {
         terjadwal.set(false) // sebelum antreannya dibaca, supaya gambar yang datang sesudah ini tetap membangunkan
+        if (daftar.any { it.menunggu > 0 } && tahan()) return
         daftar.filter { it.menunggu > 0 }.maxByOrNull { it.umurAntrean }?.masuk?.invoke()
         if (daftar.any { it.menunggu > 0 }) bangunkan()
     }
