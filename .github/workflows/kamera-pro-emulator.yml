@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [lensaroda, redam, sahut, orang, stabilsinema, balik, lensausir, duniastabilisipelanintipsempitpucatbolak1, derau, gaya] }
+      matrix: { mode: [duniastabilisitenangtimpangsempitintip, duniastabilisitenangtimpangsempitintiplama, duniastabilisipelanintipsempitpucatbolak1, stabilputar, stabilsinema, balik, lensa, orang, uji, sahut] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

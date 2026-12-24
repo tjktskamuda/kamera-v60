@@ -16,8 +16,9 @@ POLA='''object Uji { var d = FloatArray(5); var pola = 0
     fun siap(): Int { if (pola != 0) return pola
         val b = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val r = java.util.Random(7); val p = android.graphics.Paint(1); c.drawColor(0xFF8A8A8A.toInt())
         for (i in 0 until 5200) { val g = 45 + r.nextInt(160); p.color = android.graphics.Color.rgb((g + r.nextInt(40) - 20).coerceIn(0, 255), g, (g + r.nextInt(40) - 20).coerceIn(0, 255)); val j = if (i < 900) 40f + r.nextInt(70) else if (i < 2600) 14f + r.nextInt(22) else 5f + r.nextInt(8); c.drawCircle(r.nextFloat() * 2048, r.nextFloat() * 2048, j, p) }
+        TIMPANG
         pola = teksturBitmap(b); return pola } }
-'''
+'''.replace('        TIMPANG\n','        p.color = 0xFF8A8A8A.toInt(); c.drawRect(0f, 0f, 1000f, 2048f, p)\n' if 'timpang' in sys.argv[1] else '')
 PETA='class PetaWarna' in open(J+'Gl.kt').read()
 if PETA: ed('MesinGambar.kt',[('    private fun derauPada(lensa: String, waktu: Long): Float {\n','    private fun derauPada(lensa: String, waktu: Long): Float {\n        if (lensa != "tidak ada") return 0f\n',1)])
 RED=' + (if (kamera) REDAM else "")' if PETA else ''
