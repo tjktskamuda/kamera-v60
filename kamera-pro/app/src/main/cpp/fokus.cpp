@@ -99,11 +99,13 @@ struct Fokus {
 
     float fx = L / 2.f, fy = T / 2.f, luas = 0;
     bool dipilih = false, orangDipilih = false;
-    int hilang = 0;
+    int hilang = 0, ditahan = 0;
     float dalam = 0.7f, dalamHalus = 0.7f, bobotOrang = 0, kehadiran = 0, sendiriHalus = 1;
     float putus = 0, putusHalus = 0;             // 1 = gerakannya tidak bisa diikuti, jadi petanya tidak bisa dipercaya sampai ada yang baru
     bool putusSejakMinta = false;
     float percaya = 1;                           // seberapa cocok topeng orang dengan peta kedalaman
+    float ragu = 1;                              // luas topeng yang tidak pasti dibanding yang pasti
+    bool sungguhan = false;                      // topengnya memang orang, bukan benda yang mirip
 
     Fokus() {
         kini.ukur(GL, GT); lalu.ukur(GL, GT); kiniK.ukur(KL, KT); laluK.ukur(KL, KT);
@@ -113,7 +115,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = 0; percaya = 1;
+        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false;
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -406,11 +408,27 @@ struct Fokus {
         std::nth_element(c.begin(), c.begin() + b, c.end()); atas = c[b];
     }
 
+    // Sesekali model kedalaman tidak melihat benda yang sedang difokuskan, misalnya saat gambarnya goyang: bendanya tiba-tiba sejauh
+    // tembok di belakangnya, lalu 0,6 detik kemudian kembali. Benda sungguhan tidak begitu, dan peta lama sudah mengikuti gerakannya.
+    bool objekHilang(const std::vector<float>& baru) const {
+        float dulu = 0, kini = 0, dulu0 = 0, kini0 = 0;
+        int n = 0, n0 = 0;
+        for (int y = 0; y < T; y += 2) for (int x = 0; x < L; x += 2) {
+            const int i = y * L + x;
+            const float u = (x - L / 2.f) / (L * 0.45f), v = (y - T * 0.48f) / (T * 0.3f);
+            if (u * u + v * v > 1) continue;
+            if (utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.2f) { dulu += sasaran[i]; kini += baru[i]; n++; }
+            else if (sasaran[i] < dalam - 0.2f) { dulu0 += sasaran[i]; kini0 += baru[i]; n0++; }
+        }
+        if (n < 60 || n0 < 60) return false;
+        const float beda = dulu / n - dulu0 / n0;
+        return beda > 0.25f && kini / n - kini0 / n0 < beda * 0.4f;
+    }
+
     void terimaKedalaman(const float* d, int w, int h, int sudut) {
         if (!menunggu) return;
         menunggu = false;
-        if (putusSejakMinta) { if (adaPeta) return; } // hasilnya untuk pemandangan yang sudah tidak bisa dilacak lagi
-        else putus = 0;
+        if (putusSejakMinta && adaPeta) return; // hasilnya untuk pemandangan yang sudah tidak bisa dilacak lagi
         std::vector<float>& baru = sem;
         for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
             float u, v;
@@ -423,6 +441,9 @@ struct Fokus {
         rentang(baru, bawah, atas);
         float lebar = std::max({atas - bawah, 0.6f * atas, 1e-3f});
         for (float& b : baru) b = jepit((b - atas) / lebar + 1, -0.2f, 1.3f);
+        if (adaPeta && putus < 0.3f && objekHilang(baru) && ++ditahan <= 2) return;
+        ditahan = 0;
+        if (!putusSejakMinta) putus = 0;
         if (!adaPeta) { peta = baru; sasaran = baru; adaPeta = true; return; }
 
         // Samakan skala dengan peta sebelumnya supaya blur tidak berdenyut
@@ -442,7 +463,7 @@ struct Fokus {
     void pilih(float x, float y) {
         fx = x * L; fy = y * T;
         dipilih = true;
-        orangDipilih = adaOrang && percaya > 0.35f && ambil(orang.data(), fx, fy) > 0.45f;
+        orangDipilih = adaOrang && sungguhan && percaya > 0.35f && ambil(orang.data(), fx, fy) > 0.45f;
         hilang = 0;
         float a[121];
         int n = 0;
@@ -475,7 +496,7 @@ struct Fokus {
     void cariSendiri() {
         float h[128] = {0}, jumlah = 0, sx = 0, sy = 0;
         auto kotak = [](float d) { return jepit(int(d * 80 + 20), 0, 127); };
-        orangDipilih = adaOrang && luas > (orangDipilih ? 0.008f : 0.016f) && percaya > (orangDipilih ? 0.3f : 0.42f);
+        orangDipilih = adaOrang && sungguhan && luas > (orangDipilih ? 0.008f : 0.016f) && percaya > (orangDipilih ? 0.3f : 0.42f);
         if (orangDipilih) {
             for (int y = 0; y < T; y += 3) for (int x = 0; x < L; x += 3) if (orang[y * L + x] > 0.6f) { h[kotak(sasaran[y * L + x])]++; jumlah++; sx += x; sy += y; }
             if (jumlah > 0) {
@@ -486,14 +507,40 @@ struct Fokus {
             }
             return;
         }
+        // Benda kecil di depan tembok: jarak di sekitar titik tengah terbagi dua kelompok. Kalau yang dekat cukup luas dan jelas
+        // terpisah, itulah bendanya.
+        float t[128] = {0}, semua = 0, isi = 0;
         for (int y = 0; y < T; y += 3) for (int x = 0; x < L; x += 3) {
             float u = (x - L / 2.f) / (L * 0.32f), v = (y - T * 0.48f) / (T * 0.24f), w = expf(-(u * u + v * v));
-            h[kotak(sasaran[y * L + x])] += w; jumlah += w;
+            const int q = kotak(sasaran[y * L + x]);
+            h[q] += w; jumlah += w;
+            u *= 1.6f; v *= 1.85f; w = expf(-(u * u + v * v));
+            t[q] += w; semua += w; isi += w * q;
         }
+        float terbaik = 0, dekat = 0, jarak = 0;
+        for (int q = 127; q > 0; q--) {
+            sx += t[q]; sy += t[q] * q;
+            if (sx < 1e-3f || semua - sx < 1e-3f) continue;
+            const float beda = sy / sx - (isi - sy) / (semua - sx), nilai = sx * (semua - sx) * beda * beda;
+            if (nilai > terbaik) { terbaik = nilai; dekat = sx; jarak = beda / 80; }
+        }
+        const bool terpisah = dekat > semua * 0.1f && jarak > 0.12f;
+        const float* dari = terpisah ? t : h;
+        const float sampai = terpisah ? dekat * 0.5f : jumlah * 0.3f;
         float s = 0; int k = 127;
-        while (k > 0 && s + h[k] < jumlah * 0.3f) s += h[k--];
+        while (k > 0 && s + dari[k] < sampai) s += dari[k--];
         dalam += ((k - 19.5f) / 80 - dalam) * 0.12f;
         fx = L / 2.f; fy = T * 0.48f;
+    }
+
+    // Pengenal orang kadang mengira kipas atau motor sebagai orang. Topengnya lalu bolong-bolong dan berubah tiap saat, sehingga
+    // sebagian bendanya ikut kabur dan fokusnya berpindah-pindah. Bedanya jelas: topeng orang sungguhan hampir seluruhnya pasti
+    // (yang bimbang 2-38% luasnya), sedangkan pada benda 40-200%. Yang tidak lolos dinilai dari jaraknya saja, seperti benda lain.
+    void nilaiKepastian(int pasti, int bimbang) {
+        if (pasti < N / 125) { ragu = 1; sungguhan = false; return; }
+        const float r = std::min(2.f, float(bimbang) / pasti);
+        ragu = ragu >= 1 ? r : ragu + (r - ragu) * 0.25f;
+        sungguhan = ragu < (sungguhan ? 0.5f : 0.32f);
     }
 
     // Topeng orang kadang menempel pada wajah hewan atau boneka. Tepi orang sungguhan hampir selalu
@@ -581,13 +628,17 @@ struct Fokus {
 
         if (topeng) {
             float ada = 0;
+            int pasti = 0, bimbang = 0;
             for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
                 float u, v;
                 putar((x + 0.5f) / L, (y + 0.5f) / T, sudut, u, v);
                 float m = jepit(ambil(topeng, u * sisi - 0.5f, v * sisi - 0.5f, sisi, sisi), 0.f, 1.f);
                 orang[i] = adaOrang ? orang[i] * 0.4f + m * 0.6f : m; // meredam kedip tanpa meninggalkan bayangan
                 ada += orang[i] > 0.5f;
+                pasti += m > 0.5f;
+                bimbang += m > 0.15f && m < 0.85f;
             }
+            nilaiKepastian(pasti, bimbang);
             adaOrang = true;
             luas = ada / N;
         }
@@ -603,7 +654,7 @@ struct Fokus {
         auto e = [&](float tau) { return 1 - expf(-dt / tau); };
         dalamHalus += (dalam - dalamHalus) * e(0.14f);
         sendiriHalus += ((dipilih || orangDipilih ? 0.f : 1.f) - sendiriHalus) * e(0.14f);
-        bobotOrang += ((orangDipilih && adaOrang && percaya > 0.3f ? 1.f : 0.f) - bobotOrang) * e(0.14f);
+        bobotOrang += ((orangDipilih && adaOrang && sungguhan && percaya > 0.3f ? 1.f : 0.f) - bobotOrang) * e(0.14f);
         kehadiran += (1 - kehadiran) * e(0.25f);
         putusHalus += (putus - putusHalus) * e(putus > putusHalus ? 0.03f : 0.2f);
         const float kuat = kehadiran * (1 - putusHalus);
@@ -655,7 +706,7 @@ void fokus_otomatis(void* f) { ((Fokus*) f)->dipilih = false; }
 void fokus_bingkai(void* f, const uint8_t* rgba, const float* topeng, int sisi, int sudut, float dt, uint8_t* keluar) { ((Fokus*) f)->bingkai(rgba, topeng, sisi, sudut, dt, keluar); }
 // {ada peta, sedang memilih, orang, x, y}
 float fokus_percaya(void* f) { return ((Fokus*) f)->percaya; }
-float fokus_luas(void* f) { return ((Fokus*) f)->luas; }
+int fokus_sungguhan(void* f) { return ((Fokus*) f)->sungguhan; }
 void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; }
 void masukan_orang(const uint8_t* rgba, int sisi, int sudut, float* o) {
     masukan(rgba, sisi, sisi, sudut, [&](int u, int v, const float* c) { float* p = o + (v * sisi + u) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; });
@@ -682,7 +733,7 @@ JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong f, jobject rgba, 
     fokus_bingkai((void*) f, ALAMAT(uint8_t, rgba), ALAMAT(float, topeng), sisi, s, dt, ALAMAT(uint8_t, keluar));
 }
 JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[5]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 5, a); }
-JNIEXPORT jfloat JNICALL FN(luasOrang)(JNIEnv*, jobject, jlong f) { return fokus_luas((void*) f); }
+JNIEXPORT jboolean JNICALL FN(adaOrang)(JNIEnv*, jobject, jlong f) { return fokus_sungguhan((void*) f) != 0; }
 JNIEXPORT void JNICALL FN(masukanOrang)(JNIEnv* env, jobject, jobject rgba, jint sisi, jint s, jobject o) { masukan_orang(ALAMAT(uint8_t, rgba), sisi, s, ALAMAT(float, o)); }
 JNIEXPORT void JNICALL FN(masukanKedalaman)(JNIEnv* env, jobject, jobject rgba, jint w, jint h, jint s, jobject o) { masukan_kedalaman(ALAMAT(uint8_t, rgba), w, h, s, ALAMAT(float, o)); }
 }

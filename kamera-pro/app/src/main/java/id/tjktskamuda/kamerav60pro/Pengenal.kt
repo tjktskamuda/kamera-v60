@@ -34,8 +34,8 @@ object Inti {
     external fun otomatis(f: Long)
     external fun bingkai(f: Long, rgba: ByteBuffer, orang: ByteBuffer?, sisi: Int, sudut: Int, dt: Float, keluar: ByteBuffer)
     external fun keadaan(f: Long, k: FloatArray)
-    /** Bagian gambar yang ditempati orang menurut topeng terakhir. */
-    external fun luasOrang(f: Long): Float
+    /** Topeng terakhir memang orang, bukan benda yang mirip. */
+    external fun adaOrang(f: Long): Boolean
     external fun masukanOrang(rgba: ByteBuffer, sisi: Int, sudut: Int, keluar: ByteBuffer)
     external fun masukanKedalaman(rgba: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int, keluar: ByteBuffer)
 }
@@ -62,6 +62,8 @@ class Pengenal(private val ctx: Context) {
     private val h = Handler(utas.looper)
     private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     private val hDalam = Handler(utasDalam.looper)
+    private val utasOrang = HandlerThread("orang", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
+    private val hOrang = Handler(utasOrang.looper)
 
     // Hanya disentuh dari utas "sinematik"
     private var inti = 0L
@@ -70,8 +72,11 @@ class Pengenal(private val ctx: Context) {
     private val masukOrang = buffer(SISI * SISI * 3 * 4)
     private val keluarOrang = buffer(SISI * SISI * 4)
     private var bingkaiKe = 0
-    private var tanpaOrang = 0
     private var orangLalu = 0
+    /** Sedang dihitung di [hOrang]; selama itu masukan, keluaran, dan modelnya tidak boleh disentuh utas ini. */
+    private var orangSibuk = false
+    private var orangGenerasi = 0
+    @Volatile private var orangSiap = false
     private val menunggu = AtomicInteger()
     private var petaAkhir: ByteBuffer? = null
     /** Tujuan catatan per detik, diisi [MesinGambar]. */
@@ -215,24 +220,37 @@ class Pengenal(private val ctx: Context) {
 
     private fun kosongkan(b: Bingkai) { for (i in 0 until Inti.L * Inti.T) { b.peta.put(2 * i, 128.toByte()); b.peta.put(2 * i + 1, 0) } }
 
+    /**
+     * Topeng orang untuk bingkai ini, atau null bila tidak dihitung; di antaranya ia digeser mengikuti gerakan. Selama belum ada orang
+     * cukup dicari sesekali di utas lain: di V60 sekali hitung bisa 100 ms, dan semua bingkai berikutnya ikut tertahan.
+     */
+    private fun topengOrang(b: Bingkai, sudut: Int, sisa: Int): ByteBuffer? {
+        val a = alatOrang ?: return null
+        if (orangSibuk) {
+            if (!orangSiap) return null
+            orangSibuk = false
+            orangSiap = false
+            return keluarOrang.takeIf { orangGenerasi == generasi }
+        }
+        val jarak = bingkaiKe - orangLalu
+        val ada = Inti.adaOrang(inti)
+        // Kalau HP kewalahan, selang satu bingkai; dan bila bingkai lain sudah mengantre, yang ini tidak boleh menahannya
+        if (if (ada) (rataMs >= 20f && jarak < 2) || (sisa >= 2 && jarak < 4) else jarak < CARI_ORANG) return null
+        orangLalu = bingkaiKe
+        fun hitung(): ByteBuffer { masukOrang.rewind(); keluarOrang.rewind(); a.run(masukOrang, keluarOrang); return keluarOrang }
+        if (ada) return rincianAnalisis.ukur("orang") { Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang); hitung() }
+        rincianAnalisis.ukur("cari orang") { Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang) }
+        orangSibuk = true
+        orangGenerasi = generasi
+        hOrang.post { try { hitung(); orangSiap = true } catch (e: Exception) { Log.w(TAG, "Mencari orang", e) } }
+        return null
+    }
+
     private fun proses(b: Bingkai, sudut: Int, dt: Float, sisa: Int) {
         val mulai = SystemClock.elapsedRealtimeNanos()
         bingkaiKe++
-        // Topeng orang tidak selalu perlu dihitung: di antaranya ia digeser mengikuti gerakan. Selama tidak ada orang cukup sesekali,
-        // dan bila bingkai lain sudah mengantre yang ini tidak boleh menahannya.
-        val perlu = if (tanpaOrang > 10) bingkaiKe % 4 == 0 else rataMs < 20f || bingkaiKe % 2 == 0
-        val orang = alatOrang?.takeIf { perlu && (sisa < 2 || bingkaiKe - orangLalu >= 4) }?.let { a ->
-            orangLalu = bingkaiKe
-            rincianAnalisis.ukur("orang") {
-                Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang)
-                masukOrang.rewind()
-                keluarOrang.rewind()
-                a.run(masukOrang, keluarOrang)
-            }
-            keluarOrang
-        }
+        val orang = topengOrang(b, sudut, sisa)
         rincianAnalisis.ukur("lacak") { Inti.bingkai(inti, b.rgba, orang, SISI, sudut, dt, b.peta) }
-        if (orang != null) tanpaOrang = if (Inti.luasOrang(inti) < 0.004f) tanpaOrang + 1 else 0
         val ns = SystemClock.elapsedRealtimeNanos() - mulai
         if (Build.VERSION.SDK_INT >= 31) pacuAnalisis?.lapor(ns)
         rataMs += (ns / 1e6f - rataMs) * 0.1f
@@ -306,7 +324,15 @@ class Pengenal(private val ctx: Context) {
     val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second}), inti cepat ${if (intiCepat == 0L) "tidak ada" else (0..63).filter { intiCepat shr it and 1L == 1L }.joinToString(",")}" + (if (tanpaPeta > 0) ", $tanpaPeta tanpa peta baru" else "")
 
     fun tutup() {
-        h.post { alatOrang?.close(); alatOrang = null; if (inti != 0L) Inti.hapus(inti); inti = 0L; gagal = true }
+        h.post {
+            val a = alatOrang
+            alatOrang = null
+            hOrang.post { a?.close() } // mungkin sedang dipakai di sana
+            utasOrang.quitSafely()
+            if (inti != 0L) Inti.hapus(inti)
+            inti = 0L
+            gagal = true
+        }
         hDalam.post { sesi?.close(); sesi = null; dalamGagal = true; posisi.values.forEach { it.close() }; posisi.clear(); if (Build.VERSION.SDK_INT >= 31) pacuDalam?.tutup() }
         utas.quitSafely()
         utasDalam.quitSafely()
@@ -315,6 +341,8 @@ class Pengenal(private val ctx: Context) {
     private companion object {
         const val TAG = "KameraPro"
         const val SISI = 256
+        /** Selang berapa bingkai orang dicari selama belum ada. */
+        const val CARI_ORANG = 8
         /** Ukuran masukan model kedalaman (sisi pendek, sisi panjang), kelipatan 14. */
         val UKURAN = listOf(224 to 392, 168 to 308, 140 to 252)
     }

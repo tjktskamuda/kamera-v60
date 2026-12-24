@@ -107,7 +107,7 @@ Berjalan pada 1080p 30 fps di semua lensa, seluruhnya di HP.
 
 1. Tiap bingkai diperkecil menjadi 168 x 308 untuk dianalisis, sementara versi 1080p-nya ditahan.
 2. Model kedalaman (Depth Anything V2 Small) mengukur jarak orang, hewan, dan benda. Hasilnya datang beberapa kali per detik.
-3. Model orang (MediaPipe) memberi siluet orang. Selama tidak ada orang, atau bila bingkai lain sudah mengantre, siluetnya tidak dihitung ulang tiap bingkai melainkan digeser.
+3. Model orang (MediaPipe) memberi siluet orang. Bila bingkai lain sudah mengantre, siluetnya tidak dihitung ulang melainkan digeser. Selama tidak ada orang, ia hanya dicari tiap delapan bingkai di utas sendiri (`topengOrang` di `Pengenal.kt`).
 4. `cpp/fokus.cpp` melacak gerakan gambar dan menggeser peta kedalaman mengikutinya, mengikuti titik fokus, dan menjaga satu objek tetap tajam seutuhnya.
 5. `Sinematik.kt` menghaluskan tepi sampai ke helai rambut dan bulu dengan penapis terpandu berbobot, lalu membuat bokeh yang makin kuat sesuai jarak.
 6. Bingkai yang ditahan baru ditampilkan dan direkam bersama petanya sendiri, sehingga blur tidak tertinggal dari gerakan.
@@ -125,6 +125,12 @@ Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis, dan
 **Peta yang tidak sobek.** Pada pola berulang seperti jeruji kipas, sebuah blok mudah tertukar dengan blok di sebelahnya. Karena itu `ikutKamera` di `fokus.cpp` lebih dulu mencari gerakan kamera dari seluruh gambar (geser, besar, putar), dan sebuah blok baru boleh bergerak sendiri bila buktinya kuat dan tetangganya sependapat. Bila HP diayun sekeras itu sampai gambarnya tidak bisa dicocokkan lagi, efeknya mengendur sebentar sampai ada peta baru (`nilaiGerakan`).
 
 **Tanpa gambar ganda.** Dulu daerah peralihan adalah campuran gambar tajam dan gambar yang sudah kabur, sehingga tepi benda terlihat berbayang. Sekarang kaburnya sendiri yang membesar sedikit demi sedikit (`GABUNG` di `Sinematik.kt`), dan warna benda yang tajam tidak ikut dihitung saat latar dikaburkan (`KASAR`).
+
+**Orang atau benda.** Model orang kadang mengira kipas atau motor sebagai orang. Topengnya bolong-bolong dan berganti tiap saat, sehingga sebagian bendanya ikut kabur dan fokusnya melompat. Pada orang sungguhan bagian yang bimbang hanya 2-38% dari bagian yang pasti, pada benda 40-200%; yang terakhir diabaikan (`nilaiKepastian`).
+
+**Memilih fokus sendiri.** Tanpa orang, jarak di sekitar tengah gambar dibagi dua kelompok. Kalau yang dekat cukup luas dan jelas terpisah, itulah bendanya, walau kecil (`cariSendiri`). Dulu fokusnya bisa jatuh ke tembok di belakang benda yang kecil, sehingga bendanya yang kabur atau efeknya hilang.
+
+**Benda yang luput.** Sesekali model jarak tidak melihat benda yang sedang difokuskan, biasanya saat gambarnya goyang. Hasil seperti itu diabaikan paling banyak dua kali berturut-turut; petanya sementara digeser mengikuti gerakan (`objekHilang`).
 
 Uji: `python3 alat/uji_fokus.py`.
 
