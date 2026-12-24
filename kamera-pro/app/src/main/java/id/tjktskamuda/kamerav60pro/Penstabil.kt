@@ -322,9 +322,12 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         fun untuk(r: Float, tampil: Double) = Letak(waktu, tampil, sapuan, hx / r, hy / r, minOf(hx / r, batasX), minOf(hy / r, batasY),
             sensor, sisi, lensa, null, cx, cy, ax / r, ay / r, bagianX / r, bagianY / r, batasX, batasY)
 
+        /** Zoom terkecil yang masih tertutup seluruhnya oleh isi salinannya. */
+        val ruang get() = maxOf(ax / lx, ay / ly)
+
         /** Seperti [untuk], tetapi untuk salinan: gambarnya tidak dipotong ulang, jadi pandangannya tidak boleh lebih lebar dari isinya. */
         fun lihat(r: Float, tampil: Double): Letak {
-            val q = maxOf(r, ax / lx, ay / ly)
+            val q = maxOf(r, ruang)
             return Letak(waktu, tampil, sapuan, hx, hy, lx, ly, sensor, sisi, lensa, null, cx, cy, ax / q, ay / q, bagianX, bagianY, batasX, batasY)
         }
     }
@@ -495,24 +498,22 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     /**
      * Terima satu bingkai. [lukis] dipanggil dua kali: untuk terang (yuv = 1) lalu warna (yuv = 2).
      * Mengembalikan false bila tidak ada tempat, artinya bingkai ini dilewati.
+     * @param sebelum tempat di antara bingkai terakhir dan yang ini, menurut urutannya: letak, zoom terhadap letak itu, saat tayang,
+     * waktu rekam, dan apakah memakai gambar yang baru ini. Gambarnya dipakai bersama, tidak disalin lagi.
      */
-    fun terima(l: Letak, waktuRekam: Long, lukis: (yuv: Int, lebar: Int, tinggi: Int) -> Unit): Boolean {
+    fun terima(l: Letak, waktuRekam: Long, sebelum: List<Pengisi> = emptyList(), lukis: (yuv: Int, lebar: Int, tinggi: Int) -> Unit): Boolean {
         val u = susunan ?: return false
         val s = kosong() ?: return false
         val k = checkNotNull(s.salinan)
         k.y.gambari { lukis(1, u.lebar, u.tinggi) }
         k.uv.gambari { lukis(2, u.lebar / 2, u.tinggi / 2) }
+        val lama = terakhir?.salinan
+        for (p in sebelum) masukkan(Slot((if (p.dariBaru) k else lama) ?: continue), p.letak.lihat(p.besar, p.tampil), p.waktu)
         masukkan(s, l, waktuRekam)
         return true
     }
 
-    /**
-     * Isi satu tempat yang tidak kebagian gambar dengan salinan terakhir, dilihat dari arah kamera khayal pada saat [tampil] dan
-     * dengan zoom [r] kali lebih besar daripada [l]. Gambarnya dipakai bersama, tidak disalin lagi.
-     */
-    fun ulangi(l: Letak, r: Float, tampil: Double, waktuRekam: Long) {
-        masukkan(Slot(terakhir?.salinan ?: return), l.lihat(r, tampil), waktuRekam)
-    }
+    class Pengisi(val dariBaru: Boolean, val letak: Letak, val besar: Float, val tampil: Double, val waktu: Long)
 
     private fun masukkan(s: Slot, l: Letak, waktuRekam: Long, cadangan: Letak? = null) {
         val u = susunan ?: return
