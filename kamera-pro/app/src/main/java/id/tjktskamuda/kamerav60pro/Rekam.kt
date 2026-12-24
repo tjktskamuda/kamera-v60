@@ -19,11 +19,13 @@ import java.util.concurrent.TimeUnit
 class UtasRekam(private val induk: Egl, private val utama: Handler, private val derau: (GambarKamera) -> Float, catat: (String) -> Unit) {
     /**
      * @param ke permukaan perekam, atau null untuk pemanasan: digambar kecil di luar layar supaya program GPU-nya selesai disiapkan
-     * @param usai dipanggil di utas gambar setelah GPU selesai membaca gambar kameranya; false bila bingkainya dilewati
+     * @param lapisan gambar kameranya, atau null bila bingkainya berupa [salinan]
+     * @param pagar tanda bahwa GPU sudah selesai mengisi [salinan]; dihapus oleh pengirimnya
+     * @param usai dipanggil di utas gambar setelah GPU selesai membaca gambarnya; false bila bingkainya dilewati
      */
     class Tugas(
-        val ke: EGLSurface?, val lebar: Int, val tinggi: Int, val waktu: Long, val lapisan: List<Lapisan>, val h: FloatArray, val cermin: Int,
-        val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val usai: (Boolean) -> Unit,
+        val ke: EGLSurface?, val lebar: Int, val tinggi: Int, val waktu: Long, val lapisan: List<Lapisan>?, val salinan: Penstabil.Salinan?, val pagar: Long,
+        val h: FloatArray, val cermin: Int, val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val usai: (Boolean) -> Unit,
     ) { val saat = System.nanoTime() }
 
     private val utas = HandlerThread("perekam", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
@@ -106,18 +108,23 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
     /** Mengembalikan pagar GPU, atau 0 bila gagal. */
     private fun gambar(t: Tugas): Long {
         val e = egl ?: return 0L
+        if (t.pagar != 0L) GLES30.glWaitSync(t.pagar, 0, GLES30.GL_TIMEOUT_IGNORED)
+        fun lukis(lapisan: List<Lapisan>?) {
+            if (lapisan != null) pelukis.gambar(lapisan, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau)
+            else t.salinan?.let { pelukis.gambar(it, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam) }
+        }
         if (t.ke == null) {
             e.pakaiKosong()
-            for (alfa in listOf(1f, 0.5f)) pelukis.gambar(t.lapisan.map { it.pudar(alfa) }, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau)
+            for (alfa in listOf(1f, 0.5f)) lukis(t.lapisan?.map { it.pudar(alfa) })
             return GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         }
         rincian.mulai()
-        pelukis.siapkan(t.lapisan, derau)
+        t.lapisan?.let { pelukis.siapkan(it, derau) }
         if (!e.pakai(t.ke)) return 0L
         // Perintah gambar pertama menunggu perekam menyediakan tempat kosong; dipisah supaya ketahuan bila di situ macetnya
         rincian.ukur("tunggu perekam") { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
         rincian.ukur("gambar rekam") {
-            pengukur.ukur(0) { pelukis.gambar(t.lapisan, t.h, Arah.PEREKAM, t.lebar, t.tinggi, t.cermin, t.filter, t.kuat, t.detik, t.tajam, derau) }
+            pengukur.ukur(0) { lukis(t.lapisan) }
         }
         e.waktu(t.ke, t.waktu)
         val mulai = System.nanoTime()

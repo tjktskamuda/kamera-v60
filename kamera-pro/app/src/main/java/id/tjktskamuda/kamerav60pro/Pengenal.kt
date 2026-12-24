@@ -67,6 +67,7 @@ class Pengenal(private val ctx: Context) {
     private val keluarOrang = buffer(SISI * SISI * 4)
     private var bingkaiKe = 0
     private var tanpaOrang = 0
+    private var orangLalu = 0
     private val menunggu = AtomicInteger()
     private var petaAkhir: ByteBuffer? = null
     private var rataMs = 0f
@@ -170,7 +171,8 @@ class Pengenal(private val ctx: Context) {
         // Topeng orang tidak selalu perlu dihitung: di antaranya ia digeser mengikuti gerakan. Selama tidak ada orang cukup sesekali,
         // dan bila bingkai lain sudah mengantre yang ini tidak boleh menahannya.
         val perlu = if (tanpaOrang > 10) bingkaiKe % 4 == 0 else rataMs < 20f || bingkaiKe % 2 == 0
-        val orang = alatOrang?.takeIf { perlu && sisa < 2 }?.let { a ->
+        val orang = alatOrang?.takeIf { perlu && (sisa < 2 || bingkaiKe - orangLalu >= 4) }?.let { a ->
+            orangLalu = bingkaiKe
             Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang)
             masukOrang.rewind()
             keluarOrang.rewind()
@@ -233,11 +235,8 @@ class Pengenal(private val ctx: Context) {
     /** HP yang cepat memakai peta lebih rinci, HP yang panas atau lambat memakai yang lebih ringan. */
     private fun sesuaikanUkuran() {
         if (++sejakUbah < 12) return
-        val baru = when {
-            rataDalam < 45f && ukuran > 0 -> ukuran - 1
-            rataDalam > 130f && ukuran < UKURAN.lastIndex -> ukuran + 1
-            else -> return
-        }
+        val baru = ukuranKedalaman(rataDalam, ukuran)
+        if (baru == ukuran) return
         Log.i(TAG, "Kedalaman ${rataDalam.toInt()} ms, ukuran ${UKURAN[baru]}")
         ukuran = baru
         rataDalam = 0f

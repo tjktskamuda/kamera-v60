@@ -606,6 +606,17 @@ val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
 
 val DAFTAR_BUKAAN = listOf(1.4f, 1.8f, 2f, 2.2f, 2.8f, 3.2f, 4f, 4.5f, 5.6f, 6.3f, 8f, 11f, 16f)
 
+/**
+ * Ukuran masukan model kedalaman (0 = paling rinci, 2 = paling ringan) menurut lamanya sekali hitung. Yang paling ringan sering salah
+ * menilai bagian benda, sedangkan hasil yang terlambat masih bisa digeser mengikuti gerakan. Karena itu ia pilihan terakhir, dan
+ * ditinggalkan lagi begitu yang sedang diperkirakan muat.
+ */
+fun ukuranKedalaman(ms: Float, ukuran: Int): Int = when {
+    ukuran == 0 -> if (ms > 130f) 1 else 0
+    ukuran == 1 -> if (ms < 45f) 0 else if (ms > 230f) 2 else 1
+    else -> if (ms < 125f) 1 else 2
+}
+
 /** Jari-jari blur terbesar pada gambar 360 x 640. f/1,4 sangat kuat, f/16 hampir tajam. */
 fun jariBlur(bukaan: Float): Float = minOf(22f, 38.4f * maxOf(0f, 1f / bukaan - 1f / 20f))
 

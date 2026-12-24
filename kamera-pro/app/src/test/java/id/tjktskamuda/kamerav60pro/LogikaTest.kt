@@ -700,4 +700,18 @@ class LogikaTest {
         val angka = listOf(0.6f, 1f, 2f, 3f)
         assertEquals(listOf(0, 0, 1, 1, 2, 3, 3), listOf(0.6f, 0.9f, 1f, 1.9f, 2f, 3f, 12f).map { angkaMenyala(angka, it) })
     }
+
+    /** HP secepat apa pun harus menetap di satu ukuran, dari ukuran mana pun mulanya, dan tidak terjebak di yang paling ringan. */
+    @Test fun ukuranModelKedalamanMenetap() {
+        val petak = floatArrayOf(448f, 264f, 180f) // banyaknya petak gambar yang dihitung model untuk tiap ukuran
+        for (pangkat in listOf(1.0, 1.25)) for (cepat in 1..60) {
+            val lama = { u: Int -> (cepat * 10 * Math.pow(petak[u] / 264.0, pangkat)).toFloat() }
+            for (mula in 0..2) {
+                var u = mula
+                repeat(6) { u = ukuranKedalaman(lama(u), u) }
+                assertEquals("bolak-balik pada ${cepat * 10} ms", u, ukuranKedalaman(lama(u), u))
+                if (cepat * 10 <= 160) assertTrue("terjebak di model ringan pada ${cepat * 10} ms", u < 2)
+            }
+        }
+    }
 }

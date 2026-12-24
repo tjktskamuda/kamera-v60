@@ -1416,6 +1416,17 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private var stabilMs = 0f
     fun catatanStabil(lensa: String) = if (penstabilJalan) "Penstabil: ${if (langsung) "langsung" else "salin"} ${stabilMs.toInt()} ms, tertinggal ${(macet * 100).toInt()}%, ${gerak.catatan(lensa.toIntOrNull()?.and(15) ?: 15)}" else null
 
+    /** Serahkan satu bingkai ke [utasRekam]. Tekstur yang baru dipasang atau diisi harus sudah terlihat dari konteksnya. */
+    private fun kirimKeUtas(b: Penstabil.Siap, ke: EGLSurface?, lebar: Int, tinggi: Int, waktu: Long, cermin: Int, tajam: Boolean, detik: Float) {
+        val pagar = if (b.lapisan == null) GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0) else 0L
+        GLES30.glFlush()
+        utasRekam.kirim(UtasRekam.Tugas(ke, lebar, tinggi, waktu, b.lapisan, b.salinan, pagar, b.h, cermin, tajam, filter, kuat, detik) {
+            if (pagar != 0L) GLES30.glDeleteSync(pagar)
+            b.selesai()
+            pengembalian.tandai()
+        })
+    }
+
     private fun kirimRekaman(p: Penstabil, habiskan: Boolean) {
         val r = perekam ?: return
         p.keluarkan(habiskan) { b ->
@@ -1423,11 +1434,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             waktuTerakhir = maxOf(b.waktu, waktuTerakhir + 1_000_000L)
             jamTerakhir = System.nanoTime()
             val detik = (SystemClock.elapsedRealtime() % 9973) / 7.31f
-            val lapisan = b.lapisan
             // Selama kamera depan dan belakang bertukar, gambarnya ditindih gambar beku milik utas ini
-            if (lapisan != null && beku == null && utasRekam.bisa) {
-                GLES30.glFlush() // tekstur yang baru dipasang harus sudah terlihat dari konteks perekam
-                utasRekam.kirim(UtasRekam.Tugas(r.egl, r.lebar, r.tinggi, waktuTerakhir, lapisan, b.h, if (b.depan) r.cerminDepan else 0, b.tajam(r.lebar, r.tinggi), filter, kuat, detik) { b.selesai(); pengembalian.tandai() })
+            if (beku == null && utasRekam.bisa) {
+                kirimKeUtas(b, r.egl, r.lebar, r.tinggi, waktuTerakhir, if (b.depan) r.cerminDepan else 0, b.tajam(r.lebar, r.tinggi), detik)
                 return@keluarkan true
             }
             if (pakaiPerekam(r)) {
@@ -1509,7 +1518,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (dari != null && perekam != null && terlaluDini(waktuPerekam(dari.stempel), antreWaktu)) return
         val slot = s.kosong()
         if (slot == null) { if (dari != null && perekam != null) lewatSinema++; return } // HP kewalahan: lewati bingkai daripada blur meleset
-        pengukurGpu.ukur(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f) } }
+        efekKe++
+        ukurEfek(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f) } }
         // Gambar kecil untuk penstabil diambil lebih dulu, supaya sudah sampai ketika peta fokusnya selesai
         val m = b ?: a
         slot.kecilAda = false
@@ -1540,6 +1550,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun keluarkanSinema(s: Sinematik) { while (antreSinema.firstOrNull()?.siap == true) tampilkanSinema(s, antreSinema.removeFirst()) }
     private val antreSinema = ArrayDeque<Sinematik.Slot>()
     private val kirimSinema = lazy(LazyThreadSafetyMode.NONE) { KanvasKirim(egl, Inti.L, Inti.T, pembaca) }
+    /** Lama GPU cukup dicuplik sesekali; mengukurnya sendiri ada ongkosnya. */
+    private inline fun ukurEfek(j: Int, aksi: () -> Unit) { if (efekKe % 4 == 0) pengukurGpu.ukur(j, aksi) else aksi() }
+    private var efekKe = 0
     private var tampilSinema = 0
     private var lewatSinema = 0
     private val rincianSinema = Rincian(70, System::nanoTime, android.os.Debug::threadCpuTimeNanos) { buku.tulis("Sinematik: $it") }
@@ -1551,7 +1564,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         egl.pakaiKosong()
         val jam = System.nanoTime()
         if (fpsHitung > 0) rincianSinema.mulai()
-        rincianSinema.ukur("efek") { pengukurGpu.ukur(3) { s.proses(slot, if (prosesLalu == 0L) 0.033f else ((jam - prosesLalu) / 1e9f).coerceIn(0.005f, 0.1f), bukaan) } }
+        rincianSinema.ukur("efek") { ukurEfek(3) { s.proses(slot, if (prosesLalu == 0L) 0.033f else ((jam - prosesLalu) / 1e9f).coerceIn(0.005f, 0.1f), bukaan) } }
         if (prosesLalu != 0L) jedaMs += (((jam - prosesLalu) / 1e6f).coerceAtMost(1000f) - jedaMs) * 0.1f
         prosesLalu = jam
         if (perekam != null) tampilSinema++
@@ -1564,7 +1577,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 st.ukurBacaan(slot.kecil, l.cx, l.cy) { slot.kecilSibuk = false }
             }
             if (!masuk) lewatSinema++
-            if (perekam == null) st.cicil() else rincianSinema.ukur("rekam") { kirimRekaman(st, beku?.tahap == 0) }
+            if (perekam == null) { st.cicil(); if (rekamAda) hangatkanPerekam() } else rincianSinema.ukur("rekam") { kirimRekaman(st, beku?.tahap == 0) }
         } else perekam?.let { p ->
             if (!(beku?.tahap == 2 && terlaluDini(slot.waktu)) && pakaiPerekam(p)) {
                 gambarSinema(s, p, Arah.PEREKAM, if (slot.depan) p.cerminDepan else 0)
@@ -1671,13 +1684,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** Program GPU di utas perekam baru benar-benar disiapkan saat pertama kali menggambar, dan itu tidak boleh terjadi di awal video. */
     private fun hangatkanPerekam() {
-        if (perekamHangat || !utasRekam.bisa) return
-        val b = penstabil?.takeIf { penstabilJalan && !modeSinema }?.contoh() ?: return
-        perekamHangat = true
-        GLES30.glFlush()
-        utasRekam.kirim(UtasRekam.Tugas(null, 64, 64, 0L, checkNotNull(b.lapisan), b.h, 0, false, filter, kuat, 0f) { b.selesai(); pengembalian.tandai() })
+        val p = penstabil?.takeIf { penstabilJalan && it.siap }
+        if ((if (p?.menyalin == true) salinanHangat else perekamHangat) || !utasRekam.bisa) return
+        val b = p?.contoh() ?: return
+        if (p.menyalin) salinanHangat = true else perekamHangat = true
+        kirimKeUtas(b, null, 64, 64, 0L, 0, false, 0f)
     }
     private var perekamHangat = false
+    private var salinanHangat = false
 
     private fun buangSiaga() { siaga?.let { egl.hapus(it.second) }; siaga = null }
     fun lepasSiaga() = tunggu { buangSiaga() }
