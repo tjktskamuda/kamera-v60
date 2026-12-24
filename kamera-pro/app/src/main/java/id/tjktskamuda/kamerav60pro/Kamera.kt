@@ -1022,7 +1022,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * Jadi di semua mode video peredam itu mati, dan bintiknya dihaluskan aplikasi, lihat [REDAM]. Pengecualiannya uji kelancaran yang
      * mengirim gambar langsung dari kamera ke perekam.
      */
-    private fun tanpaRedam(k: Konfig) = k.video != null && k.langsung == null && k.lensa.tanpaRedam != null
+    private fun tanpaRedam(k: Konfig) = k.video != null && k.perekam == null && k.lensa.tanpaRedam != null
     val keadaanRedam get() = if (susunanAktif?.let(::tanpaRedam) == true) "peredam aplikasi" else "peredam kamera"
 
     private companion object {
