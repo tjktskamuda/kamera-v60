@@ -214,9 +214,10 @@ class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Fl
     fun pudar(a: Float) = Lapisan(gambar, matriks, bagianX, bagianY, geserX, geserY, a, koreksi, nada)
 }
 
-/** Menggambar bingkai yang masih di buffer kameranya. Tiap utas GPU memakai miliknya sendiri. */
+/** Menggambar bingkai yang masih di buffer kameranya, atau salinannya. Tiap utas GPU memakai miliknya sendiri. */
 class PelukisStabil {
     private val program = Program(LANGSUNG, VERTEX_STABIL)
+    private val programSalinan by lazy(LazyThreadSafetyMode.NONE) { Program(STABIL, VERTEX_STABIL) }
     private val peta = PetaWarna()
 
     /**
@@ -225,6 +226,16 @@ class PelukisStabil {
      */
     fun siapkan(lapisan: List<Lapisan>, derau: (GambarKamera) -> Float) = lapisan.forEach { peta(it.gambar, derau(it.gambar)) }
     private fun peta(g: GambarKamera, besar: Float) = if (besar > 0f) peta.untuk(g, g.waktu, g.tekstur, besar) else 0
+
+    fun gambar(k: Penstabil.Salinan, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean) {
+        val p = programSalinan
+        p.mulai(lebar, tinggi, arah)
+        p.tekstur(0, k.y.tekstur, "uY")
+        p.tekstur(1, k.uv.tekstur, "uUV")
+        GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, SATUAN, 0)
+        GLES30.glUniform2f(p.u("uPotong"), 1f, 1f)
+        p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f else 0f)
+    }
 
     /** @param h hasil hitungan [IntiStabil.hitung]. @param derau besar bintik tiap gambar, 0 = sudah bersih */
     fun gambar(lapisan: List<Lapisan>, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Boolean, derau: (GambarKamera) -> Float) {
@@ -255,6 +266,8 @@ class PelukisStabil {
 /** Jarak dan banyaknya ketukan peredam bintik. Titik di layar mewakili beberapa titik gambar, jadi ketukannya cukup empat. */
 fun jangkauan(arah: Arah, perbesaran: Float) = if (arah == Arah.LAYAR) jangkauanLayar(perbesaran) else jangkauanRedam(perbesaran)
 fun ketukan(arah: Arah) = if (arah == Arah.LAYAR) 4 else 8
+
+private val SATUAN = FloatArray(16) { if (it % 5 == 0) 1f else 0f }
 
 /** Bagian yang sama untuk bingkai langsung dan salinan. */
 private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float, tajam: Float) {
@@ -308,8 +321,6 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             sensor, sisi, lensa, null, cx, cy, ax / r, ay / r, bagianX / r, bagianY / r, batasX, batasY)
     }
 
-    private companion object { val SATUAN = FloatArray(16) { if (it % 5 == 0) 1f else 0f } }
-
     private var susunan: SusunanStabil? = null
     private val slot = ArrayList<Slot>()
     private var batas = Int.MAX_VALUE
@@ -318,7 +329,6 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     private var letakAkhir: Letak? = null
     private val antre = ArrayDeque<Pair<Slot, Letak>>()
     private var merekam = false
-    private val program by lazy(LazyThreadSafetyMode.NONE) { Program(STABIL, VERTEX_STABIL) }
     private val pelukis by lazy(LazyThreadSafetyMode.NONE) { PelukisStabil() }
     private val pengecil by lazy(LazyThreadSafetyMode.NONE) { Program(KECIL) }
     private val kanvasKecil by lazy(LazyThreadSafetyMode.NONE) { KanvasBitmap(IntiStabil.L, IntiStabil.T) }
@@ -330,6 +340,8 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     var sudut = 0
 
     val siap get() = terakhir != null
+    /** Bingkainya berupa salinan, bukan gambar kamera yang ditahan. */
+    val menyalin get() = terakhir?.salinan != null
 
     /** Pasang ukuran baru; bingkai lama dibuang bila ukurannya berbeda. */
     fun susun(s: SusunanStabil) {
@@ -384,9 +396,16 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     }
 
     private fun kosong(): Slot? {
-        slot.firstOrNull { s -> s !== terakhir && antre.none { it.first === s } }?.let { return it }
+        slot.firstOrNull { s -> s !== terakhir && !s.dikirim && antre.none { it.first === s } }?.let { return it }
         val u = susunan ?: return null
-        if (slot.size >= minOf(batas, u.tunda + 2)) return null
+        if (slot.size >= banyakSlot(u)) return null
+        return tambahSlot(u)
+    }
+
+    /** Selain yang ditunda dan yang tampil, ada tempat untuk yang sedang digambar utas perekam. Perekam kadang menahannya sepertiga detik. */
+    private fun banyakSlot(u: SusunanStabil) = minOf(batas, u.tunda + 2 + if (maxOf(u.lebar, u.tinggi) > 2600) 3 else 9)
+
+    private fun tambahSlot(u: SusunanStabil): Slot? {
         while (GLES30.glGetError() != 0) Unit
         val s = try { Slot(Salinan(u.lebar, u.tinggi)) } catch (e: IllegalStateException) { null }
         if (s == null || GLES30.glGetError() == GLES30.GL_OUT_OF_MEMORY) {
@@ -398,6 +417,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         slot += s
         return s
     }
+
+    /** Siapkan satu penampung lagi sebelum merekam. Membuatnya di awal rekaman menahan gambarnya. */
+    fun cicil() { val u = susunan ?: return; if (!merekam && slot.size < banyakSlot(u)) tambahSlot(u) }
 
     /** Gambar kecil dari kamera untuk mengukur sisa goyangan. */
     fun perkecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer) = kanvasKecil.baca(ke) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.BITMAP) }
@@ -434,13 +456,23 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         if (!terkirim) b.bebas = true
     }
 
+    /** Seperti [ukurNanti] untuk bingkai yang baru direkam belakangan: gambar kecilnya diambil sekarang, diukur lewat [ukurBacaan]. */
+    fun ambilKecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer, selesai: (Boolean) -> Unit) =
+        kirimKecil.value.kirim(ke, selesai) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.LAYAR) }
+
+    /** Ukur sisa goyangan bingkai yang terakhir diterima dari gambar kecilnya sendiri. */
+    fun ukurBacaan(isi: ByteBuffer, cx: Float, cy: Float, selesai: () -> Unit) {
+        val id = terakhir?.id ?: return selesai()
+        try { pengukur.execute { try { IntiStabil.ukur(gerak.inti, id, isi, cx, cy) } finally { selesai() } } } catch (e: RejectedExecutionException) { selesai() }
+    }
+
     fun tutup() { pengukur.shutdown(); if (kirimKecil.isInitialized()) kirimKecil.value.tutup() }
 
     /** Terima satu bingkai yang tetap berada di buffer kameranya. */
     fun tahan(l: Letak, waktuRekam: Long, lapisan: List<Lapisan>, letakCadangan: Letak? = null, cadangan: List<Lapisan>? = null) {
         lapisan.forEach { it.gambar.pemakai++ }
         // Salinan dari susunan sebelumnya tidak dibutuhkan lagi
-        if (slot.isNotEmpty()) slot.removeAll { s -> (s !== terakhir && antre.none { it.first === s }).also { if (it) s.salinan?.hapus() } }
+        if (slot.isNotEmpty()) slot.removeAll { s -> (s !== terakhir && !s.dikirim && antre.none { it.first === s }).also { if (it) s.salinan?.hapus() } }
         val s = Slot(null, lapisan)
         val c = letakCadangan?.takeIf { cadangan != null && it.lensa == l.lensa && it.sisi == l.sisi }
         if (c != null) { s.cadangan = cadangan; cadangan?.forEach { it.gambar.pemakai++ } }
@@ -506,17 +538,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     private fun gambar(s: Slot, lapisan: List<Lapisan>?, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float) {
         val tajam = arah == Arah.PEREKAM && tajam(lebar, tinggi)
-        val k = s.salinan
-        if (k != null) {
-            val p = program
-            p.mulai(lebar, tinggi, arah)
-            p.tekstur(0, k.y.tekstur, "uY")
-            p.tekstur(1, k.uv.tekstur, "uUV")
-            GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, SATUAN, 0)
-            GLES30.glUniform2f(p.u("uPotong"), 1f, 1f)
-            p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) 1f else 0f)
-            return
-        }
+        s.salinan?.let { pelukis.gambar(it, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam); return }
         pelukis.gambar(lapisan ?: return, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam, derau)
     }
 
@@ -524,9 +546,10 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     fun mulaiRekam() { merekam = true; kosongkanAntre(); if (gerak.ada) IntiStabil.ulang(gerak.inti, 1) }
 
-    /** Satu bingkai yang siap direkam. [lapisan] null bila bingkainya berupa salinan, yang hanya bisa digambar lewat [gambar]. */
+    /** Satu bingkai yang siap direkam: [lapisan] gambar kamera, atau [salinan]. */
     inner class Siap(private val slot: Slot, val waktu: Long, val h: FloatArray, /** Dari kamera depan, jadi cerminnya berlaku. */ val depan: Boolean) {
         val lapisan = if (h[IntiStabil.HASIL - 1] > 0.5f) slot.cadangan ?: slot.lapisan else slot.lapisan
+        val salinan get() = slot.salinan
         fun tajam(lebar: Int, tinggi: Int) = this@Penstabil.tajam(lebar, tinggi)
         fun gambar(lebar: Int, tinggi: Int, cermin: Int, f: Filter, k: Float, w: Float) = gambar(slot, lapisan, h, Arah.PEREKAM, lebar, tinggi, if (depan) cermin else 0, f, k, w)
         /** Bingkai yang digambar utas lain sudah selesai dibaca. */
@@ -534,7 +557,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     }
 
     /** Bingkai yang sedang tampil, untuk memanaskan utas perekam sebelum merekam. Harus diakhiri dengan [Siap.selesai]. */
-    fun contoh(): Siap? = terakhir?.takeIf { it.lapisan != null && !it.dikirim && !merekam }?.let { it.dikirim = true; Siap(it, 0L, hasilLayar.copyOf(), false) }
+    fun contoh(): Siap? = terakhir?.takeIf { !it.dikirim && !merekam }?.let { it.dikirim = true; Siap(it, 0L, hasilLayar.copyOf(), false) }
 
     /**
      * Bingkai berikutnya untuk rekaman bila sudah waktunya. [kirim] mengembalikan true bila bingkainya digambar utas lain; gambarnya

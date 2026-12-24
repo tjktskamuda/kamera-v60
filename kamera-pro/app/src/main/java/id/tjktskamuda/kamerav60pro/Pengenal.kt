@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Inti pelacakan fokus dalam C++, lihat cpp/fokus.cpp. */
 object Inti {
@@ -29,6 +30,8 @@ object Inti {
     external fun otomatis(f: Long)
     external fun bingkai(f: Long, rgba: ByteBuffer, orang: ByteBuffer?, sisi: Int, sudut: Int, dt: Float, keluar: ByteBuffer)
     external fun keadaan(f: Long, k: FloatArray)
+    /** Bagian gambar yang ditempati orang menurut topeng terakhir. */
+    external fun luasOrang(f: Long): Float
     external fun masukanOrang(rgba: ByteBuffer, sisi: Int, sudut: Int, keluar: ByteBuffer)
     external fun masukanKedalaman(rgba: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int, keluar: ByteBuffer)
 }
@@ -53,7 +56,7 @@ class Pengenal(private val ctx: Context) {
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
-    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
+    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT + 3 * Process.THREAD_PRIORITY_LESS_FAVORABLE).apply { start() }
     private val hDalam = Handler(utasDalam.looper)
 
     // Hanya disentuh dari utas "sinematik"
@@ -63,6 +66,10 @@ class Pengenal(private val ctx: Context) {
     private val masukOrang = buffer(SISI * SISI * 3 * 4)
     private val keluarOrang = buffer(SISI * SISI * 4)
     private var bingkaiKe = 0
+    private var tanpaOrang = 0
+    private var orangLalu = 0
+    private val menunggu = AtomicInteger()
+    private var petaAkhir: ByteBuffer? = null
     private var rataMs = 0f
     private val k = FloatArray(5)
     private var generasi = 0
@@ -106,7 +113,10 @@ class Pengenal(private val ctx: Context) {
         if (sesi == null && !dalamGagal) try {
             val m = aset("kedalaman.onnx").also { model = it }
             sesi = lingkungan.createSession(m, OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(4)
+                // Model ini boleh terlambat, penggambarannya tidak. Utas-utasnya mewarisi prioritas rendah dari utas ini, dan tidak
+                // berputar menunggu kerjaan: itu menghabiskan inti prosesor yang dibutuhkan setiap bingkai.
+                setIntraOpNumThreads(3)
+                addConfigEntry("session.intra_op.allow_spinning", "0")
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             })
         } catch (e: Throwable) { Log.e(TAG, "Model kedalaman", e); dalamGagal = true }
@@ -132,11 +142,17 @@ class Pengenal(private val ctx: Context) {
         keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4])
     }
 
-    /** Analisis satu bingkai; [selesai] dipanggil setelah [Bingkai.peta] terisi. [sudut] = kemiringan HP. */
-    fun olah(b: Bingkai, sudut: Int, dt: Float, selesai: () -> Unit) {
+    /**
+     * Analisis satu bingkai; [selesai] dipanggil setelah [Bingkai.peta] terisi, urut menurut panggilannya. [sudut] = kemiringan HP.
+     * [ada] = false bila gambar kecilnya tidak pernah sampai; petanya disamakan dengan bingkai sebelumnya.
+     */
+    fun olah(b: Bingkai, sudut: Int, dt: Float, ada: Boolean, selesai: () -> Unit) {
+        menunggu.incrementAndGet()
         h.post {
+            val sisa = menunggu.decrementAndGet()
             try {
-                if (buka()) proses(b, sudut, dt) else kosongkan(b)
+                if (!ada) samakan(b) else if (buka()) proses(b, sudut, dt, sisa) else kosongkan(b)
+                petaAkhir = b.peta
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)
                 kosongkan(b)
@@ -145,13 +161,18 @@ class Pengenal(private val ctx: Context) {
         }
     }
 
+    private fun samakan(b: Bingkai) { val p = petaAkhir ?: return kosongkan(b); if (p !== b.peta) for (i in 0 until b.peta.capacity()) b.peta.put(i, p.get(i)) }
+
     private fun kosongkan(b: Bingkai) { for (i in 0 until Inti.L * Inti.T) { b.peta.put(2 * i, 128.toByte()); b.peta.put(2 * i + 1, 0) } }
 
-    private fun proses(b: Bingkai, sudut: Int, dt: Float) {
+    private fun proses(b: Bingkai, sudut: Int, dt: Float, sisa: Int) {
         val mulai = SystemClock.elapsedRealtimeNanos()
         bingkaiKe++
-        // Kalau HP kewalahan, topeng orang dihitung selang satu bingkai; di antaranya digeser mengikuti gerakan.
-        val orang = alatOrang?.takeIf { rataMs < 26f || bingkaiKe % 2 == 0 }?.let { a ->
+        // Topeng orang tidak selalu perlu dihitung: di antaranya ia digeser mengikuti gerakan. Selama tidak ada orang cukup sesekali,
+        // dan bila bingkai lain sudah mengantre yang ini tidak boleh menahannya.
+        val perlu = if (tanpaOrang > 10) bingkaiKe % 4 == 0 else rataMs < 20f || bingkaiKe % 2 == 0
+        val orang = alatOrang?.takeIf { perlu && (sisa < 2 || bingkaiKe - orangLalu >= 4) }?.let { a ->
+            orangLalu = bingkaiKe
             Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang)
             masukOrang.rewind()
             keluarOrang.rewind()
@@ -159,6 +180,7 @@ class Pengenal(private val ctx: Context) {
             keluarOrang
         }
         Inti.bingkai(inti, b.rgba, orang, SISI, sudut, dt, b.peta)
+        if (orang != null) tanpaOrang = if (Inti.luasOrang(inti) < 0.004f) tanpaOrang + 1 else 0
         rataMs += ((SystemClock.elapsedRealtimeNanos() - mulai) / 1e6f - rataMs) * 0.1f
 
         hasilDalam?.let { r ->
@@ -170,7 +192,7 @@ class Pengenal(private val ctx: Context) {
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && kini - mulaiDalam >= maxOf(85f, rataDalam * 1.35f)) {
+        } else if (!dalamSibuk && kini - mulaiDalam >= maxOf(100f, rataDalam * 1.35f)) {
             dalamSibuk = true
             mulaiDalam = kini
             val (sisiPendek, sisiPanjang) = UKURAN[ukuran]
@@ -213,11 +235,8 @@ class Pengenal(private val ctx: Context) {
     /** HP yang cepat memakai peta lebih rinci, HP yang panas atau lambat memakai yang lebih ringan. */
     private fun sesuaikanUkuran() {
         if (++sejakUbah < 12) return
-        val baru = when {
-            rataDalam < 45f && ukuran > 0 -> ukuran - 1
-            rataDalam > 130f && ukuran < UKURAN.lastIndex -> ukuran + 1
-            else -> return
-        }
+        val baru = ukuranKedalaman(rataDalam, ukuran)
+        if (baru == ukuran) return
         Log.i(TAG, "Kedalaman ${rataDalam.toInt()} ms, ukuran ${UKURAN[baru]}")
         ukuran = baru
         rataDalam = 0f
