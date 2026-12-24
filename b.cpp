@@ -12,6 +12,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 namespace {
 
@@ -47,12 +52,35 @@ struct Abu {
     }
 };
 
+/** Jumlah selisih [n] baris selebar S (6 atau 8) titik. Ini bagian tersibuk seluruh analisis, jadi delapan titik dikerjakan sekaligus. */
+template <int S> inline int selisihBaris(const uint8_t* p, const uint8_t* q, int sp, int sq, int n) {
+    static_assert(S == 6 || S == 8);
+#if defined(__aarch64__)
+    const uint8x8_t pakai = vcreate_u8(S == 6 ? 0x0000FFFFFFFFFFFFull : ~0ull);
+    uint16x8_t r = vdupq_n_u16(0);
+    for (int j = 0; j < n; j++, p += sp, q += sq) r = vabal_u8(r, vand_u8(vld1_u8(p), pakai), vand_u8(vld1_u8(q), pakai));
+    return vaddvq_u16(r);
+#elif defined(__SSE2__)
+    const __m128i pakai = S == 6 ? _mm_set_epi32(0, 0, 0x0000FFFF, -1) : _mm_set_epi32(0, 0, -1, -1);
+    __m128i r = _mm_setzero_si128();
+    for (int j = 0; j < n; j++, p += sp, q += sq)
+        r = _mm_add_epi32(r, _mm_sad_epu8(_mm_and_si128(_mm_loadl_epi64((const __m128i*) p), pakai), _mm_and_si128(_mm_loadl_epi64((const __m128i*) q), pakai)));
+    return _mm_cvtsi128_si32(r);
+#else
+    int r = 0;
+    for (int j = 0; j < n; j++, p += sp, q += sq) for (int i = 0; i < S; i++) r += abs(int(p[i]) - int(q[i]));
+    return r;
+#endif
+}
+
 template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy) {
-    const uint8_t* p = a.titik(x, y);
-    const uint8_t* q = b.titik(x + dx, y + dy);
-    int s = 0;
-    for (int j = 0; j < S; j++, p += a.s, q += b.s) for (int i = 0; i < S; i++) s += abs(int(p[i]) - int(q[i]));
-    return s;
+    return selisihBaris<S>(a.titik(x, y), b.titik(x + dx, y + dy), a.s, b.s, S);
+}
+
+/** Seperti [selisih], tetapi berhenti di tengah jalan begitu jelas tidak akan lebih kecil dari [batas]. */
+template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy, int batas) {
+    const int s = selisihBaris<S>(a.titik(x, y), b.titik(x + dx, y + dy), a.s, b.s, S / 2);
+    return s >= batas ? s : s + selisihBaris<S>(a.titik(x, y + S / 2), b.titik(x + dx, y + dy + S / 2), a.s, b.s, S / 2);
 }
 
 struct Fokus {
@@ -128,14 +156,16 @@ struct Fokus {
             int kx = bx * 2 - 2, ky = by * 2 - 2, mx = ux, my = uy;
             int m = selisih<6>(kiniK, laluK, kx, ky, ux, uy);
             for (int dy = uy - 6; dy <= uy + 6; dy++) for (int dx = ux - 6; dx <= ux + 6; dx++) {
-                int s = selisih<6>(kiniK, laluK, kx, ky, dx, dy) + (abs(dx - ux) + abs(dy - uy)) * 7 + 10;
+                const int jauh = (abs(dx - ux) + abs(dy - uy)) * 7 + 10;
+                if (jauh >= m) continue; // di tembok polos hampir semuanya gugur di sini
+                int s = selisih<6>(kiniK, laluK, kx, ky, dx, dy, m - jauh) + jauh;
                 if (s < m) { m = s; mx = dx; my = dy; }
             }
             // Halus di gambar sedang, sampai pecahan piksel
             int x0 = bx * BLOK - 2, y0 = by * BLOK - 2, nx = mx * 2, ny = my * 2;
             int n = selisih<8>(kini, lalu, x0, y0, nx, ny);
             for (int dy = my * 2 - 2; dy <= my * 2 + 2; dy++) for (int dx = mx * 2 - 2; dx <= mx * 2 + 2; dx++) {
-                int s = selisih<8>(kini, lalu, x0, y0, dx, dy) + 4;
+                int s = selisih<8>(kini, lalu, x0, y0, dx, dy, n - 4) + 4;
                 if (s < n) { n = s; nx = dx; ny = dy; }
             }
             int i = by * BL + bx;

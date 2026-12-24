@@ -12,6 +12,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 namespace {
 
@@ -47,21 +52,35 @@ struct Abu {
     }
 };
 
+/** Jumlah selisih [n] baris selebar S (6 atau 8) titik. Ini bagian tersibuk seluruh analisis, jadi delapan titik dikerjakan sekaligus. */
+template <int S> inline int selisihBaris(const uint8_t* p, const uint8_t* q, int sp, int sq, int n) {
+    static_assert(S == 6 || S == 8);
+#if defined(__aarch64__)
+    const uint8x8_t pakai = vcreate_u8(S == 6 ? 0x0000FFFFFFFFFFFFull : ~0ull);
+    uint16x8_t r = vdupq_n_u16(0);
+    for (int j = 0; j < n; j++, p += sp, q += sq) r = vabal_u8(r, vand_u8(vld1_u8(p), pakai), vand_u8(vld1_u8(q), pakai));
+    return vaddvq_u16(r);
+#elif defined(__SSE2__)
+    const __m128i pakai = S == 6 ? _mm_set_epi32(0, 0, 0x0000FFFF, -1) : _mm_set_epi32(0, 0, -1, -1);
+    __m128i r = _mm_setzero_si128();
+    for (int j = 0; j < n; j++, p += sp, q += sq)
+        r = _mm_add_epi32(r, _mm_sad_epu8(_mm_and_si128(_mm_loadl_epi64((const __m128i*) p), pakai), _mm_and_si128(_mm_loadl_epi64((const __m128i*) q), pakai)));
+    return _mm_cvtsi128_si32(r);
+#else
+    int r = 0;
+    for (int j = 0; j < n; j++, p += sp, q += sq) for (int i = 0; i < S; i++) r += abs(int(p[i]) - int(q[i]));
+    return r;
+#endif
+}
+
 template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy) {
-    const uint8_t* p = a.titik(x, y);
-    const uint8_t* q = b.titik(x + dx, y + dy);
-    int s = 0;
-    for (int j = 0; j < S; j++, p += a.s, q += b.s) for (int i = 0; i < S; i++) s += abs(int(p[i]) - int(q[i]));
-    return s;
+    return selisihBaris<S>(a.titik(x, y), b.titik(x + dx, y + dy), a.s, b.s, S);
 }
 
 /** Seperti [selisih], tetapi berhenti di tengah jalan begitu jelas tidak akan lebih kecil dari [batas]. */
 template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy, int batas) {
-    const uint8_t* p = a.titik(x, y);
-    const uint8_t* q = b.titik(x + dx, y + dy);
-    int s = 0;
-    for (int j = 0; j < S && s < batas;) for (const int k = j + S / 2; j < k; j++, p += a.s, q += b.s) for (int i = 0; i < S; i++) s += abs(int(p[i]) - int(q[i]));
-    return s;
+    const int s = selisihBaris<S>(a.titik(x, y), b.titik(x + dx, y + dy), a.s, b.s, S / 2);
+    return s >= batas ? s : s + selisihBaris<S>(a.titik(x, y + S / 2), b.titik(x + dx, y + dy + S / 2), a.s, b.s, S / 2);
 }
 
 struct Fokus {

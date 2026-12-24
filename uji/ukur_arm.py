@@ -21,13 +21,14 @@ def ses(m,n,sp='1',prof=False):
     o=ort.SessionOptions(); o.intra_op_num_threads=n; o.add_session_config_entry('session.intra_op.allow_spinning',sp); o.enable_profiling=prof; o.profile_file_prefix='/tmp/pr'; return ort.InferenceSession(m,o)
 Q=ses(J+'assets/posisi.onnx',1); M=J+'assets/kedalaman.onnx'
 def masukan(w,h): return {'image':np.random.default_rng(1).random((1,3,h,w)).astype(np.float32),'posisi':Q.run(None,{'ukuran':np.array([1,384,h//14,w//14],np.int64)})[0]}
-for w,h in ((224,392),(168,308),(140,252)):
+R_='uji/k2.onnx'
+for M_,w,h in ((M,168,308),(R_,168,308),(M,140,252),(R_,140,252),(R_,196,350)):
     x=masukan(w,h)
-    for n,sp in ((1,'0'),(2,'0'),(3,'1'),(3,'0'),(4,'0')):
-        s=ses(M,n,sp); [s.run(None,x) for _ in range(2)]; t=[];c=[]
+    for n,sp in ((1,'0'),(2,'0'),(3,'0')):
+        s=ses(M_,n,sp); [s.run(None,x) for _ in range(2)]; t=[];c=[]
         for _ in range(8): a=time.time();b=time.process_time(); s.run(None,x); t.append(time.time()-a); c.append(time.process_time()-b)
-        print(f'{w}x{h} utas {n} putar {sp}: {np.median(t)*1e3:.0f} ms, CPU {np.median(c)*1e3:.0f} ms',flush=True)
-s=ses(M,1,prof=True); x=masukan(140,252); [s.run(None,x) for _ in range(5)]; f=s.end_profiling(); D=collections.Counter(); N=collections.Counter()
+        print(f'{os.path.basename(M_)} {w}x{h} utas {n} putar {sp}: {np.median(t)*1e3:.0f} ms, CPU {np.median(c)*1e3:.0f} ms',flush=True)
+s=ses(R_,1,prof=True); x=masukan(140,252); [s.run(None,x) for _ in range(5)]; f=s.end_profiling(); D=collections.Counter(); N=collections.Counter()
 for e in json.load(open(f)):
     if e.get('cat')=='Node' and e['name'].endswith('kernel_time'): D[e['args']['op_name']]+=e['dur']; N[e['args']['op_name']]+=1
 T_=sum(D.values()); print([(k,f'{v/5000:.0f} ms',N[k]//5) for k,v in D.most_common(12)])

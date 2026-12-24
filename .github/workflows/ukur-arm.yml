@@ -9,5 +9,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get install -y -qq clang >/dev/null 2>&1 || true
-          pip install --break-system-packages -q onnxruntime opencv-python-headless numpy ai-edge-litert || pip install --break-system-packages -q onnxruntime opencv-python-headless numpy
+          pip install --break-system-packages -q onnxruntime==1.22.0 opencv-python-headless numpy ai-edge-litert || pip install --break-system-packages -q onnxruntime==1.22.0 opencv-python-headless numpy
           python3 uji/ukur_arm.py
