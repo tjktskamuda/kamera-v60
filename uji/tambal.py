@@ -57,10 +57,17 @@ ed('MesinGambar.kt',[
 ('p.perkecil(m.tekstur, m.matriks,','p.perkecil(ujiTeks, ujiMatriks,'),
 ('        m.pandang.matriks.copyInto(m.matriks)\n','        ujiMatriks.copyInto(m.matriks)\n'),
 ('tampilSensor, catatan(m.lensa).sapuan * 1e-9,','tampilSensor, 0.02,'),
+*([
+('        pengukurGpu.ukur(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f) } }\n',''),
+('p.ambilKecil(m.tekstur, m.matriks,','p.ambilKecil(ujiTeks, ujiMatriks,'),
+('        } else null\n        slot.waktu = ','        } else { ujiMaju(); null }\n        slot.waktu = '),
+('        val jeda = if (antreJam','        slot.gambar.gambari { ujiPelukis.gambar(ujiTeks, ujiMatriks, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0.75f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f) }\n        val jeda = if (antreJam'),
+] if 'antreSinema += slot' in open(J+'MesinGambar.kt').read() else [
 ('        slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f) }\n',''),
 ('        slot.letak = if (penstabilJalan) siapkanPenstabil()?.let { letakkan(it, a, b, dari, jam, slot.kecil) } else null\n','        slot.letak = if (penstabilJalan) siapkanPenstabil()?.let { letakkan(it, a, b, dari, jam, slot.kecil) } else { ujiMaju(); null }\n'),
 ('        s.siapkan(slot)\n',''),
 ('        val jeda = if (antreJam','        slot.gambar.gambari { ujiPelukis.gambar(ujiTeks, ujiMatriks, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0.75f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f) }\n        s.siapkan(slot)\n        val jeda = if (antreJam'),
+]),
 ])
 ed('Kamera.kt',[('Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek,','Pandangan(0.752f, 0.564f,')])
 if salin: ed('MainActivity.kt',[('tanpaSalinMati = false','tanpaSalinMati = true')])
