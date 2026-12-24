@@ -51,11 +51,11 @@ assert np.mean(salah) < 4 and np.max(salah) < 8, "blur tidak mengikuti benda"
 assert np.max(meleset) < 30 and k[1] == 1, "titik fokus lepas dari benda"
 
 # Jeruji kipas: pola berulang yang tembus pandang, kamera goyang, dan hasil model datang jauh terlambat. Petanya tidak boleh sobek.
-def jeruji(j):
+def jeruji(j, besar=1.):
     gx, gy = 7 * np.sin(j / 2.3), 5 * np.sin(j / 3.1 + 1)
     cx, cy = 84 + gx, 150 + gy
     u, v = xx - cx, yy - cy
-    r, a = np.hypot(u / 60, v / 74), np.arctan2(v, u)
+    r, a = np.hypot(u / 60 / besar, v / 74 / besar), np.arctan2(v, u)
     m = r < 1
     garis = np.clip(1.6 - np.minimum(np.abs((a * 60 / (2 * np.pi)) % 1 - .5) * r * 16, np.abs((r * 7) % 1 - .5) * 9), 0, 1) * m
     tembok = np.array([190, 165, 60.]) + 6 * np.sin((xx - gx) / 31)[..., None]
@@ -63,24 +63,37 @@ def jeruji(j):
     g[r < .22] = (45, 80, 85)
     g = np.clip(g + acak.normal(0, 4, g.shape), 0, 255)
     return np.dstack([g, np.full((T, L), 255)]).astype(np.uint8), m, np.where(m, 5., 1.5).astype(np.float32)
-lib.fokus_ulang(f)
-minta, sobek, latar = None, [], []
-for j in range(80):
-    rgba, m, d = jeruji(j)
-    keluar = np.zeros((T, L, 2), np.uint8)
-    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
-    if minta and j - minta[0] >= 9:
-        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
-        minta = None
-    if not minta:
-        lib.fokus_mulai(f)
-        minta = (j, d)
-    if j > 25:
-        k = np.abs(keluar[..., 0].astype(int) - 128)
-        sobek.append(np.mean(k[m] > 40) * 100)
-        latar.append(np.median(k[~m]))
-print(f"jeruji yang ikut dikaburkan: rata-rata {np.mean(sobek):.1f}%, terburuk {np.max(sobek):.1f}%")
-print(f"kabur temboknya: rata-rata {np.mean(latar):.0f}, terlemah {np.min(latar):.0f} dari 127")
-assert np.mean(latar) > 60 and np.min(latar) > 40, "efeknya padam, bukan petanya yang benar"
-assert np.mean(sobek) < 2 and np.max(sobek) < 6, "peta sobek pada pola berulang"
+ky, kx = np.mgrid[0:256, 0:256]
+def topeng(m, kabur):
+    """Topeng 256 x 256 dari model orang: orang sungguhan bertepi jelas, sedangkan benda yang dikira orang hanya berupa noda yang bimbang."""
+    if kabur: return np.exp(-((kx - 128) ** 2 + (ky - 250) ** 2) / 2 / 55 ** 2).astype(np.float32)
+    return np.ascontiguousarray(m[ky * T // 256, kx * L // 256] * 0.98, np.float32)
+
+for nama, orang, besar, luput in (("tanpa topeng", None, 1, ()), ("dikira orang", True, 1, ()), ("orang sungguhan", False, 1, ()), ("kecil", None, 0.4, ()),
+                                  ("model luput", None, 1, (4, 6, 7))): # hasil nomor 4, 6, dan 7 tidak melihat kipasnya sama sekali
+    lib.fokus_ulang(f)
+    minta, ke, sobek, latar, diakui = None, 0, [], [], []
+    for j in range(80):
+        rgba, m, d = jeruji(j, besar)
+        keluar = np.zeros((T, L, 2), np.uint8)
+        t = None if orang is None else topeng(m, orang)
+        lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None if t is None else P(t), 256, 0, C.c_float(0.033), P(keluar))
+        diakui.append(lib.fokus_sungguhan(f))
+        if minta and j - minta[0] >= 9:
+            lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+            minta = None
+        if not minta:
+            lib.fokus_mulai(f)
+            ke += 1
+            minta = (j, np.where(m, 1.6, d + yy / T).astype(np.float32) if ke in luput else d)
+        if j > 25:
+            k = np.abs(keluar[..., 0].astype(int) - 128)
+            dalam = m # tepi benda sekecil itu selalu meleset beberapa titik, jadi yang dinilai bagian dalamnya
+            for _ in range(4 if besar < 1 else 0): dalam = dalam & np.roll(dalam, 1, 0) & np.roll(dalam, -1, 0) & np.roll(dalam, 1, 1) & np.roll(dalam, -1, 1)
+            sobek.append(np.mean(k[dalam] > 40) * 100)
+            latar.append(np.median(k[~m]))
+    print(f"jeruji, {nama}: ikut dikaburkan rata-rata {np.mean(sobek):.1f}%, terburuk {np.max(sobek):.1f}%, kabur temboknya {np.mean(latar):.0f} (terlemah {np.min(latar):.0f}) dari 127")
+    assert np.mean(latar) > 60 and np.min(latar) > 40, "efeknya padam, bukan petanya yang benar"
+    assert np.mean(sobek) < 2 and np.max(sobek) < 6, "peta sobek pada pola berulang"
+    assert all(diakui) if orang is False else not any(diakui), "salah membedakan orang dari benda"
 print("lulus")
