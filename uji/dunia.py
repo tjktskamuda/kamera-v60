@@ -132,3 +132,7 @@ if 'sinema' in sys.argv[1]:
     ed('Sinematik.kt',[('Kanvas(1216, 2160, tingkat = 5)','Kanvas(304, 540, tingkat = 5)',1)])
     ed('Logika.kt',[('    val t = if (sinema) 2160f else','    val t = if (sinema) 540f else',1)])
     P=open(J+'Pengenal.kt').read(); import re; P,n=re.subn(r'maxOf\((?:85|100|150)f, rataDalam \* 1\.(?:35|6)f\)','maxOf(6000f, rataDalam * 1.35f)',P); assert n==1; open(J+'Pengenal.kt','w').write(P)
+    # Inti emulator setara semua; anggap inti 2 dan 3 yang cepat supaya pemindahannya ikut teruji
+    C='kamera-pro/app/src/main/cpp/prosesor.cpp'
+    if __import__("os").path.exists(C):
+        c=open(C).read(); a='prosesor_cepat("/sys/devices/system/cpu")'; assert c.count(a)==1; open(C,'w').write(c.replace(a,'0xCull'))

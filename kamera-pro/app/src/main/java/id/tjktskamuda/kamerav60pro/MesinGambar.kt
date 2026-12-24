@@ -1604,7 +1604,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private var efekKe = 0
     private var tampilSinema = 0
     private var lewatSinema = 0
-    private val rincianSinema = Rincian(70, System::nanoTime, android.os.Debug::threadCpuTimeNanos) { buku.tulis("Sinematik: $it, ${intiGambar.ambil()}") }
+    private val rincianSinema = Rincian(70, System::nanoTime, android.os.Debug::threadCpuTimeNanos) { buku.tulis("Sinematik: ${intiGambar.pada(it)}") }
     private val intiGambar = CatatanInti()
 
     private fun tampilkanSinema(s: Sinematik, slot: Sinematik.Slot) {

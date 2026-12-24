@@ -46,8 +46,8 @@ object Prosesor {
 class CatatanInti {
     private val n = IntArray(16)
     fun tandai() { n[Prosesor.kini().coerceIn(0, 15)]++ }
-    /** Misalnya "inti 4:20 7:11", lalu mulai dari nol lagi. */
-    fun ambil(): String = "inti " + n.withIndex().filter { it.value > 0 }.joinToString(" ") { "${it.index}:${it.value}" }.also { n.fill(0) }
+    /** Tambahkan ke [baris] rangkuman per detik dari [Rincian], misalnya ", inti 4:20 7:11", lalu mulai dari nol lagi. */
+    fun pada(baris: String): String = if ("rata" !in baris) baris else "$baris, inti " + n.withIndex().filter { it.value > 0 }.joinToString(" ") { "${it.index}:${it.value}" }.also { n.fill(0) }
 }
 
 /** Melaporkan lamanya pekerjaan tiap bingkai ke Android, supaya kecepatan prosesor dijaga selama utas ini masih dikejar waktu. */

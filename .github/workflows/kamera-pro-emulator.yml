@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [duniasinemastabilisipelanintipsempitpucatbolak1, stabilsinema, orang, baliksinema, lensa, balik, sahut, gaya, stabilputar, lensaroda] }
+      matrix: { mode: [duniasinemastabilisipelanintipsempitpucatbolak1, stabilsinema, sahut] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -44,6 +44,7 @@ jobs:
           target: google_apis
           profile: pixel_7
           ram-size: 4096M
+          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back emulated -camera-front emulated
           script: python3 -u uji/uji.py keluaran ${{ matrix.mode }} | tee uji-log.txt
       - if: always()

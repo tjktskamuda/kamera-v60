@@ -78,8 +78,8 @@ class Pengenal(private val ctx: Context) {
     @Volatile var catat: (String) -> Unit = {}
     private val intiAnalisis = CatatanInti()
     private val intiDalam = CatatanInti()
-    private val rincianAnalisis = Rincian(70, System::nanoTime, Debug::threadCpuTimeNanos) { catat("analisis: $it, ${intiAnalisis.ambil()}, sampai ${sampaiMs.toInt()} ms") }
-    private val rincianDalam = Rincian(700, System::nanoTime, Debug::threadCpuTimeNanos) { catat("kedalaman: $it, ${intiDalam.ambil()}") }
+    private val rincianAnalisis = Rincian(70, System::nanoTime, Debug::threadCpuTimeNanos) { catat("analisis: ${intiAnalisis.pada(it)}, sampai ${sampaiMs.toInt()} ms") }
+    private val rincianDalam = Rincian(700, System::nanoTime, Debug::threadCpuTimeNanos) { catat("kedalaman: ${intiDalam.pada(it)}") }
     /** Lamanya gambar kecil dalam perjalanan dari GPU. */
     private var sampaiMs = 0f
     private var utasDalamnya = IntArray(0)
