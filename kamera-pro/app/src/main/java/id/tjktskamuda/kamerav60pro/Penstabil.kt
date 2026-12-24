@@ -387,6 +387,10 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         slot.firstOrNull { s -> s !== terakhir && antre.none { it.first === s } }?.let { return it }
         val u = susunan ?: return null
         if (slot.size >= minOf(batas, u.tunda + 2)) return null
+        return tambahSlot(u)
+    }
+
+    private fun tambahSlot(u: SusunanStabil): Slot? {
         while (GLES30.glGetError() != 0) Unit
         val s = try { Slot(Salinan(u.lebar, u.tinggi)) } catch (e: IllegalStateException) { null }
         if (s == null || GLES30.glGetError() == GLES30.GL_OUT_OF_MEMORY) {
@@ -398,6 +402,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         slot += s
         return s
     }
+
+    /** Siapkan satu penampung lagi sebelum merekam. Membuatnya di awal rekaman menahan gambarnya. */
+    fun cicil() { val u = susunan ?: return; if (!merekam && slot.size < minOf(batas, u.tunda + 2)) tambahSlot(u) }
 
     /** Gambar kecil dari kamera untuk mengukur sisa goyangan. */
     fun perkecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer) = kanvasKecil.baca(ke) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.BITMAP) }
@@ -432,6 +439,16 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             catch (e: RejectedExecutionException) { b.bebas = true } // penstabil sudah ditutup
         }) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.LAYAR) }
         if (!terkirim) b.bebas = true
+    }
+
+    /** Seperti [ukurNanti] untuk bingkai yang baru direkam belakangan: gambar kecilnya diambil sekarang, diukur lewat [ukurBacaan]. */
+    fun ambilKecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer, selesai: (Boolean) -> Unit) =
+        kirimKecil.value.kirim(ke, selesai) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.LAYAR) }
+
+    /** Ukur sisa goyangan bingkai yang terakhir diterima dari gambar kecilnya sendiri. */
+    fun ukurBacaan(isi: ByteBuffer, cx: Float, cy: Float, selesai: () -> Unit) {
+        val id = terakhir?.id ?: return selesai()
+        try { pengukur.execute { try { IntiStabil.ukur(gerak.inti, id, isi, cx, cy) } finally { selesai() } } } catch (e: RejectedExecutionException) { selesai() }
     }
 
     fun tutup() { pengukur.shutdown(); if (kirimKecil.isInitialized()) kirimKecil.value.tutup() }

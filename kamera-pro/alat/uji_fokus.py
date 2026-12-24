@@ -49,4 +49,38 @@ for j in range(90):
 print(f"salah tajam/blur: rata-rata {np.mean(salah):.1f}%, terburuk {np.max(salah):.1f}% | titik fokus meleset paling jauh {np.max(meleset):.0f} dari lebar {L}")
 assert np.mean(salah) < 4 and np.max(salah) < 8, "blur tidak mengikuti benda"
 assert np.max(meleset) < 30 and k[1] == 1, "titik fokus lepas dari benda"
+
+# Jeruji kipas: pola berulang yang tembus pandang, kamera goyang, dan hasil model datang jauh terlambat. Petanya tidak boleh sobek.
+def jeruji(j):
+    gx, gy = 7 * np.sin(j / 2.3), 5 * np.sin(j / 3.1 + 1)
+    cx, cy = 84 + gx, 150 + gy
+    u, v = xx - cx, yy - cy
+    r, a = np.hypot(u / 60, v / 74), np.arctan2(v, u)
+    m = r < 1
+    garis = np.clip(1.6 - np.minimum(np.abs((a * 60 / (2 * np.pi)) % 1 - .5) * r * 16, np.abs((r * 7) % 1 - .5) * 9), 0, 1) * m
+    tembok = np.array([190, 165, 60.]) + 6 * np.sin((xx - gx) / 31)[..., None]
+    g = tembok * (1 - garis[..., None]) + np.array([35, 38, 45.]) * garis[..., None]
+    g[r < .22] = (45, 80, 85)
+    g = np.clip(g + acak.normal(0, 4, g.shape), 0, 255)
+    return np.dstack([g, np.full((T, L), 255)]).astype(np.uint8), m, np.where(m, 5., 1.5).astype(np.float32)
+lib.fokus_ulang(f)
+minta, sobek, latar = None, [], []
+for j in range(80):
+    rgba, m, d = jeruji(j)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 9:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta:
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    if j > 25:
+        k = np.abs(keluar[..., 0].astype(int) - 128)
+        sobek.append(np.mean(k[m] > 40) * 100)
+        latar.append(np.median(k[~m]))
+print(f"jeruji yang ikut dikaburkan: rata-rata {np.mean(sobek):.1f}%, terburuk {np.max(sobek):.1f}%")
+print(f"kabur temboknya: rata-rata {np.mean(latar):.0f}, terlemah {np.min(latar):.0f} dari 127")
+assert np.mean(latar) > 60 and np.min(latar) > 40, "efeknya padam, bukan petanya yang benar"
+assert np.mean(sobek) < 2 and np.max(sobek) < 6, "peta sobek pada pola berulang"
 print("lulus")

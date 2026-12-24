@@ -105,9 +105,11 @@ float nilai(vec2 s, vec3 c){
 """
 private const val KASAR = KEPALA + SATU + "uniform sampler2D uGambar;\n" + NILAI + """
 void main(){
-  vec2 px = 0.25/vec2(360.0, 640.0); float k = 0.0; vec3 c = vec3(0.0);
-  for (int j = -1; j <= 1; j += 2) for (int i = -1; i <= 1; i += 2) { vec2 s = vP + vec2(i, j)*px; vec3 x = textureLod(uGambar, s, 0.6).rgb; c += x; k += nilai(s, x); }
-  o = vec4(c*0.25, k*0.125 + 0.5);
+  // Titik di tepi objek memuat keduanya. Yang diambil warna bagian yang kabur saja, supaya objek yang tajam tidak menodai latarnya.
+  vec2 px = 0.25/vec2(360.0, 640.0); float k = 0.0, n = 0.0; vec3 c = vec3(0.0);
+  for (int j = -1; j <= 1; j += 2) for (int i = -1; i <= 1; i += 2) {
+    vec2 s = vP + vec2(i, j)*px; vec3 x = textureLod(uGambar, s, 0.6).rgb; float q = nilai(s, x), w = q*q + 0.002; c += x*w; k += q*w; n += w; }
+  o = vec4(c/n, k/n*0.5 + 0.5);
 }"""
 
 /** Objek blur di depan melebar ke luar siluetnya, seperti pada lensa sungguhan. */
@@ -149,15 +151,29 @@ void main(){
   c += texture(uA, vP + px).rgb + texture(uA, vP - px).rgb + texture(uA, vP + vec2(px.x, -px.y)).rgb + texture(uA, vP + vec2(-px.x, px.y)).rgb;
   o = vec4(c/16.0, 1.0);
 }"""
-private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
+/**
+ * Kaburnya membesar sedikit demi sedikit dari tepi bidang fokus, seperti pada lensa. Menumpuk gambar tajam dengan gambar yang sudah kabur
+ * terlihat sebagai bayangan di sekeliling tiap garis. Selama lingkarannya masih kecil, kaburnya dihitung langsung dari gambar penuh; begitu
+ * cukup besar untuk disimpan di gambar kecil tanpa terlihat bedanya, barulah hasil [BOKEH] yang dipakai.
+ */
+private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform sampler2D uKasar; uniform float uJari; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
     NILAI + WARNA + KELUAR + """
 void main(){
   vec2 s = vP;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   vec3 c = textureLod(uGambar, s, 0.0).rgb;
   if (uAda > 0.001) {
-    float t = max(smoothstep(0.05, 0.32, abs(nilai(s, c))), smoothstep(0.05, 0.45, texture(uDekat, s).r))*uAda;
-    c = mix(c, texture(uBlur, s).rgb, t);
+    float k = nilai(s, c), r = max((abs(k) - 0.06)*1.06, texture(uDekat, s).r)*uJari*uAda, t = smoothstep(1.4, 2.6, r); // satuan titik gambar kecil
+    if (r > 0.12 && t < 1.0) {
+      vec2 px = r/vec2(360.0, 640.0); float n = 1.0, tingkat = log2(1.0 + 1.6*r); vec3 a = c;
+      for (int i = 0; i < 12; i++) {
+        float z = 2.39996*float(i); vec2 q = s + vec2(cos(z), sin(z))*sqrt((float(i) + 0.8)/12.0)*px;
+        // Titik yang tajam bukan milik lapisan ini, jadi tidak ikut meleber
+        float w = smoothstep(0.0, 0.5, abs(texture(uKasar, q).a - 0.5)*2.0*uJari/r); a += textureLod(uGambar, q, tingkat).rgb*w; n += w;
+      }
+      c = a/n;
+    }
+    if (t > 0.0) c = mix(c, texture(uBlur, s).rgb, t);
   }
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = keluar(c, 1.0);
@@ -180,15 +196,20 @@ class Sinematik {
         var letak: Penstabil.Letak? = null
         /** Dari kamera depan. */
         var depan = false
+        /** Peta fokusnya sudah selesai, tinggal menunggu giliran tampil. */
+        var siap = false
+        /** Gambar kecil untuk penstabil: sudah terisi, dan masih ditulis atau dibaca utas lain. */
+        @Volatile var kecilAda = false
+        @Volatile var kecilSibuk = false
         val kecil: java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
     }
 
-    private val slot = List(4) { Slot() }
+    // Satu sedang tampil, sisanya menampung gambar selama analisisnya sesekali lebih lama dari jarak antar gambar
+    private val slot = List(6) { Slot() }
     var terakhir: Slot? = null
         private set
 
     private val penyalin by malas { Pelukis(false) }
-    private val baca by malas { KanvasBitmap(Inti.L, Inti.T) }
     private val identitas = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
     private val peta = IntArray(1)
     private val presisi = if (GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty().contains("GL_EXT_color_buffer_float")) GLES30.GL_RGBA32F else GLES30.GL_RGBA16F
@@ -221,7 +242,7 @@ class Sinematik {
     // Menyiapkan semuanya sekaligus membuat gambar kamera berhenti sesaat, jadi dicicil satu per bingkai.
     private val persiapan = ArrayDeque<() -> Any>().apply {
         slot.forEach { s -> add { s.gambar } }
-        addAll(listOf({ penyalin }, { baca }, { listOf(kMasuk, kRentangX, kRentang) }, { listOf(kStat, kAB, kLembut) }, { listOf(kKasar, kDekatX, kDekat, kBokeh, kRata) }))
+        addAll(listOf({ penyalin }, { listOf(kMasuk, kRentangX, kRentang) }, { listOf(kStat, kAB, kLembut) }, { listOf(kKasar, kDekatX, kDekat, kBokeh, kRata) }))
         addAll(listOf({ pMasuk }, { pRentangX }, { pRentangY }, { pStatX }, { pStatY }, { pLembut }, { pKasar }, { pDekat }, { pBokeh }, { pRata }, { pGabung }))
     }
 
@@ -255,12 +276,13 @@ class Sinematik {
     fun lupakan() { terakhir = null; mutu = 0; berat = 0; jari = 0f }
 
     /** Tempat untuk bingkai baru, atau null bila semua masih dianalisis. */
-    fun kosong(): Slot? = slot.firstOrNull { it.bebas && it !== terakhir }
+    fun kosong(): Slot? = slot.firstOrNull { it.bebas && !it.kecilSibuk && it !== terakhir }
 
-    fun siapkan(s: Slot) {
+    /** Kirim gambar kecilnya untuk dianalisis tanpa menunggu GPU. [selesai] dipanggil dari utas pembaca, urut menurut kirimannya. */
+    fun siapkan(s: Slot, kirim: KanvasKirim, selesai: (Boolean) -> Unit): Boolean {
         s.gambar.mip()
-        baca.baca(s.analisis.rgba) {
-            penyalin.gambar(s.gambar.tekstur, identitas, Arah.BITMAP, Inti.L, Inti.T, 1f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f)
+        return kirim.kirim(s.analisis.rgba, selesai) {
+            penyalin.gambar(s.gambar.tekstur, identitas, Arah.LAYAR, Inti.L, Inti.T, 1f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f)
         }
     }
 
@@ -320,6 +342,8 @@ class Sinematik {
         nilai(pGabung)
         pGabung.tekstur(4, kRata.tekstur, "uBlur")
         pGabung.tekstur(5, kDekat.tekstur, "uDekat")
+        pGabung.tekstur(6, kKasar.tekstur, "uKasar")
+        GLES30.glUniform1f(pGabung.u("uJari"), jari)
         val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
         GLES30.glUniform1f(pGabung.u("uCermin"), cermin.toFloat())

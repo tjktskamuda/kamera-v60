@@ -617,10 +617,10 @@ class KanvasBitmap(private val lebar: Int, private val tinggi: Int) {
 /** Mengukur lama kerja GPU. Diam saja bila GPU tidak mendukungnya. */
 class PengukurGpu {
     private val bisa = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
-    private val id = IntArray(12).also { if (bisa) GLES30.glGenQueries(it.size, it, 0) }
+    private val id = IntArray(20).also { if (bisa) GLES30.glGenQueries(it.size, it, 0) }
     private val jenis = IntArray(id.size) { -1 }
-    private val jumlah = FloatArray(2)
-    private val banyak = IntArray(2)
+    private val jumlah = FloatArray(4)
+    private val banyak = IntArray(4)
 
     /** Rata-rata milidetik, null bila belum terukur. */
     fun rata(j: Int): Float? = if (banyak[j] == 0) null else jumlah[j] / banyak[j]
