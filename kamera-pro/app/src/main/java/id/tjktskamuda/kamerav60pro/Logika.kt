@@ -59,9 +59,38 @@ fun zoomLokal(peran: Peran, z: Float, banding: Float = 1.44f): Float = when (per
     else -> z
 }.coerceAtLeast(1f)
 
-fun batasZoom(depan: Boolean, tersedia: Set<Peran>): ClosedFloatingPointRange<Float> =
+/** Video berhenti di 15×: di atas itu gambarnya sudah terlalu kabur untuk direkam. */
+fun batasZoom(depan: Boolean, tersedia: Set<Peran>, video: Boolean = false): ClosedFloatingPointRange<Float> =
     if (depan) 1f..5f
-    else (if (Peran.ULTRA in tersedia) ZOOM_MIN else 1f)..(if (Peran.TELE in tersedia) 30f else 10f)
+    else (if (Peran.ULTRA in tersedia) ZOOM_MIN else 1f)..(if (Peran.TELE !in tersedia) 10f else if (video) 15f else 30f)
+
+// ---- Roda zoom ----
+
+class TandaZoom(val nilai: Float, /** Panjang fokus setara 35 mm. */ val mm: Int?)
+
+/** Skala roda zoom: tiap kali zoomnya berlipat dua, rodanya berputar sejauh [DERAJAT]. */
+class SkalaZoom(val min: Float, val maks: Float, val tanda: List<TandaZoom>) {
+    /** Letak [z] terhadap puncak roda ketika zoomnya [kini]; positif = ke kanan. */
+    fun sudut(z: Float, kini: Float) = DERAJAT * (ln(z / kini) / ln(2f))
+    /** Zoom setelah roda diputar sejauh [derajat]; positif = membesar. */
+    fun geser(z: Float, derajat: Float) = (z * exp(derajat / DERAJAT * ln(2f))).coerceIn(min, maks)
+    /** Di dekat angka bulat zoomnya tepat di angka itu, supaya mudah berhenti di 1× atau 3×. */
+    fun tempel(z: Float) = tanda.firstOrNull { abs(ln(z / it.nilai)) < 0.02f }?.nilai ?: z
+    fun melewati(dari: Float, ke: Float) = tanda.any { it.nilai == ke || (it.nilai > minOf(dari, ke) && it.nilai < maxOf(dari, ke)) }
+
+    companion object { const val DERAJAT = 19.1f }
+}
+
+fun skalaZoom(batas: ClosedFloatingPointRange<Float>, mm: (Float) -> Int?): SkalaZoom {
+    val (a, b) = batas.start to batas.endInclusive
+    val angka = listOf(a, 1f, 2f, 3f, 5f) + (if (b > 15f) listOf(10f) else emptyList()) + b
+    return SkalaZoom(a, b, angka.filter { it in batas }.distinct().map { TandaZoom(it, mm(it)) })
+}
+
+fun labelRoda(z: Float): String { val r = (z * 10).roundToInt(); return if (r % 10 == 0) "${r / 10}×" else "${r / 10},${r % 10}×" }
+
+/** Angka zoom yang menyala: yang terbesar di bawah zoom sekarang. */
+fun angkaMenyala(angka: List<Float>, zoom: Float) = angka.indexOfLast { it <= zoom * 1.004f }.coerceAtLeast(0)
 
 // ---- Pergantian lensa ----
 

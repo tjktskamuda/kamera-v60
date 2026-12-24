@@ -155,7 +155,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private lateinit var barLensa: FrameLayout
     private lateinit var tFilter: TombolIkon
     private lateinit var tManual: TombolIkon
-    private lateinit var keping: LinearLayout
+    private lateinit var keping: BarisKeping
+    private lateinit var roda: RodaZoom
     private lateinit var barPanel: LinearLayout
     private lateinit var barBawah: LinearLayout
     private lateinit var barMode: LinearLayout
@@ -244,6 +245,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         gerak.nyalakan(false)
         mesin.istirahat()
         konfig = null
+        roda.tutup()
         tutupTirai()
         super.onPause()
     }
@@ -313,7 +315,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun terapkan(ringan: Boolean = false) {
         val d = daftar ?: return
         if (!tampil) return
-        zoom = zoom.coerceIn(batasZoom(depan, d.tersedia()))
+        zoom = zoom.coerceIn(batasZoom(depan, d.tersedia(), video))
         peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, d.tersedia())
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
@@ -589,16 +591,31 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         terapkan(ringan)
     }
 
-    private fun pilihLensa(p: Peran) {
+    private fun pilihZoom(z: Float) {
         lepasFokus()
-        aturZoom(p.dasar)
+        aturZoom(z)
+    }
+
+    private val pendengarRoda = object : RodaZoom.Pendengar {
+        override fun zoomKini() = zoom
+        override fun skalaKini(): SkalaZoom {
+            val d = daftar
+            fun mm(p: Peran) = d?.ambil(p)?.setara
+            return skalaZoom(batasZoom(depan, d?.tersedia().orEmpty(), video)) { z ->
+                when (z) { ZOOM_MIN -> mm(Peran.ULTRA); 1f -> mm(Peran.UTAMA); 2f -> mm(Peran.UTAMA)?.times(2); 3f -> mm(Peran.TELE); else -> null }?.roundToInt()
+            }
+        }
+        override fun putar(z: Float) = aturZoom(z, true)
+        override fun tampak(ya: Boolean) {
+            for (v in listOf(keping, tFilter, tManual, barPanel)) v.animate().alpha(if (ya) 0f else 1f).setDuration(if (ya) 90 else 180).start()
+        }
     }
 
     // ---- Gerakan di pratinjau ----
 
     override fun cubit(kali: Float) {
         val d = daftar ?: return
-        aturZoom((zoom * kali).coerceIn(batasZoom(depan, d.tersedia())), true)
+        aturZoom((zoom * kali).coerceIn(batasZoom(depan, d.tersedia(), video)), true)
     }
 
     override fun cubitSelesai() = Unit
@@ -918,6 +935,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (merekam) return
         if (rana.sibuk) { if (ujian == null) { modeNanti = baru; tandaiMode(baru) }; return }
         if (mode == baru) { tandaiMode(baru); return }
+        roda.tutup()
         sahutan.mulai("ganti mode")
         barMode.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         batalHitungan()
@@ -1144,7 +1162,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         akar.addView(barAtas)
 
         // Lensa, dengan filter dan manual di sisi ibu jari
-        keping = LinearLayout(this).apply {
+        roda = RodaZoom(this, pendengarRoda)
+        keping = BarisKeping(this, roda).apply {
             background = kotak(Warna.KEPING, 24)
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
@@ -1164,6 +1183,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             visibility = View.GONE
         }
         akar.addView(barPanel)
+        akar.addView(roda)
 
         // Bawah
         tMode = Mode.entries.map { m -> teks(14f).apply { text = m.label; gravity = Gravity.CENTER; setOnClickListener { gantiMode(m) } } }
@@ -1323,6 +1343,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (panelH > 0) taruh(barPanel, 0, dasarPanel - panelH, w, panelH)
         val kepingY = (if (panelH > 0) dasarPanel - panelH else lantai) - dp(60)
         taruh(barLensa, 0, kepingY, w, dp(52))
+        // Puncak rodanya cukup jauh di atas jari yang sedang memutarnya, dan badannya berada di belakang tombol-tombol bawah
+        val puncak = kepingY + dp(26) - (w * 0.224f).roundToInt()
+        val rodaY = maxOf(0, puncak - dp(44))
+        taruh(roda, 0, rodaY, w, h - rodaY)
+        roda.puncak = (puncak - rodaY).toFloat()
         (petunjuk.layoutParams as FrameLayout.LayoutParams).let { p ->
             if (p.topMargin != kepingY - dp(40)) petunjuk.layoutParams = p.apply { topMargin = kepingY - dp(40) }
         }
@@ -1395,30 +1420,36 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun bangunKeping() {
         keping.removeAllViews()
         val d = daftar ?: return
+        roda.tutup()
+        // 2x tidak punya lensa sendiri; dipotong dari lensa utama
         val isi = if (depan) emptyList()
-            else listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE).filter { it == Peran.UTAMA || it in d.tersedia() }
+            else listOf(Peran.ULTRA to 0.6f, Peran.UTAMA to 1f, Peran.UTAMA to 2f, Peran.TELE to 3f).filter { it.first == Peran.UTAMA || it.first in d.tersedia() }
         keping.visibility = if (isi.isEmpty()) View.GONE else View.VISIBLE
-        for (p in isi) {
+        for ((p, z) in isi) {
+            if (keping.childCount > 0) keping.addView(TitikAntara(this), lp(dp(15), dp(42)))
             keping.addView(teks(13f).apply {
-                tag = p
+                tag = z
                 gravity = Gravity.CENTER
                 fontFeatureSettings = "tnum"
-                contentDescription = "Lensa ${p.nama}, ${p.label} kali"
+                contentDescription = if (z == p.dasar) "Lensa ${p.nama}, ${p.label} kali" else "Zoom ${labelRoda(z).dropLast(1)} kali"
                 rotation = -sudutHp.toFloat()
-                setOnClickListener { pilihLensa(p) }
+                setOnClickListener { pilihZoom(z) }
                 setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) d.ambil(p)?.let { kamera.hampirDipilih(it.id) }; false }
-            }, lp(dp(46), dp(42)))
+            }, lp(dp(42), dp(42)))
         }
         segarkanKeping()
     }
 
     private fun segarkanKeping() {
-        for (i in 0 until keping.childCount) {
-            val t = keping.getChildAt(i) as TextView
-            val p = t.tag as Peran
-            t.text = if (p == peran) labelZoom(zoom) else p.label
-            t.setTextColor(if (p == peran) Color.BLACK else Warna.PUTIH)
-            if ((p == peran) != (t.background != null)) t.background = if (p == peran) kotak(Warna.PUTIH, 21) else null
+        val angka = (0 until keping.childCount).mapNotNull { keping.getChildAt(it) as? TextView }
+        val nyala = angkaMenyala(angka.map { it.tag as Float }, zoom)
+        for ((i, t) in angka.withIndex()) {
+            val ya = i == nyala
+            val tulisan = if (ya) labelZoom(zoom) else labelRoda(t.tag as Float).dropLast(1)
+            if (t.text.toString() != tulisan) t.text = tulisan
+            t.setTextColor(if (ya) Warna.AMBER else Warna.PUTIH)
+            if (ya != (t.background != null)) t.background = if (ya) kotak(0x8C000000.toInt(), 21) else null
+            t.isSelected = ya
         }
     }
 

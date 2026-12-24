@@ -669,4 +669,35 @@ class LogikaTest {
         assertEquals(0, baris.first()); assertEquals(255, baris.last())
         assertTrue(baris.zipWithNext().all { (a, b) -> b >= a && b - a < 60 })
     }
+
+    private val semuaLensa = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
+
+    @Test fun rodaZoomMelipatDuaTiapDerajatnya() {
+        assertEquals(0.6f..15f, batasZoom(false, semuaLensa, true)); assertEquals(0.6f..30f, batasZoom(false, semuaLensa)); assertEquals(1f..5f, batasZoom(true, semuaLensa, true))
+        val s = skalaZoom(batasZoom(false, semuaLensa, true)) { if (it == 1f) 23 else null }
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f, 15f), s.tanda.map { it.nilai }); assertEquals(23, s.tanda[1].mm)
+        assertEquals(19.1f, s.sudut(2f, 1f), 0.01f); assertEquals(-14.1f, s.sudut(0.6f, 1f), 0.1f)
+        assertEquals(2f, s.geser(1f, 19.1f), 0.001f); assertEquals(1f, s.geser(2f, -19.1f), 0.001f)
+        assertEquals(15f, s.geser(12f, 90f), 0f); assertEquals(0.6f, s.geser(1f, -90f), 0f)
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f), skalaZoom(0.6f..30f) { null }.tanda.map { it.nilai })
+        assertEquals(listOf(1f, 2f, 3f, 5f), skalaZoom(1f..5f) { null }.tanda.map { it.nilai })
+    }
+
+    @Test fun rodaZoomBerhentiTepatDiAngkaBulatTetapiTidakTersangkut() {
+        val s = skalaZoom(0.6f..15f) { null }
+        assertEquals(3f, s.tempel(3.04f), 0f); assertEquals(1f, s.tempel(0.985f), 0f); assertEquals(3.2f, s.tempel(3.2f), 0f)
+        // Digeser pelan dari 0,6 sampai 15: zoomnya tidak pernah mundur, dan melewati semua angka
+        var mentah = 0.6f; var lalu = 0.6f; var dilewati = 0
+        repeat(1000) {
+            mentah = s.geser(mentah, 0.1f)
+            val z = s.tempel(mentah)
+            assertTrue(z >= lalu)
+            if (z != lalu && s.melewati(lalu, z)) dilewati++
+            lalu = z
+        }
+        assertEquals(15f, lalu, 0f); assertTrue(dilewati >= 5)
+        assertEquals("10,3×", labelRoda(10.34f)); assertEquals("15×", labelRoda(15f)); assertEquals("0,6×", labelRoda(0.6f))
+        val angka = listOf(0.6f, 1f, 2f, 3f)
+        assertEquals(listOf(0, 0, 1, 1, 2, 3, 3), listOf(0.6f, 0.9f, 1f, 1.9f, 2f, 3f, 12f).map { angkaMenyala(angka, it) })
+    }
 }
