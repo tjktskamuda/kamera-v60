@@ -177,6 +177,7 @@ class Pengenal(private val ctx: Context) {
     fun ulang() {
         h.post {
             generasi++
+            orangLalu = bingkaiKe - CARI_ORANG // langsung dicari
             hasilDalam = null
             if (inti != 0L) Inti.ulang(inti)
             keadaan = Keadaan(false, false, false, 0.5f, 0.5f)
