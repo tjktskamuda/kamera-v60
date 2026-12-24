@@ -61,7 +61,7 @@ if stabil:
      ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
      ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),
      ('        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n','        GLES30.glUniform2f(pengecil.u("uPotong"), potongX, potongY)\n        ujiPasang(pengecil, Uji.d)\n',1),
-     (*(('/** Menggambar bingkai yang masih di buffer kameranya.','XX/** Menggambar bingkai yang masih di buffer kameranya.') if 'class PelukisStabil' in open(J+'Penstabil.kt').read() else ('    private fun lukisKecil(','XX    private fun lukisKecil(')),1),
+     (*(('/** Menggambar bingkai yang masih di buffer kameranya','XX/** Menggambar bingkai yang masih di buffer kameranya') if 'class PelukisStabil' in open(J+'Penstabil.kt').read() else ('    private fun lukisKecil(','XX    private fun lukisKecil(')),1),
      ('XX','private fun ujiPasang(p: Program, d: FloatArray) { GLES30.glUniform4f(p.u("uDunia"), d[0], d[1], d[2], d[3]); GLES30.glUniform1f(p.u("uTerangi"), d[4]); GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(p.u("uPola"), 7) }\n',1),
      ('        // Jam sensor seharusnya','        if (true) return\n        // Jam sensor seharusnya',1),
      (' }; Thread.sleep(3)','; if (nyala) { IntiStabil.giroskop(inti, n, (AMPY * 2 * Math.PI * 0.8 * kotlin.math.cos(2 * Math.PI * 0.8 * t + 1)).toFloat(), (AMPX * 2 * Math.PI * 0.55 * kotlin.math.cos(2 * Math.PI * 0.55 * t)).toFloat(), 0f); IntiStabil.percepatan(inti, n, 0f, 9.81f, 0f) } }; Thread.sleep(3)',1)])

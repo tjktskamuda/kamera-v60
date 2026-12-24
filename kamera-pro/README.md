@@ -65,7 +65,7 @@ Gambar kamera diambil di **utas tersendiri** (`Penampung` di `Tangkapan.kt`, `An
 
 Gambar yang tetap dilewatkan kamera **diisi**: dibuatkan gantinya dari gambar terdekat, dilihat dari arah kamera khayal dan zoom pada saat yang hilang itu (`isi` di `MesinGambar.kt`). Tiap bingkai rekaman mendapat tempat berjarak rata (`Irama` di `Logika.kt`), juga saat lensa berganti. Gerakan kamera jadi tetap mengalir, tetapi benda yang bergerak sendiri tetap maju dua langkah sekaligus. Jumlah yang hilang dan yang diisi ditulis di bagian bawah Pengaturan. Isian ini dimatikan selama Uji kelancaran.
 
-Video digambar di **utas perekam** dengan konteks GPU sendiri (`Rekam.kt`). Perekam kadang menahan penggambarnya ratusan milidetik, terutama saat lensa lain dibuka. Dulu yang tertahan adalah utas gambar, sehingga layar ikut berhenti dan antrean kamera penuh. Bingkai kameranya baru dikembalikan setelah GPU selesai membacanya. Bingkai Sinematik dan pertukaran kamera depan-belakang tetap digambar di utas gambar.
+Video digambar di **utas perekam** dengan konteks GPU sendiri (`Rekam.kt`). Perekam kadang menahan penggambarnya ratusan milidetik, terutama saat lensa lain dibuka. Dulu yang tertahan adalah utas gambar, sehingga layar ikut berhenti dan antrean kamera penuh. Bingkai kameranya baru dikembalikan setelah GPU selesai membacanya. Bingkai Sinematik yang distabilkan ikut lewat utas ini sejak 5.5. Yang masih digambar di utas gambar hanya pertukaran kamera depan-belakang dan Sinematik dengan penstabil mati.
 
 **Layar** digambar mengikuti detak layar, bukan mengikuti datangnya gambar kamera (`detakLayar` di `MesinGambar.kt`). Selama zoom bergerak, zoomnya dihitung untuk saat itu juga, paling banyak 60 kali per detik, dan turun ke 30 kali selama perekam tertinggal. Isi gambarnya tetap berganti 30 kali per detik. Seberapa rata zoom di layar ditulis di catatan rekaman: "zoom di layar: N gambar/detik, jeda terlama X ms".
 
@@ -107,12 +107,20 @@ Berjalan pada 1080p 30 fps di semua lensa, seluruhnya di HP.
 
 1. Tiap bingkai diperkecil menjadi 168 x 308 untuk dianalisis, sementara versi 1080p-nya ditahan.
 2. Model kedalaman (Depth Anything V2 Small) mengukur jarak orang, hewan, dan benda. Hasilnya datang beberapa kali per detik.
-3. Model orang (MediaPipe) memberi siluet orang pada setiap bingkai.
+3. Model orang (MediaPipe) memberi siluet orang. Selama tidak ada orang, atau bila bingkai lain sudah mengantre, siluetnya tidak dihitung ulang tiap bingkai melainkan digeser.
 4. `cpp/fokus.cpp` melacak gerakan gambar dan menggeser peta kedalaman mengikutinya, mengikuti titik fokus, dan menjaga satu objek tetap tajam seutuhnya.
 5. `Sinematik.kt` menghaluskan tepi sampai ke helai rambut dan bulu dengan penapis terpandu berbobot, lalu membuat bokeh yang makin kuat sesuai jarak.
 6. Bingkai yang ditahan baru ditampilkan dan direkam bersama petanya sendiri, sehingga blur tidak tertinggal dari gerakan.
 
-Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis. Angkanya terlihat di bagian bawah Pengaturan saat mode Sinematik terbuka.
+Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis, dan dinaikkan lagi bila muat (`ukuranKedalaman` di `Logika.kt`). Angkanya terlihat di bagian bawah Pengaturan saat mode Sinematik terbuka.
+
+**Tidak ada yang menunggu GPU.** Sampai 5.4 utas gambar membaca dua gambar kecil per bingkai sambil menunggu GPU, dan ikut tertahan perekam. Tempat bingkainya lalu habis dan bingkai berikutnya dibuang tanpa tercatat: dalam satu rekaman di V60, dari 1.078 gambar kamera hanya 850 yang sampai ke video. Sekarang gambar kecilnya dikirim lewat `KanvasKirim`, bingkainya antre menurut urutan datang (`antreSinema` di `MesinGambar.kt`), dan rekamannya digambar utas perekam. Yang tetap terlewat dihitung dan ditulis di catatan rekaman: "Sinematik N jadi M dilewati".
+
+**Peta yang tidak sobek.** Pada pola berulang seperti jeruji kipas, sebuah blok mudah tertukar dengan blok di sebelahnya. Karena itu `ikutKamera` di `fokus.cpp` lebih dulu mencari gerakan kamera dari seluruh gambar (geser, besar, putar), dan sebuah blok baru boleh bergerak sendiri bila buktinya kuat dan tetangganya sependapat. Bila HP diayun sekeras itu sampai gambarnya tidak bisa dicocokkan lagi, efeknya mengendur sebentar sampai ada peta baru (`nilaiGerakan`).
+
+**Tanpa gambar ganda.** Dulu daerah peralihan adalah campuran gambar tajam dan gambar yang sudah kabur, sehingga tepi benda terlihat berbayang. Sekarang kaburnya sendiri yang membesar sedikit demi sedikit (`GABUNG` di `Sinematik.kt`), dan warna benda yang tajam tidak ikut dihitung saat latar dikaburkan (`KASAR`).
+
+Uji: `python3 alat/uji_fokus.py`.
 
 ## Isi kode
 
