@@ -97,7 +97,7 @@ elif MODE.startswith('lensaroda'):
         s(f'input swipe {x} {y} {x+dx} {y+30} {ms}'); foto(n); time.sleep(3)
     foto('01-diam'); tap(d); time.sleep(3); foto('02-dua'); tap(a); time.sleep(3); pegang('03-kecil',250); pegang('04-tele',-420); foto('05-hilang'); pegang('06-besar',-420); pegang('07-besar',-420); tap(a); time.sleep(3)
     ketuk('Video',7); a=cari('Lensa Utama'); x,y=(a[0]+a[2])//2,(a[1]+a[3])//2; pegang('08-video',-300); rekamlayar('09-putar',lambda:(s(f'input swipe {x} {y} {x-300} {y} 2500'),s(f'input swipe {x-300} {y+200} {x+400} {y+200} 2500')),10)
-    rana(4); pegang('10-rekam',-300,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); pegang('13-panel-roda',-200); foto('14-panel-kembali')
+    rana(4); pegang('10-rekam',-300,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2; pegang('13-panel-roda',-200); foto('14-panel-kembali'); s('input keyevent 4'); time.sleep(1); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2
     s(f'input swipe {x} {y} {x} {y} 700'); foto('15-tahan'); s('input keyevent 3'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('16-kembali')
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
