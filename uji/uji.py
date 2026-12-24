@@ -191,6 +191,7 @@ elif MODE.startswith('mulai'):
         ketuk('Video',3); g=hitam(); print('   video','HITAM' if g else 'baik')
 else: # macet: lensa telefoto terbuka tetapi tidak mengirim gambar
     ketuk('Lensa Telefoto',2); foto('95-macet'); time.sleep(4); foto('96-pulih'); time.sleep(3); foto('97-pulih'); print([n.get('text') for n in pohon().iter('node') if n.get('text')][:12])
+time.sleep(20) # berkas terakhir mungkin masih ditulis
 L=s('ls "/sdcard/DCIM/Kamera V60"').split('\n')
 os.makedirs(f'{O}/media',exist_ok=True); sh('pull','/sdcard/DCIM/Kamera V60/.',f'{O}/media',t=200); print(L)
 log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|UjiGerak|hilang |diminta|HP |utas gambar|L[0-9] |kamerav60pro|FATAL|ANR in|MediaRecorder|MPEG4Writer',l))[-300000:])
