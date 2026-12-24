@@ -1658,7 +1658,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val g = m.letak
             var x = g.x
             var y = g.y
-            if (m === a && !penstabilJalan && !m.pandang.depan && (calon != null || baru?.menyatu == true)) {
+            // Dengan penstabil, gambar yang sendirian sudah ditempatkan menurut waktunya; hanya selama dilebur ia harus menyusul lensa berikutnya
+            if (m === a && !m.pandang.depan && if (penstabilJalan) b != null else calon != null || baru?.menyatu == true) {
                 // Lensa sedang berganti dan kamera lama mungkin sudah berhenti: geser gambar terakhirnya mengikuti gerakan HP
                 val awal = m.waktu + tengahBaca(m)
                 val (gx, gy) = geseran(m, awal, if (b != null) b.waktu + tengahBaca(b) else maxOf(awal, SystemClock.elapsedRealtimeNanos() - m.perjalanan + tengahBaca(m)))
