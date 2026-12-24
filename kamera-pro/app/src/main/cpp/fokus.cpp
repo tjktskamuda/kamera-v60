@@ -52,16 +52,17 @@ struct Abu {
     }
 };
 
-/** Jumlah selisih [n] baris selebar S (6 atau 8) titik. Ini bagian tersibuk seluruh analisis, jadi delapan titik dikerjakan sekaligus. */
+/** Jumlah selisih [n] baris selebar S titik, paling lebar 8. Ini bagian tersibuk seluruh analisis, jadi delapan titik dikerjakan sekaligus. */
 template <int S> inline int selisihBaris(const uint8_t* p, const uint8_t* q, int sp, int sq, int n) {
-    static_assert(S == 6 || S == 8);
+    static_assert(S >= 1 && S <= 8);
+    [[maybe_unused]] constexpr uint64_t topeng = ~0ull >> (64 - 8 * S);
 #if defined(__aarch64__)
-    const uint8x8_t pakai = vcreate_u8(S == 6 ? 0x0000FFFFFFFFFFFFull : ~0ull);
+    const uint8x8_t pakai = vcreate_u8(topeng);
     uint16x8_t r = vdupq_n_u16(0);
     for (int j = 0; j < n; j++, p += sp, q += sq) r = vabal_u8(r, vand_u8(vld1_u8(p), pakai), vand_u8(vld1_u8(q), pakai));
     return vaddvq_u16(r);
 #elif defined(__SSE2__)
-    const __m128i pakai = S == 6 ? _mm_set_epi32(0, 0, 0x0000FFFF, -1) : _mm_set_epi32(0, 0, -1, -1);
+    const __m128i pakai = _mm_set_epi64x(0, (long long) topeng);
     __m128i r = _mm_setzero_si128();
     for (int j = 0; j < n; j++, p += sp, q += sq)
         r = _mm_add_epi32(r, _mm_sad_epu8(_mm_and_si128(_mm_loadl_epi64((const __m128i*) p), pakai), _mm_and_si128(_mm_loadl_epi64((const __m128i*) q), pakai)));
@@ -79,6 +80,7 @@ template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, in
 
 /** Seperti [selisih], tetapi berhenti di tengah jalan begitu jelas tidak akan lebih kecil dari [batas]. */
 template <int S> inline int selisih(const Abu& a, const Abu& b, int x, int y, int dx, int dy, int batas) {
+    static_assert(S % 2 == 0);
     const int s = selisihBaris<S>(a.titik(x, y), b.titik(x + dx, y + dy), a.s, b.s, S / 2);
     return s >= batas ? s : s + selisihBaris<S>(a.titik(x, y + S / 2), b.titik(x + dx, y + dy + S / 2), a.s, b.s, S / 2);
 }
