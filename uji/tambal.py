@@ -11,6 +11,9 @@ def semua(p,ps):
     for a,b,n in ps:
         assert s.count(a)==n,(p,s.count(a),a[:90]); s=s.replace(a,b)
     open(J+p,'w').write(s)
+if 'class PetaWarna' in open(J+'Gl.kt').read():
+    s=open(J+'Gl.kt').read(); i=s.index('private const val PETA = '); j=s.index('private const val VERTEX_PETA',i); b=s[i:j]; assert b.count('samplerExternalOES')==1
+    s=s[:i]+b.replace('#extension GL_OES_EGL_image_external_essl3 : require\n','').replace('samplerExternalOES','sampler2D')+s[j:]; a='program.tekstur(0, tekstur, "uGambar", GLES11Ext.GL_TEXTURE_EXTERNAL_OES)'; assert s.count(a)==1; open(J+'Gl.kt','w').write(s.replace(a,'program.tekstur(0, tekstur, "uGambar")'))
 semua('Penstabil.kt',[
 ('#extension GL_OES_EGL_image_external_essl3 : require\n','',2),('uniform samplerExternalOES uGambar;','uniform sampler2D uGambar;',2),
 ('"uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)','"uGambar")',2),

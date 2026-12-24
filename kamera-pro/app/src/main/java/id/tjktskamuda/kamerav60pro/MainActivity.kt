@@ -28,7 +28,9 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.HapticFeedbackConstants
 import android.view.OrientationEventListener
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -54,6 +56,9 @@ import kotlin.math.roundToInt
 /** Tingkat susunan video: lensa ini menolak aliran yang ditandai untuk perekam. */
 private const val TANPA_TANDA = 4
 
+/** Lebar salinan gambar layar untuk tirai. */
+private const val TIRAI_L = 72
+
 class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, SurfaceHolder.Callback {
 
     private enum class Mode(val label: String) { FOTO("Foto"), VIDEO("Video"), SINEMATIK("Sinematik") }
@@ -68,6 +73,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private val galeri by lazy { Galeri(applicationContext) }
     private val suara by lazy { MediaActionSound() }
     private val pengenal by lazy { Pengenal(applicationContext) }
+    private val sahutan = Sahutan(SystemClock::elapsedRealtime) { Log.i("KameraPro", "Sahutan $it") }
     private val buku by lazy {
         object : BukuWarna {
             override fun baca(kunci: String) = simpanan.getString(kunci, null)
@@ -142,7 +148,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private lateinit var akar: FrameLayout
     private lateinit var layar: SurfaceView
-    private lateinit var tirai: View
+    private lateinit var tirai: ImageView
     private lateinit var sentuhan: LapisanSentuh
     private lateinit var barAtas: LinearLayout
     private lateinit var tKilat: TombolIkon
@@ -174,6 +180,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sahutan.mulai("buka aplikasi")
+        // Daftar lensa dibaca sementara tampilannya disusun
+        if (punyaIzin(Manifest.permission.CAMERA)) bacaLensa()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
@@ -236,8 +245,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         gerak.nyalakan(false)
         mesin.istirahat()
         konfig = null
-        tirai.animate().cancel()
-        tirai.alpha = 1f
+        tutupTirai()
         super.onPause()
     }
 
@@ -262,21 +270,34 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         percobaan = 0
         val ada = daftar
         if (ada != null) { ada.pulihkan(); terapkan(); return }
+        bacaLensa()
+    }
+
+    private var membacaLensa = false
+    /** Kameranya langsung dibuka begitu daftar lensanya ada. Mencari foto terakhir bisa lama, jadi dikerjakan sesudahnya. */
+    private fun bacaLensa() {
+        if (membacaLensa) return
+        membacaLensa = true
         kerja.execute {
             val d = try { DaftarLensa(getSystemService(CameraManager::class.java)) } catch (e: Exception) {
                 Log.e("KameraPro", "Membaca lensa", e); null
             }
-            galeri.buangSisa()
-            val akhir = galeri.terakhir()
-            val kecil = akhir?.let { galeri.gambarKecil(it) }
             ui.post {
+                membacaLensa = false
                 if (isDestroyed) return@post
                 if (d == null) { beriPesan("Kamera tidak terbaca. Buka ulang aplikasinya."); return@post }
                 daftar = d
-                if (akhir != null && mediaTerakhir == null) { mediaTerakhir = akhir; pasangGambarKecil(kecil) }
+                sahutan.sampai("buka aplikasi", "daftar lensa", false)
                 bangunKeping()
                 terapkan()
             }
+            val mula = SystemClock.elapsedRealtime()
+            for (b in intArrayOf(MediaActionSound.SHUTTER_CLICK, MediaActionSound.START_VIDEO_RECORDING, MediaActionSound.STOP_VIDEO_RECORDING)) suara.load(b)
+            galeri.buangSisa()
+            val akhir = galeri.terakhir()
+            val kecil = akhir?.let { galeri.gambarKecil(it) }
+            Log.i("KameraPro", "Bunyi dan galeri disiapkan ${SystemClock.elapsedRealtime() - mula} ms")
+            diUi { if (akhir != null && mediaTerakhir == null) { mediaTerakhir = akhir; pasangGambarKecil(kecil) } }
         }
     }
 
@@ -473,7 +494,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         bertukar = false
         if (!tampil) return
         percobaan = 0
-        tirai.animate().alpha(0f).setDuration(160).start()
+        tiraiKe++ // salinan yang belum jadi tidak dipakai lagi
+        for (n in listOf("buka aplikasi", "ganti mode", "ganti kamera")) sahutan.sampai(n, "gambar pertama")
+        tirai.animate().alpha(0f).setDuration(140).start()
         ui.removeCallbacks(contohBerkala)
         if (panel == Panel.FILTER && !tabGaya) ui.post(contohBerkala)
     }
@@ -642,7 +665,23 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     // ---- Foto ----
 
+    /** Jepretan dan mode yang diminta selagi aplikasi masih sibuk. Dikerjakan begitu selesai, bukan diabaikan. */
+    private var fotoNanti = false
+    private var modeNanti: Mode? = null
+
+    /** Pekerjaan sebelumnya selesai: tombolnya bisa dipakai lagi. */
+    private fun luang() {
+        rana.sibuk = false
+        val m = modeNanti
+        val f = fotoNanti
+        modeNanti = null
+        fotoNanti = false
+        if (!tampil || merekam) return
+        if (m != null) gantiMode(m) else if (f && !video) jepret()
+    }
+
     private fun tekanRana() {
+        rana.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         when {
             lembar.visibility == View.VISIBLE || layarIzin.visibility == View.VISIBLE -> Unit
             merekam -> berhentiRekam()
@@ -671,16 +710,19 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     private fun jepret() {
         val l = konfig?.lensa ?: return
-        if (rana.sibuk) return
+        if (rana.sibuk) { fotoNanti = true; return }
         rana.sibuk = true
+        sahutan.mulai("jepret")
         opsiFoto = Galeri.OpsiFoto(filterPakai, kuatPakai, rasio.nilai.takeIf { rasio != Rasio.EMPAT_TIGA },
             l.depan && cermin, sudutHp % 180 != 0)
         kamera.ambilFoto(putarFoto(l.sudutSensor, sudutHp, l.depan), kilat)
     }
 
     override fun rana() = diUi {
+        sahutan.sampai("jepret", "rana", false)
         if (bunyi) suara.play(MediaActionSound.SHUTTER_CLICK)
         tirai.animate().cancel()
+        tirai.setImageDrawable(null)
         tirai.alpha = 0.85f
         tirai.animate().alpha(0f).setDuration(140).start()
     }
@@ -688,7 +730,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     override fun foto(jpeg: ByteArray) {
         val o = opsiFoto ?: return
         if (!kamera.fotoBerkilat) o.koreksi = mesin.koreksiKini
-        diUi { rana.sibuk = false }
+        diUi { sahutan.sampai("jepret", "foto jadi"); luang() }
         if (kerja.isShutdown) return
         kerja.execute {
             val u = galeri.simpanFoto(jpeg, o)
@@ -698,7 +740,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     override fun fotoGagal() = diUi {
-        if (rana.sibuk) { rana.sibuk = false; if (tampil) beriPesan("Foto gagal diambil. Coba lagi.") }
+        sahutan.batal("jepret")
+        fotoNanti = false
+        if (rana.sibuk) { luang(); if (tampil) beriPesan("Foto gagal diambil. Coba lagi.") }
     }
 
     // ---- Video ----
@@ -713,6 +757,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val balikDepan = if (cermin) 0 else sumbuCermin(sudutHp)
         val h265 = hevc
         pemanas?.cukup = true
+        sahutan.mulai("mulai merekam")
         if (bunyi) suara.play(MediaActionSound.START_VIDEO_RECORDING)
         lencanaRekam.text = labelDurasi(0)
         merekam = true
@@ -739,7 +784,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     ?: coba(Perekam(applicationContext, galeri, p, h265, adaSuara, putar) { diUi { if (merekam) berhentiRekam() } })
                 mesin.buku.tulis(if (siap == null) "perekam mulai" else "perekam mulai, ${if (disiapkan) "sudah siaga" else "baru disiapkan"} ($catatanSiaga)")
                 diUi {
-                    rana.sibuk = false
+                    sahutan.sampai("mulai merekam", "berjalan")
+                    if (merekam) luang() // kalau sudah dihentikan lagi, tombolnya menunggu sampai videonya tersimpan
                     mulaiRekam = SystemClock.elapsedRealtime()
                     if (merekam) detak.run()
                     if (!adaSuara) beriPesan("Izin mikrofon belum diberikan, jadi video tanpa suara.")
@@ -747,9 +793,9 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             } catch (e: Exception) {
                 Log.e("KameraPro", "Mulai merekam", e)
                 diUi {
-                    rana.sibuk = false
                     merekam = false
                     rekaman = null
+                    luang()
                     beriPesan("Perekaman gagal dimulai. Coba resolusi lain.")
                     segarkan()
                 }
@@ -834,6 +880,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         rekaman = null
         ui.removeCallbacks(detak)
         rana.sibuk = true
+        sahutan.mulai("berhenti merekam")
         val k = konfig
         kerjaRekam.execute {
             mesin.lepasPerekam()
@@ -841,16 +888,21 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val u = perekam?.selesai()
             val ada = perekam != null
             perekam = null
-            val kecil = u?.let { galeri.gambarKecil(it) }
-            u?.let { galeri.periksaVideo(it, laju) }?.let { Log.i("KameraPro", it); mesin.buku.susulan(it) }
             diUi {
-                rana.sibuk = false
+                sahutan.sampai("berhenti merekam", "siap lagi")
                 if (bunyi && tampil) suara.play(MediaActionSound.STOP_VIDEO_RECORDING)
-                if (u != null) { mediaTerakhir = u; pasangGambarKecil(kecil) }
+                if (u != null) mediaTerakhir = u
                 else if (ada && tampil) beriPesan("Video terlalu pendek, jadi tidak disimpan.")
                 nilaiRekaman(k, hasil)
                 jadwalkanSiaga()
+                luang()
             }
+            // Videonya sudah tersimpan. Gambar kecil dan pemeriksaannya makin lama untuk video yang panjang, jadi tombolnya tidak ikut menunggu
+            if (u != null) try { kerja.execute {
+                val kecil = galeri.gambarKecil(u)
+                diUi { if (mediaTerakhir == u) pasangGambarKecil(kecil) }
+                galeri.periksaVideo(u, laju)?.let { Log.i("KameraPro", it); mesin.buku.susulan(it) }
+            } } catch (e: java.util.concurrent.RejectedExecutionException) { Log.w("KameraPro", "Aplikasi sudah ditutup") }
         }
         sesuaikanArah()
         if (tampil) terapkan() else segarkan()
@@ -859,7 +911,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     // ---- Tombol ----
 
     private fun gantiMode(baru: Mode) {
-        if (mode == baru || merekam || rana.sibuk) return
+        if (merekam) return
+        if (rana.sibuk) { if (ujian == null) { modeNanti = baru; tandaiMode(baru) }; return }
+        if (mode == baru) { tandaiMode(baru); return }
+        sahutan.mulai("ganti mode")
+        barMode.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         batalHitungan()
         lepasFokus()
         mode = baru
@@ -890,6 +946,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun tukarKamera() {
+        sahutan.mulai("ganti kamera")
         lepasFokus()
         depan = !depan
         sentuhan.lacak(-1f, -1f)
@@ -905,9 +962,33 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (panel == Panel.MANUAL) bangunManual()
     }
 
+    private var tiraiKe = 0
+    /**
+     * Selagi kameranya disusun ulang, layar memperlihatkan gambar terakhir yang memburam, bukan hitam. Salinannya jadi dalam beberapa
+     * milidetik; bila tidak jadi-jadi, tirainya tetap turun tanpa gambar.
+     */
     private fun tutupTirai() {
         tirai.animate().cancel()
-        tirai.alpha = 1f
+        if (tirai.alpha > 0.5f) { tirai.alpha = 1f; return } // belum sempat terbuka: gambarnya masih yang tadi
+        val ke = ++tiraiKe
+        fun turunkan(b: Bitmap?) {
+            if (ke != tiraiKe || isDestroyed) return
+            tiraiKe++
+            tirai.setImageBitmap(b)
+            tirai.alpha = 1f
+        }
+        val b = Bitmap.createBitmap(TIRAI_L, TIRAI_L * 16 / 9, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(layar, b, { hasil ->
+                turunkan(if (hasil != PixelCopy.SUCCESS) null else b.also {
+                    val p = IntArray(it.width * it.height)
+                    it.getPixels(p, 0, it.width, 0, 0, it.width, it.height)
+                    buramkan(p, it.width, it.height, 3)
+                    it.setPixels(p, 0, it.width, 0, 0, it.width, it.height)
+                })
+            }, ui)
+            ui.postDelayed({ turunkan(null) }, 120)
+        } catch (e: IllegalArgumentException) { turunkan(null) } // permukaannya sedang dibuat ulang
     }
 
     private fun gantiKilat() {
@@ -1045,7 +1126,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun bangun() {
         akar = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         layar = SurfaceView(this).apply { holder.addCallback(this@MainActivity) }
-        tirai = View(this).apply { setBackgroundColor(Color.BLACK) }
+        tirai = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.FIT_XY }
         sentuhan = LapisanSentuh(this, this).apply { garis = this@MainActivity.garis }
         akar.addView(layar)
         akar.addView(tirai)
@@ -1302,13 +1383,17 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         rana.merekam = merekam
         barMode.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
         tGaleri.visibility = if (merekam) View.INVISIBLE else View.VISIBLE
+        tandaiMode(modeNanti ?: mode)
+        segarkanKeping()
+        aturTata()
+    }
+
+    private fun tandaiMode(m: Mode) {
         for ((i, t) in tMode.withIndex()) {
-            val pilih = i == mode.ordinal
+            val pilih = i == m.ordinal
             t.setTextColor(if (pilih) Warna.AMBER else Warna.PUTIH)
             t.isSelected = pilih
         }
-        segarkanKeping()
-        aturTata()
     }
 
     // ---- Keping lensa ----
@@ -1817,7 +1902,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     /** Hanya angka-angka tentang kamera dan waktu; tidak ada gambar atau suara di dalamnya. */
     private fun catatanRekaman() = "Kamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (hevc) "H.265" else "H.264"}\n" +
         (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanDerau}, fps ${it.rentangFps.joinToString(" ") { r -> "${r.lower}-${r.upper}" }}\n" } ?: "") +
-        (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi()
+        (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi() + "\n\nKecepatan menyahut\n" + sahutan.isi()
 
     private fun isiLembar(isi: View) {
         lembar.removeAllViews()

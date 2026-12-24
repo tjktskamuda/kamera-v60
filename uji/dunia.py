@@ -18,8 +18,11 @@ POLA='''object Uji { var d = FloatArray(5); var pola = 0
         for (i in 0 until 5200) { val g = 45 + r.nextInt(160); p.color = android.graphics.Color.rgb((g + r.nextInt(40) - 20).coerceIn(0, 255), g, (g + r.nextInt(40) - 20).coerceIn(0, 255)); val j = if (i < 900) 40f + r.nextInt(70) else if (i < 2600) 14f + r.nextInt(22) else 5f + r.nextInt(8); c.drawCircle(r.nextFloat() * 2048, r.nextFloat() * 2048, j, p) }
         pola = teksturBitmap(b); return pola } }
 '''
-ed('Gl.kt',[('  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','  vec3 c = """ + (if (kamera) "dunia(s)" else "texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb") + """;\n',1),
- ('uniform vec3 uKoreksi;\\n" + WARNA + KELUAR + """\nvoid main(){\n','uniform vec3 uKoreksi;\\n" + (if (kamera) DUNIA else "") + WARNA + KELUAR + """\nvoid main(){\n',1),
+PETA='class PetaWarna' in open(J+'Gl.kt').read()
+if PETA: ed('MesinGambar.kt',[('    private fun derauPada(lensa: String, waktu: Long): Float {\n','    private fun derauPada(lensa: String, waktu: Long): Float {\n        if (lensa != "tidak ada") return 0f\n',1)])
+RED=' + (if (kamera) REDAM else "")' if PETA else ''
+ed('Gl.kt',[(('  s = (uSumber*vec4(s, 0.0, 1.0)).xy;\n  vec3 c = texture(uGambar, s).rgb;\n' if PETA else '  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n'),'  vec3 c = """ + (if (kamera) "dunia(s)" else "texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb") + """;\n',1),
+ ('uniform vec3 uKoreksi;\\n" + WARNA + KELUAR'+RED+' + """\nvoid main(){\n','uniform vec3 uKoreksi;\\n" + (if (kamera) DUNIA else "") + WARNA + KELUAR'+RED+' + """\nvoid main(){\n',1),
  ('private fun fragmen(kamera: Boolean)',POLA+'const val DUNIA = """'+DUNIA+'"""\nprivate fun fragmen(kamera: Boolean)',1),
  ('        GLES30.glUniform1f(u("uAlfa"), alfa)\n','        GLES30.glUniform1f(u("uAlfa"), alfa)\n        GLES30.glUniform4f(u("uDunia"), Uji.d[0], Uji.d[1], Uji.d[2], Uji.d[3]); GLES30.glUniform1f(u("uTerangi"), Uji.d[4])\n        if (kamera) { GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(u("uPola"), 7) }\n',1)])
 hit='''
@@ -46,13 +49,13 @@ if baru:
 if stabil:
     BASI=[x for x in ('jam - waktu < 700_000_000L','jam - waktu < 1_500_000_000L') if x in open(J+'MesinGambar.kt').read()][0]
     UKURNANTI=[x for x in ('if (dari != null && dari === m) rincian.ukur("ukur") { p.ukurNanti(','if (dari != null && dari === m) p.ukurNanti(') if x in open(J+'MesinGambar.kt').read()][0]
-    DERAU=[x for x in ('uniform float uDerau; uniform float uJauh; uniform int uKetuk;','uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
+    DERAU='' if PETA else [x for x in ('uniform float uDerau; uniform float uJauh; uniform int uKetuk;','uniform float uDerau; uniform float uJauh;','uniform float uDerau;') if x in open(J+'Penstabil.kt').read()][0]
     ed('Tangkapan.kt',[('    var pemakai = 1\n','    var pemakai = 1\n    var d = FloatArray(5)\n',1)])
     ed('MesinGambar.kt',[('        m.waktu = waktuSensor(m)\n','        m.waktu = waktuSensor(m)\n        ujiDunia(m); m.gambar?.d = Uji.d.copyOf()\n',1),
      ('        m.pandang.matriks.copyInto(m.matriks)\n','        for (i in 0..15) m.matriks[i] = if (i % 5 == 0) 1f else 0f\n',1),
      (UKURNANTI,'if (dari != null && dari === m) Uji.d = m.gambar!!.d\n            if (false) '+UKURNANTI[len('if (dari != null && dari === m) '):],1),
      ('it.pajanan = pajananNs; it.sapuan = sapuanNs.coerceIn(0L, 50_000_000L)','it.pajanan = 0L; it.sapuan = 0L',1)])
-    ed('Penstabil.kt',[('uniform bool uSamakan; '+DERAU+'\n""" + WARNA','uniform bool uSamakan; '+DERAU+'\n""" + DUNIA + WARNA',1),('\nvec3 ambil(vec2 s){\n','\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
+    ed('Penstabil.kt',[(('uniform bool uSamakan;' if PETA else 'uniform bool uSamakan; '+DERAU)+'\n""" + WARNA',('uniform bool uSamakan;' if PETA else 'uniform bool uSamakan; '+DERAU)+'\n""" + DUNIA + WARNA',1),('\nvec3 ambil(vec2 s){\n','\nvec3 ambil(vec2 s){\n  if (uTajam > -5.0) return dunia(s);\n',1),
      ('uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\nvoid main(){\n','uniform samplerExternalOES uGambar; uniform mat4 uSumber; uniform vec2 uPotong;\n""" + DUNIA + """\nvoid main(){\n',1),
      ('    c += texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n','    c += dunia(s);\n',1),
      ('            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n','            GLES30.glUniform1f(p.u("uAlfa"), l.alfa)\n            ujiPasang(p, l.gambar.d)\n',1),

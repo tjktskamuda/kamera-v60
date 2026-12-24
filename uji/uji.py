@@ -48,6 +48,23 @@ elif MODE=='ikon':
     s('input keyevent 4'); time.sleep(1); s('input keyevent 187'); time.sleep(4); foto('03-aplikasi-terakhir'); s('input keyevent 3')
     s(f'am force-stop {A}'); time.sleep(2); p=subprocess.Popen(['adb','shell','screenrecord --time-limit 6 /sdcard/buka.mp4']); time.sleep(1.5); s(f'am start -n {A}/.MainActivity'); p.wait(timeout=40); sh('pull','/sdcard/buka.mp4',f'{O}/04-buka.mp4')
     s(f'am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:{A}'); time.sleep(5); foto('05-info-aplikasi')
+elif MODE.startswith('sahut'):
+    def banyak(): return s("ls /sdcard/DCIM/'Kamera V60' /sdcard/Pictures/'Kamera V60' /sdcard/Movies/'Kamera V60' 2>/dev/null").split()
+    for i in range(4): s(f'am force-stop {A}'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6)
+    b={t:cari(t) for t in ('Foto','Video','Sinematik','Ganti kamera')}; print(b)
+    awal=len([x for x in banyak() if x.endswith('.jpg')]); s('input keyevent 25 25'); time.sleep(8); print('foto dari dua ketukan cepat:',len([x for x in banyak() if x.endswith('.jpg')])-awal)
+    def urut():
+        tap(b['Video']); time.sleep(4); tap(b['Foto']); time.sleep(4)
+    rekamlayar('01-ganti-mode',urut,14)
+    x,y=(b['Foto'][0]+b['Foto'][2])//2,(b['Foto'][1]+b['Foto'][3])//2
+    tap(b['Video']); time.sleep(8); rana(14); s(f'input keyevent 25 & sleep 0.5; input tap {x} {y}; wait'); time.sleep(1.5); foto('02-langsung-foto'); time.sleep(8); foto('03-foto')
+    print('mode sesudah berhenti:',[n.get('text') for n in pohon().iter('node') if n.get('selected')=='true'])
+    tap(b['Ganti kamera']); time.sleep(5); tap(b['Ganti kamera']); time.sleep(5)
+    s('input keyevent 3'); time.sleep(3); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('04-kembali'); tap(b['Video']); time.sleep(6); rana(5); rana(5); ketuk('Pengaturan',2); foto('05')
+    print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan'"))
+elif MODE.startswith('redam'): # video tanpa penstabil, Sinematik, dan lewat salinan: peredam satu gambar harus jalan di semuanya
+    ketuk('Video',8); ketuk('Penstabil',2); ketuk('Mati',5); foto('01-mati'); rana(8); rana(6); ketuk('Penstabil',2); ketuk('Stabil',6); rana(8); rana(6); foto('02-stabil'); ketuk('Sinematik',14); rana(8); rana(8); foto('03-sinematik'); ketuk('Foto',5); foto('04-foto')
+    print(s("logcat -d -s KameraPro | grep -E 'Rekaman:|peredam|Shader|gagal'"))
 elif MODE=='gaya':
     F='Gaya dan filter warna'
     ketuk(F,3); foto('01-panel'); ketuk('Gaya Cozy',2); foto('02-cozy'); b=cari('Tone dan Color'); print('kotak',b)

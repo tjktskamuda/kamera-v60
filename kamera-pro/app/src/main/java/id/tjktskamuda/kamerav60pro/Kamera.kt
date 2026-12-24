@@ -246,9 +246,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     private fun cobaFoto(putaran: Int, kilat: Kilat, menunggu: Int) {
         val k = aktif
-        if ((k == null || sesi == null || !mesin.pajananSiap) && tujuan != null && menunggu < 15) {
+        if ((k == null || sesi == null || !mesin.pajananSiap) && tujuan != null && menunggu < 50) {
             // Lensa sedang berganti: tunggu sebentar, jangan gagalkan fotonya.
-            h.postDelayed({ cobaFoto(putaran, kilat, menunggu + 1) }, 100)
+            h.postDelayed({ cobaFoto(putaran, kilat, menunggu + 1) }, 30)
             return
         }
         if (k == null || sesi == null || pembaca == null || sedangFoto) { dengar.fotoGagal(); return }
@@ -891,7 +891,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             if (terus in l.modeFokus) b.set(CaptureRequest.CONTROL_AF_MODE, terus)
         }
 
-        if (!foto && k.video != null && k.stabil != Stabil.MATI) l.kunciTemporal?.let { kunci -> try { b.set(kunci, 0) } catch (e: IllegalArgumentException) { Log.w(TAG, "Kunci derau", e) } }
+        if (!foto && tanpaRedam(k)) l.kunciTemporal?.let { kunci -> try { b.set(kunci, 0) } catch (e: IllegalArgumentException) { Log.w(TAG, "Kunci derau", e) } }
         if (!foto && tanpaRedam(k)) {
             l.tanpaRedam?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
             if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
@@ -980,8 +980,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             hasil.get(CaptureResult.SENSOR_TIMESTAMP)?.let { t ->
                 hasil.get(CaptureResult.CONTROL_ZOOM_RATIO)?.let { z -> mesin.catatZoom(lensa, t, z) }
                 val redam = hasil.get(CaptureResult.NOISE_REDUCTION_MODE)
-                if (redam == CaptureResult.NOISE_REDUCTION_MODE_OFF || redam == CaptureResult.NOISE_REDUCTION_MODE_MINIMAL)
-                    mesin.catatDerau(lensa, t, besarBintik((hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100) * (hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100))
+                val mentah = redam == CaptureResult.NOISE_REDUCTION_MODE_OFF || redam == CaptureResult.NOISE_REDUCTION_MODE_MINIMAL
+                mesin.catatDerau(lensa, t, if (!mentah) 0f else besarBintik((hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100) * (hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100))
             }
             mesin.catatBaca(lensa, hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L, hasil.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) ?: 0L)
             if (sesi != null && x !== sesi) return // lensa lama yang masih berjalan sampai yang baru tampil
@@ -1017,11 +1017,12 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     }
 
     /**
-     * Peredam bintik kamera mencampur gambar-gambar sebelumnya tanpa mengetahui persis letaknya. Saat HP digerakkan sisanya terlihat
-     * sebagai bayangan, dan saat didiamkan isinya memudar seperti berkabut, karena tangan tidak pernah benar-benar diam. Jadi untuk video
-     * yang distabilkan peredam itu selalu mati, dan bintiknya dihaluskan oleh [Penstabil], yang tahu letak tiap gambar.
+     * Peredam bintik kamera mencampur gambar-gambar sebelumnya tanpa mengetahui persis letaknya. Pada orang yang bergerak sisanya
+     * terlihat sebagai bayangan, dan saat HP didiamkan isinya memudar seperti berkabut, karena tangan tidak pernah benar-benar diam.
+     * Jadi di semua mode video peredam itu mati, dan bintiknya dihaluskan aplikasi, lihat [REDAM]. Pengecualiannya uji kelancaran yang
+     * mengirim gambar langsung dari kamera ke perekam.
      */
-    private fun tanpaRedam(k: Konfig) = k.video != null && k.stabil != Stabil.MATI && k.tahan > 1 && k.lensa.tanpaRedam != null
+    private fun tanpaRedam(k: Konfig) = k.video != null && k.langsung == null && k.lensa.tanpaRedam != null
     val keadaanRedam get() = if (susunanAktif?.let(::tanpaRedam) == true) "peredam aplikasi" else "peredam kamera"
 
     private companion object {

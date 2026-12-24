@@ -55,19 +55,6 @@ void main(){
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
-/**
- * Sama dengan [VERTEX_STABIL], ditambah letak titik yang sama pada [CAMPUR] gambar tetangga. Tiap tetangga punya matriksnya sendiri,
- * karena HP sudah bergerak sedikit saat ia dipotret.
- */
-val VERTEX_CAMPUR = VERTEX_STABIL.replace("out vec2 vT;", "out vec2 vT; out vec2 vN[$CAMPUR];")
-    .replace("vec2 proyeksi(vec3 d)", "uniform mat3 uN[${9 * CAMPUR}]; uniform vec4 uNLuas[$CAMPUR]; uniform vec4 uNLetak[$CAMPUR];\nvec2 proyeksi(vec3 d)")
-    .replace("  gl_Position =", """  for (int n = 0; n < $CAMPUR; n++) {
-    int a = n*9; vec2 q = proyeksi(uN[a + 4]*d);
-    for (int i = 0; i < 2; i++) { float r = clamp(q.x*uNLetak[n].z + 0.5, 0.0, 1.0)*8.0; int k = a + int(min(r, 7.0)); q = proyeksi(mix(uN[k]*d, uN[k + 1]*d, r - float(k - a))); }
-    vN[n] = (uSumber*vec4(q/uNLuas[n].xy*0.5*uNLuas[n].zw + 0.5 - uNLetak[n].xy, 0.0, 1.0)).xy;
-  }
-  gl_Position =""")
-
 /** Rumus warna sama dengan LOOK_GLSL di Kamera V60 (index.html), ditambah Photographic Styles. */
 const val WARNA = """
 uniform float uLook; uniform vec4 uL0; uniform vec4 uL1; uniform vec4 uL2; uniform vec4 uL3; uniform vec4 uL4;
@@ -136,16 +123,116 @@ vec4 keluar(vec3 c, float alfa){
   return uYuv == 1 ? vec4(y, 0.0, 0.0, alfa) : vec4((c.b - y)/1.8556 + 0.50196, (c.r - y)/1.5748 + 0.50196, 0.0, alfa);
 }"""
 
+/**
+ * Menghaluskan bintik memakai gambar itu sendiri saja. Peredam bintik kamera mencampur gambar-gambar sebelumnya; pada orang yang bergerak
+ * sisanya tertinggal sebagai bayangan, dan saat HP didiamkan isinya memudar seperti berkabut. Jadi untuk video peredam itu dimatikan.
+ *
+ * Terangnya dihaluskan dengan titik di dekatnya yang mirip, supaya tulisan dan tepinya tetap tegas. Bintik warnanya menggumpal lebih besar,
+ * jadi warnanya diambil dari [PetaWarna], dari petak yang terang dan warnanya mirip.
+ * uDerau = besar bintik di gambar ini. Pada gambar yang diperbesar gumpalannya ikut membesar, jadi jangkauannya (uJauh) dilebarkan.
+ */
+const val REDAM = """
+uniform sampler2D uPeta; uniform float uDerau; uniform float uJauh; uniform int uKetuk;
+const vec3 TERANG = vec3(0.2126, 0.7152, 0.0722);
+vec3 bersih(vec2 s, vec3 c){
+  vec2 d = uJauh/vec2(textureSize(uGambar, 0)); float y0 = dot(c, TERANG), ny = y0, wy = 1.0, wk = 1.0; vec3 nk = c - y0;
+  for (int i = 0; i < uKetuk; i++) {
+    vec2 o = i < 4 ? vec2(i % 2 == 0 ? 1.3 : -1.3, i < 2 ? 1.3 : -1.3) : i < 6 ? vec2(i == 4 ? 3.0 : -3.0, 0.0) : vec2(0.0, i == 6 ? 3.0 : -3.0);
+    vec3 q = texture(uGambar, s + o*d).rgb; float y = dot(q, TERANG), b = (y - y0)/uDerau; b *= b;
+    float w = exp(-0.16*b), v = exp(-0.04*b);
+    ny += y*w; wy += w; nk += (q - y)*v; wk += v;
+  }
+  float y = ny/wy; vec3 k = nk/wk, n = k*0.3; float w = 0.3; vec2 p = 0.8/vec2(textureSize(uPeta, 0));
+  for (int i = 0; i < 9; i++) {
+    vec3 m = texture(uPeta, s + vec2(float(i % 3 - 1), float(i/3 - 1))*p).rgb; vec2 q = m.gb - 0.50049;
+    vec3 v = vec3(q.x, -(0.2126*q.x + 0.0722*q.y)/0.7152, q.y), e = (v - k)/uDerau;
+    float a = (m.r - y)/uDerau, b = exp(-0.3*a*a - 0.1*dot(e, e)); n += v*b; w += b;
+  }
+  return clamp(y + n/w, 0.0, 1.0);
+}
+"""
+
+/** Lihat [PetaWarna]. Isinya terang, lalu selisih merah dan birunya terhadap terang. */
+private const val PETA = """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float; precision highp int;
+in vec2 vP; out vec4 o; uniform samplerExternalOES uGambar; uniform float uDerau;
+const vec3 TERANG = vec3(0.2126, 0.7152, 0.0722);
+void main(){
+  vec2 d = 0.125/vec2(${PetaWarna.L}.0, ${PetaWarna.T}.0); vec3 t = vec3(0.0);
+  for (int i = 0; i < 4; i++) t += texture(uGambar, vP + vec2(i % 2 == 0 ? 1.0 : -1.0, i < 2 ? 1.0 : -1.0)*d).rgb;
+  t *= 0.25; float y0 = dot(t, TERANG), w = 2.0; vec3 k0 = t - y0, n = t*2.0;
+  for (int i = 0; i < 25; i++) {
+    if (i == 12) continue;
+    vec3 q = texture(uGambar, vP + (vec2(float(i % 5), float(i/5)) - 2.0)*3.2*d).rgb; float y = dot(q, TERANG), a = (y - y0)/uDerau;
+    vec3 e = (q - y - k0)/uDerau; float b = exp(-0.2*a*a - 0.1*dot(e, e)); n += q*b; w += b;
+  }
+  n /= w; float y = dot(n, TERANG); o = vec4(y, n.r - y + 0.50049, n.b - y + 0.50049, 1.0);
+}"""
+
+private const val VERTEX_PETA = """#version 300 es
+in vec2 aPos; out vec2 vP; void main(){ vP = aPos*0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }"""
+
+/** Gambar kamera yang sangat kecil dan bersih dari bintik: tiap titiknya merata-rata 25 contoh yang mirip di petaknya. */
+class PetaWarna {
+    private val program by lazy(LazyThreadSafetyMode.NONE) { Program(PETA, VERTEX_PETA) }
+    private val kanvas = arrayOfNulls<Kanvas>(TEMPAT)
+    private val isi = arrayOfNulls<Any>(TEMPAT)
+    private val waktu = LongArray(TEMPAT)
+    private val lama = IntArray(1)
+    private var giliran = 0
+
+    /** Peta untuk gambar [dari] yang dipotret pada saat [saat]. Gambar yang sama tidak dihitung dua kali. Panggil sebelum [Program.mulai]. */
+    fun untuk(dari: Any, saat: Long, tekstur: Int, derau: Float): Int {
+        for (i in 0 until TEMPAT) if (isi[i] === dari && waktu[i] == saat) kanvas[i]?.let { return it.tekstur }
+        val i = giliran
+        giliran = (i + 1) % TEMPAT
+        isi[i] = null
+        // Yang sedang digambari bisa saja kanvas lain, jadi dipasang kembali sesudahnya
+        GLES30.glGetIntegerv(GLES30.GL_DRAW_FRAMEBUFFER_BINDING, lama, 0)
+        val k = kanvas[i] ?: Kanvas(L, T, listOf(GLES30.GL_RGB10_A2)).also { kanvas[i] = it }
+        k.pasang()
+        program.mulai(L, T, Arah.LAYAR)
+        program.tekstur(0, tekstur, "uGambar", GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
+        GLES30.glUniform1f(program.u("uDerau"), derau)
+        program.lukis()
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lama[0])
+        isi[i] = dari
+        waktu[i] = saat
+        return k.tekstur
+    }
+
+    companion object {
+        const val L = 256
+        const val T = 192
+        /** Dua lensa bisa tampil bersamaan. */
+        private const val TEMPAT = 2
+        const val UNIT = 6
+    }
+}
+
+/** Bintik pada satu gambar: besarnya, [PetaWarna]-nya, dan cara menghaluskannya. */
+class Redaman(val derau: Float, val peta: Int, val jauh: Float, val ketuk: Int)
+
+/** [r] null = gambarnya sudah bersih. Petanya selalu dipasang karena satu unit tidak boleh dipakai dua jenis tekstur. */
+fun Program.redam(r: Redaman?) {
+    tekstur(PetaWarna.UNIT, r?.peta ?: 0, "uPeta")
+    GLES30.glUniform1f(u("uDerau"), r?.derau ?: 0f)
+    GLES30.glUniform1f(u("uJauh"), r?.jauh ?: 1f)
+    GLES30.glUniform1i(u("uKetuk"), r?.ketuk ?: 0)
+}
+
 private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada; uniform vec3 uKoreksi;\n" + WARNA + KELUAR + (if (kamera) REDAM else "") + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
-  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;
-  c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0); // lihat Nada di Warna.kt
+  s = (uSumber*vec4(s, 0.0, 1.0)).xy;
+  vec3 c = texture(uGambar, s).rgb;
+""" + (if (kamera) "  if (uDerau > 0.0) c = bersih(s, c);\n" else "") + """  c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0); // lihat Nada di Warna.kt
   // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
   vec3 l = c*c; c = sqrt(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l));
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
@@ -329,12 +416,14 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
 
 /** Menggambar sumber dengan filter warna. [kamera] = langsung dari kamera, selain itu tekstur biasa. */
 class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
+    val peta = PetaWarna()
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null, nada: Nada = Nada.SAMA,
+        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null, nada: Nada = Nada.SAMA, redaman: Redaman? = null,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
+        if (kamera) redam(redaman)
         GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
         GLES30.glUniform2f(u("uGeser"), geser?.first ?: 0f, geser?.second ?: 0f)
@@ -536,10 +625,6 @@ class PengukurGpu {
     /** Rata-rata milidetik, null bila belum terukur. */
     fun rata(j: Int): Float? = if (banyak[j] == 0) null else jumlah[j] / banyak[j]
 
-    private val akhir = FloatArray(2)
-    /** Rata-rata belasan gambar terakhir, null bila belum cukup terukur. */
-    fun kini(j: Int): Float? = if (banyak[j] < 12) null else akhir[j]
-
     fun ulang() { jumlah.fill(0f); banyak.fill(0) }
 
     inline fun ukur(j: Int, aksi: () -> Unit) { val i = mulai(j); aksi(); selesai(i) }
@@ -552,7 +637,7 @@ class PengukurGpu {
             if (v[0] == 0) continue
             GLES30.glGetQueryObjectuiv(id[i], GLES30.GL_QUERY_RESULT, v, 0)
             val ms = (v[0].toLong() and 0xFFFFFFFFL) / 1e6f
-            if (ms < 500f) { val j = jenis[i]; akhir[j] = if (banyak[j] == 0) ms else akhir[j] + (ms - akhir[j]) * 0.15f; jumlah[j] += ms; banyak[j]++ }
+            if (ms < 500f) { jumlah[jenis[i]] += ms; banyak[jenis[i]]++ }
             jenis[i] = -1
         }
         val i = jenis.indexOf(-1)

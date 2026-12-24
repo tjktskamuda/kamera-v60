@@ -451,28 +451,8 @@ fun jangkauanRedam(perbesaran: Float) = 1f + 0.6f * ((perbesaran - 1.3f) / 0.9f)
 /** Layar lebih kecil daripada gambar kameranya, jadi satu titiknya mewakili beberapa titik gambar. */
 fun jangkauanLayar(perbesaran: Float) = (0.9f / perbesaran.coerceAtLeast(0.1f)).coerceIn(1f, 3f)
 
-/** Banyaknya gambar tetangga yang paling banyak dicampur, lihat VERTEX_CAMPUR. */
-const val CAMPUR = 4
-
-/** Mulai bintik sebesar ini (kira-kira ISO 300) beberapa gambar dicampur; di bawahnya satu gambar sudah cukup bersih. */
-const val BINTIK_CAMPUR = 0.014f
-
-/** Bobot gambar tetangga: bertambah sedikit demi sedikit, supaya tidak ada perubahan mendadak saat cahayanya berubah. Penuh kira-kira di ISO 750. */
-fun bobotCampur(bintik: Float) = ((bintik - BINTIK_CAMPUR) / 0.008f).coerceIn(0f, 1f)
-
-/**
- * Banyaknya gambar tetangga yang dicampur saat mulai merekam. 4K empat kali lebih berat daripada 1080p dan bintiknya empat kali
- * lebih kecil di layar, jadi dua sudah cukup.
- */
-fun campurAwal(lebar: Int, tinggi: Int, fps: Int) = if (lebar.toLong() * tinggi * fps > 150_000_000L) CAMPUR / 2 else CAMPUR
-
-/**
- * Berapa gambar tetangga yang masih sanggup dicampur GPU, dinilai sekali-sekali selama merekam. Hanya boleh turun, supaya bintiknya
- * tidak bolak-balik. [gpu] = lama menggambar satu bingkai rekaman (milidetik), null bila GPU-nya tidak bisa diukur; saat itu [antre],
- * yaitu bingkai yang belum sempat digambar, yang dijadikan patokan.
- */
-fun campurSanggup(kini: Int, gpu: Float?, fps: Int, antre: Int): Int =
-    if (kini > 0 && (if (gpu != null) gpu > 480f / fps else antre > 6)) kini / 2 else kini
+/** Menajamkan gambar ikut menajamkan bintiknya. Dikurangi sedikit demi sedikit, supaya tidak ada perubahan mendadak saat cahayanya berubah. */
+fun penajaman(bintik: Float) = 1f - ((bintik - 0.014f) / 0.008f).coerceIn(0f, 1f)
 
 /** Ukuran kecil yang bentuknya sama dengan [penuh] (luas pandangnya jadi sama), paling dekat dengan lebar 1440. */
 fun pilihIntip(ada: List<Ukuran>, penuh: Ukuran): Ukuran? = ada
@@ -744,3 +724,25 @@ class Pandangan(val panjang: Float, val pendek: Float, val baca: Int, val depan:
 
 /** Arah baca sensor pada gambar tegak: -1 bila baris pertama ada di kanan. */
 fun arahBaca(sudutSensor: Int, depan: Boolean): Int = if ((sudutSensor == 270) == depan) -1 else 1
+
+// ---- Tirai ----
+
+/** Kaburkan gambar kecil [p] (ARGB, [l] x [t]) di tempat: dua kali rata-rata geser sejauh [jari] titik ke tiap arah. */
+fun buramkan(p: IntArray, l: Int, t: Int, jari: Int) {
+    val baris = IntArray(maxOf(l, t))
+    fun geser(awal: Int, langkah: Int, n: Int) {
+        for (i in 0 until n) baris[i] = p[awal + i * langkah]
+        var r = 0; var g = 0; var b = 0
+        fun tambah(i: Int, kali: Int) { val c = baris[i.coerceIn(0, n - 1)]; r += kali * (c shr 16 and 255); g += kali * (c shr 8 and 255); b += kali * (c and 255) }
+        for (i in -jari..jari) tambah(i, 1)
+        val lebar = 2 * jari + 1
+        for (i in 0 until n) {
+            p[awal + i * langkah] = (255 shl 24) or ((r + jari) / lebar shl 16) or ((g + jari) / lebar shl 8) or ((b + jari) / lebar)
+            tambah(i + jari + 1, 1); tambah(i - jari, -1)
+        }
+    }
+    repeat(2) {
+        for (y in 0 until t) geser(y * l, 1, l)
+        for (x in 0 until l) geser(x, l, t)
+    }
+}
