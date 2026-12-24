@@ -35,11 +35,15 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
 
 /** Melaporkan lamanya pekerjaan tiap bingkai ke Android, supaya kecepatan prosesor dijaga selama utas ini masih dikejar waktu. */
 @TargetApi(31)
-class Pemacu(ctx: Context) {
+class Pemacu(ctx: Context, private val sasaran: Long = 10_000_000L) {
     private val pengelola = ctx.getSystemService(PerformanceHintManager::class.java)
     private var sesi: PerformanceHintManager.Session? = null
 
-    /** Panggil dari utas yang pekerjaannya dilaporkan. */
-    fun mulai() { sesi = try { pengelola?.createHintSession(intArrayOf(android.os.Process.myTid()), 10_000_000L) } catch (e: RuntimeException) { null } }
+    /** HP ini benar-benar mendengarkan laporannya. */
+    val bisa get() = (pengelola?.preferredUpdateRateNanos ?: -1L) > 0L
+
+    /** Panggil dari utas yang pekerjaannya dilaporkan, atau sebutkan [utas]-nya bila lebih dari satu. */
+    fun mulai(utas: IntArray = intArrayOf(android.os.Process.myTid())) { tutup(); sesi = try { pengelola?.createHintSession(utas, sasaran) } catch (e: RuntimeException) { null } }
     fun lapor(ns: Long) { if (ns > 0) sesi?.reportActualWorkDuration(ns) }
+    fun tutup() { sesi?.close(); sesi = null }
 }

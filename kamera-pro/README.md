@@ -116,6 +116,10 @@ Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis, dan
 
 **Tidak ada yang menunggu GPU.** Sampai 5.4 utas gambar membaca dua gambar kecil per bingkai sambil menunggu GPU, dan ikut tertahan perekam. Tempat bingkainya lalu habis dan bingkai berikutnya dibuang tanpa tercatat: dalam satu rekaman di V60, dari 1.078 gambar kamera hanya 850 yang sampai ke video. Sekarang gambar kecilnya dikirim lewat `KanvasKirim`, bingkainya antre menurut urutan datang (`antreSinema` di `MesinGambar.kt`), dan rekamannya digambar utas perekam. Yang tetap terlewat dihitung dan ditulis di catatan rekaman: "Sinematik N jadi M dilewati".
 
+**Ganti lensa.** Selama dua lensa terbuka, utas gambar bekerja hampir penuh. Sampai 5.5 gambar yang datang saat semua tempat terisi dibuang, sekitar 12 gambar tiap ganti lensa. Sekarang ia menunggu di antrean kamera (`sinemaPenuh` di `MesinGambar.kt`, `tahan` di `Pompa`) dan dikejar sesudahnya, sementara layar cukup digambar sesekali. Gambar yang dilewatkan kameranya sendiri diisi dan jaraknya diratakan seperti di mode Video (`isiSinema`, `Penstabil.ulangi`). Selama kedua lensa dilebur, gambar lensa lama digeser mengikuti gerakan HP supaya tidak berbayang.
+
+**Model jarak** dijalankan di utas berprioritas biasa, dan lamanya dilaporkan ke Android lewat `Pemacu` supaya mendapat inti prosesor yang cepat. Peta posisinya dipisah ke `assets/posisi.onnx` dan hanya dihitung sekali untuk tiap ukuran; hasilnya sama persis dan modelnya lebih cepat.
+
 **Peta yang tidak sobek.** Pada pola berulang seperti jeruji kipas, sebuah blok mudah tertukar dengan blok di sebelahnya. Karena itu `ikutKamera` di `fokus.cpp` lebih dulu mencari gerakan kamera dari seluruh gambar (geser, besar, putar), dan sebuah blok baru boleh bergerak sendiri bila buktinya kuat dan tetangganya sependapat. Bila HP diayun sekeras itu sampai gambarnya tidak bisa dicocokkan lagi, efeknya mengendur sebentar sampai ada peta baru (`nilaiGerakan`).
 
 **Tanpa gambar ganda.** Dulu daerah peralihan adalah campuran gambar tajam dan gambar yang sudah kabur, sehingga tepi benda terlihat berbayang. Sekarang kaburnya sendiri yang membesar sedikit demi sedikit (`GABUNG` di `Sinematik.kt`), dan warna benda yang tajam tidak ikut dihitung saat latar dikaburkan (`KASAR`).
@@ -139,6 +143,6 @@ Uji: `python3 alat/uji_fokus.py`.
 
 Model pengenal orang (`assets/orang.tflite`) berasal dari MediaPipe Selfie Segmentation (Apache 2.0), diubah dengan `alat/ubah_model.py`.
 
-Model kedalaman (`assets/kedalaman.onnx`) adalah [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) Small (Apache 2.0), dari [Depth-Anything-ONNX](https://github.com/fabio-sim/Depth-Anything-ONNX), diperkecil dengan `alat/ubah_kedalaman.py`.
+Model kedalaman (`assets/kedalaman.onnx`) adalah [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) Small (Apache 2.0), dari [Depth-Anything-ONNX](https://github.com/fabio-sim/Depth-Anything-ONNX), diperkecil dan dipisah dari peta posisinya (`assets/posisi.onnx`) dengan `alat/ubah_kedalaman.py`.
 
 Ikon dari [Lucide](https://lucide.dev) (lisensi ISC).

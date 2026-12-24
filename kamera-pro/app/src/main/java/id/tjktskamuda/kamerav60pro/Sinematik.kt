@@ -2,6 +2,7 @@ package id.tjktskamuda.kamerav60pro
 
 import android.opengl.GLES30
 import android.util.Log
+import java.nio.ByteBuffer
 
 private const val KEPALA = "#version 300 es\nprecision highp float;\nprecision highp int;\nin vec2 vP;\n"
 private const val SATU = "out vec4 o;\n"
@@ -198,10 +199,25 @@ class Sinematik {
         var depan = false
         /** Peta fokusnya sudah selesai, tinggal menunggu giliran tampil. */
         var siap = false
-        /** Gambar kecil untuk penstabil: sudah terisi, dan masih ditulis atau dibaca utas lain. */
+        /** Zoom di layar saat bingkai ini diterima. */
+        var tampil = 1f
+        /** Gambar kecil untuk penstabil: sudah terisi, dan masih dibaca utas lain. */
         @Volatile var kecilAda = false
         @Volatile var kecilSibuk = false
-        val kecil: java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
+        val kecil: ByteBuffer = ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
+        /** Kedua gambar kecil dibaca sekaligus: untuk penstabil di atas, untuk analisis di bawahnya. */
+        val bacaan: ByteBuffer = ByteBuffer.allocateDirect(Inti.L * (Inti.T + IntiStabil.T) * 4)
+
+        fun pisahkan(adaKecil: Boolean) {
+            val baris = Inti.L * 4
+            fun salin(dari: Int, banyak: Int, ke: ByteBuffer) { bacaan.limit(dari + banyak); bacaan.position(dari); ke.put(bacaan) }
+            analisis.rgba.clear()
+            salin(IntiStabil.T * baris, Inti.T * baris, analisis.rgba)
+            analisis.rgba.clear()
+            if (adaKecil) { kecil.clear(); for (y in 0 until IntiStabil.T) salin(y * baris, IntiStabil.L * 4, kecil); kecil.clear() }
+            bacaan.clear()
+            kecilAda = adaKecil
+        }
     }
 
     // Satu sedang tampil, sisanya menampung gambar selama analisisnya sesekali lebih lama dari jarak antar gambar
@@ -278,11 +294,16 @@ class Sinematik {
     /** Tempat untuk bingkai baru, atau null bila semua masih dianalisis. */
     fun kosong(): Slot? = slot.firstOrNull { it.bebas && !it.kecilSibuk && it !== terakhir }
 
-    /** Kirim gambar kecilnya untuk dianalisis tanpa menunggu GPU. [selesai] dipanggil dari utas pembaca, urut menurut kirimannya. */
-    fun siapkan(s: Slot, kirim: KanvasKirim, selesai: (Boolean) -> Unit): Boolean {
+    /**
+     * Kirim gambar kecilnya untuk dianalisis tanpa menunggu GPU. [kecil] melukis gambar kecil untuk penstabil mulai baris [Inti.T] dari
+     * bawah. [selesai] dipanggil dari utas pembaca, urut menurut kirimannya.
+     */
+    fun siapkan(s: Slot, kirim: KanvasKirim, kecil: (() -> Unit)?, selesai: (Boolean) -> Unit): Boolean {
         s.gambar.mip()
-        return kirim.kirim(s.analisis.rgba, selesai) {
+        s.kecilAda = false
+        return kirim.kirim(s.bacaan, { ada -> if (ada) s.pisahkan(kecil != null); selesai(ada) }) {
             penyalin.gambar(s.gambar.tekstur, identitas, Arah.LAYAR, Inti.L, Inti.T, 1f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f)
+            kecil?.invoke()
         }
     }
 

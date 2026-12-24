@@ -4,14 +4,17 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import org.tensorflow.lite.Interpreter
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.LongBuffer
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicInteger
@@ -56,7 +59,7 @@ class Pengenal(private val ctx: Context) {
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
-    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT + 3 * Process.THREAD_PRIORITY_LESS_FAVORABLE).apply { start() }
+    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     private val hDalam = Handler(utasDalam.looper)
 
     // Hanya disentuh dari utas "sinematik"
@@ -70,6 +73,8 @@ class Pengenal(private val ctx: Context) {
     private var orangLalu = 0
     private val menunggu = AtomicInteger()
     private var petaAkhir: ByteBuffer? = null
+    /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
+    @Volatile var tanpaPeta = 0
     private var rataMs = 0f
     private val k = FloatArray(5)
     private var generasi = 0
@@ -80,6 +85,9 @@ class Pengenal(private val ctx: Context) {
     private var sesi: OrtSession? = null
     private var model: MappedByteBuffer? = null
     private var ukuran = 1
+    private val posisi = HashMap<Pair<Int, Int>, OnnxTensor>()
+    private val pacuDalam = if (Build.VERSION.SDK_INT >= 31) Pemacu(ctx, 90_000_000L) else null
+    private val pacuAnalisis = if (Build.VERSION.SDK_INT >= 31) Pemacu(ctx, 14_000_000L) else null
     private var rataDalam = 0f
     private val masukDalam = buffer(3 * UKURAN[0].first * UKURAN[0].second * 4)
     @Volatile private var dalamSibuk = false
@@ -102,7 +110,7 @@ class Pengenal(private val ctx: Context) {
     }
 
     private fun buka(): Boolean {
-        if (inti == 0L && !gagal) try { inti = Inti.buat() } catch (e: Throwable) { Log.e(TAG, "Inti Sinematik", e); gagal = true }
+        if (inti == 0L && !gagal) try { inti = Inti.buat(); if (Build.VERSION.SDK_INT >= 31) pacuAnalisis?.mulai() } catch (e: Throwable) { Log.e(TAG, "Inti Sinematik", e); gagal = true }
         if (alatOrang == null && !orangGagal) try {
             alatOrang = Interpreter(aset("orang.tflite"), Interpreter.Options().setNumThreads(2))
         } catch (e: Throwable) { Log.e(TAG, "Pengenal orang", e); orangGagal = true }
@@ -112,15 +120,36 @@ class Pengenal(private val ctx: Context) {
     private fun bukaDalam(): OrtSession? {
         if (sesi == null && !dalamGagal) try {
             val m = aset("kedalaman.onnx").also { model = it }
+            val dulu = utasKini()
             sesi = lingkungan.createSession(m, OrtSession.SessionOptions().apply {
-                // Model ini boleh terlambat, penggambarannya tidak. Utas-utasnya mewarisi prioritas rendah dari utas ini, dan tidak
-                // berputar menunggu kerjaan: itu menghabiskan inti prosesor yang dibutuhkan setiap bingkai.
                 setIntraOpNumThreads(3)
-                addConfigEntry("session.intra_op.allow_spinning", "0")
+                // Utas yang berputar menunggu kerjaan menghabiskan inti prosesor yang dibutuhkan setiap bingkai. Tetapi utas yang sering
+                // tidur dianggap ringan oleh Android dan ditaruh di inti yang kecil: di V60 model ini jadi 441 ms. Karena itu ia hanya
+                // boleh tidur bila Android bisa diberi tahu lewat [pacuDalam] bahwa pekerjaannya berat.
+                addConfigEntry("session.intra_op.allow_spinning", if (pacuDalam?.bisa == true) "0" else "1")
+                addConfigEntry("session.force_spinning_stop", "1")
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             })
+            if (Build.VERSION.SDK_INT >= 31) pacuDalam?.mulai(((utasKini() - dulu) + Process.myTid()).toIntArray())
         } catch (e: Throwable) { Log.e(TAG, "Model kedalaman", e); dalamGagal = true }
         return sesi
+    }
+
+    private fun utasKini(): Set<Int> = File("/proc/self/task").list().orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+
+    /** Peta posisi untuk ukuran masukan [l] x [t]. Hanya bergantung pada ukurannya, jadi cukup dihitung sekali. */
+    private fun posisi(l: Int, t: Int): OnnxTensor = posisi.getOrPut(l to t) {
+        val isi = ctx.assets.open("posisi.onnx").use { it.readBytes() }
+        lingkungan.createSession(isi).use { s ->
+            OnnxTensor.createTensor(lingkungan, LongBuffer.wrap(longArrayOf(1, 384, (t / 14).toLong(), (l / 14).toLong())), longArrayOf(4)).use { u ->
+                s.run(mapOf("ukuran" to u)).use { r ->
+                    val y = r[0] as OnnxTensor
+                    val d = buffer(y.floatBuffer.remaining() * 4)
+                    d.asFloatBuffer().put(y.floatBuffer)
+                    OnnxTensor.createTensor(lingkungan, d.asFloatBuffer(), y.info.shape)
+                }
+            }
+        }
     }
 
     /** Lupakan adegan sebelumnya, dipakai saat mode dibuka atau kamera dibalik. */
@@ -151,7 +180,7 @@ class Pengenal(private val ctx: Context) {
         h.post {
             val sisa = menunggu.decrementAndGet()
             try {
-                if (!ada) samakan(b) else if (buka()) proses(b, sudut, dt, sisa) else kosongkan(b)
+                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) proses(b, sudut, dt, sisa) else kosongkan(b)
                 petaAkhir = b.peta
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)
@@ -181,7 +210,9 @@ class Pengenal(private val ctx: Context) {
         }
         Inti.bingkai(inti, b.rgba, orang, SISI, sudut, dt, b.peta)
         if (orang != null) tanpaOrang = if (Inti.luasOrang(inti) < 0.004f) tanpaOrang + 1 else 0
-        rataMs += ((SystemClock.elapsedRealtimeNanos() - mulai) / 1e6f - rataMs) * 0.1f
+        val ns = SystemClock.elapsedRealtimeNanos() - mulai
+        if (Build.VERSION.SDK_INT >= 31) pacuAnalisis?.lapor(ns)
+        rataMs += (ns / 1e6f - rataMs) * 0.1f
 
         hasilDalam?.let { r ->
             hasilDalam = null
@@ -192,7 +223,7 @@ class Pengenal(private val ctx: Context) {
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && kini - mulaiDalam >= maxOf(100f, rataDalam * 1.35f)) {
+        } else if (!dalamSibuk && sisa < 3 && kini - mulaiDalam >= maxOf(100f, rataDalam * 1.35f)) {
             dalamSibuk = true
             mulaiDalam = kini
             val (sisiPendek, sisiPanjang) = UKURAN[ukuran]
@@ -213,14 +244,16 @@ class Pengenal(private val ctx: Context) {
             val mulai = SystemClock.elapsedRealtimeNanos()
             masukDalam.rewind()
             OnnxTensor.createTensor(lingkungan, masukDalam.asFloatBuffer().apply { limit(3 * l * t) }, longArrayOf(1, 3, t.toLong(), l.toLong())).use { x ->
-                s.run(mapOf(s.inputNames.first() to x)).use { r ->
+                s.run(mapOf("image" to x, "posisi" to posisi(l, t))).use { r ->
                     val y = r[0] as OnnxTensor
                     val d = buffer(l * t * 4)
                     d.asFloatBuffer().put(y.floatBuffer)
                     hasilDalam = Hasil(d, l, t, sudut, g)
                 }
             }
-            val ms = (SystemClock.elapsedRealtimeNanos() - mulai) / 1e6f
+            val ns = SystemClock.elapsedRealtimeNanos() - mulai
+            val ms = ns / 1e6f
+            if (Build.VERSION.SDK_INT >= 31) pacuDalam?.lapor(ns)
             rataDalam = if (rataDalam == 0f) ms else rataDalam + (ms - rataDalam) * 0.15f
             sesuaikanUkuran()
         } catch (e: Exception) {
@@ -243,11 +276,11 @@ class Pengenal(private val ctx: Context) {
         sejakUbah = 0
     }
 
-    val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second})"
+    val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second}), pacu ${if (Build.VERSION.SDK_INT >= 31 && pacuDalam?.bisa == true) "ya" else "tidak"}" + (if (tanpaPeta > 0) ", $tanpaPeta tanpa peta baru" else "")
 
     fun tutup() {
         h.post { alatOrang?.close(); alatOrang = null; if (inti != 0L) Inti.hapus(inti); inti = 0L; gagal = true }
-        hDalam.post { sesi?.close(); sesi = null; dalamGagal = true }
+        hDalam.post { sesi?.close(); sesi = null; dalamGagal = true; posisi.values.forEach { it.close() }; posisi.clear(); if (Build.VERSION.SDK_INT >= 31) pacuDalam?.tutup() }
         utas.quitSafely()
         utasDalam.quitSafely()
     }
