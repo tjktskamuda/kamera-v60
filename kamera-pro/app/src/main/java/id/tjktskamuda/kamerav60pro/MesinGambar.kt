@@ -1074,8 +1074,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Terang yang belum tenang tidak masalah: koreksinya terus mengikuti sesudah lensa ini tampil.
             // Selama yang datang baru gambar kecil, bebannya ringan dan boleh lebih sabar.
             val sabar = if (b.lewatKecil) 900 else if (stabil != null || perekam != null) 700 else if (a.masihJalan) 1400 else 900
-            // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera menyahut
-            // walau letaknya belum terukur. Pajanannya melanjutkan yang terakhir, jadi sudah benar begitu kameranya melaporkannya.
+            // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera
+            // menyahut. Pajanannya melanjutkan yang terakhir, jadi sudah benar begitu kameranya melaporkannya.
             val pulang = b.patokan && b.dariSiaga && pajananSiap
             // Letak yang diingat terbantah: tunggu ukuran kedua sebentar, lalu tampil tanpa disejajarkan dan tanpa lebur
             val letak = b.terukur || penilai(a, b).letak != null
