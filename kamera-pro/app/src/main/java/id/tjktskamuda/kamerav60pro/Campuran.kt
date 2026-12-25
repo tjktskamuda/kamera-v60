@@ -18,11 +18,15 @@ enum class CaraRedam(
     val yuv: Boolean = false,
     /** Semua sakelar pembuat chip yang namanya berhubungan dengan peredam atau mode malam. */
     val semua: Boolean = false,
+    /** Aliran ditandai untuk perekam video; null = menurut [niat]. */
+    val tanda: Boolean? = null,
 ) {
     LAMA("seperti 5.8", sakelar = false),
     BAKU("sakelar mati"),
-    MINIMAL("peredam minimal", minimal = true),
     PRATINJAU("jalur pratinjau", niat = Niat.PRATINJAU),
+    TANPA_TANDA("tanpa tanda rekam", tanda = false),
+    NIAT("permintaan pratinjau, tanda rekam", niat = Niat.PRATINJAU, tanda = true),
+    MINIMAL("peredam minimal", minimal = true),
     MANUAL("jalur manual", niat = Niat.MANUAL),
     DATAR("aliran 16:9", biasa = true),
     YUV("aliran YUV", yuv = true),
@@ -31,7 +35,11 @@ enum class CaraRedam(
 
     enum class Niat { REKAM, PRATINJAU, MANUAL }
 
-    companion object { fun baca(s: String?) = entries.firstOrNull { it.name == s } }
+    companion object {
+        fun baca(s: String?) = entries.firstOrNull { it.name == s }
+        /** Selalu dicoba pada lensa utama, supaya diketahui bagian mana dari susunannya yang berpengaruh. Sisanya hanya bila belum ada yang bersih. */
+        val POKOK = listOf(LAMA, BAKU, PRATINJAU, TANPA_TANDA, NIAT)
+    }
 }
 
 /** Beberapa petak asli dari satu gambar kamera. [ke] = urutan gambarnya menurut jam kamera; gambar yang hilang ikut dihitung. */
@@ -92,3 +100,17 @@ fun caraTerbaik(hasil: List<Pair<CaraRedam, Campuran?>>): CaraRedam {
     val baku = sah.firstOrNull { it.first == CaraRedam.BAKU }?.second?.sisa ?: 0f
     return sah.maxByOrNull { it.second.sisa }?.takeIf { it.second.sisa > baku + 0.1f }?.first ?: CaraRedam.BAKU
 }
+
+/**
+ * Cara untuk lensa selain lensa utama. Jalur yang berbeda mengatur pajanan dengan cara yang berbeda: di V60 jalur rekam berhenti di
+ * 1/100 detik, jalur pratinjau sampai 1/30. Kalau lensa utama memakai yang satu dan telefoto yang lain, gambar 3x menjadi jauh lebih gelap.
+ * Jadi cara lensa utama dipakai juga di sini, kecuali di lensa ini jelas lebih banyak mencampur atau meredam.
+ */
+fun caraSerasi(utama: CaraRedam, hasil: List<Pair<CaraRedam, Campuran?>>): CaraRedam {
+    val milik = hasil.firstOrNull { it.first == utama }?.second ?: return if (hasil.all { it.second == null }) utama else caraTerbaik(hasil)
+    val baik = hasil.mapNotNull { it.second }.maxBy { it.sisa }
+    return if (milik.sisa >= baik.sisa - 0.08f && milik.bintik >= baik.bintik * 0.5f) utama else caraTerbaik(hasil)
+}
+
+/** Terang rata-rata petaknya, 0..255. */
+fun terangPotret(p: List<Potret>): Float { var s = 0L; var n = 0L; for (x in p) { for (b in x.terang) s += b.toInt() and 255; n += x.terang.size }; return if (n == 0L) 0f else s.toFloat() / n }

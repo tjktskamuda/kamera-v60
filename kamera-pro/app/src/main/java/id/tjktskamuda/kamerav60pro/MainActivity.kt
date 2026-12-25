@@ -189,6 +189,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
         if (Build.VERSION.SDK_INT >= 31) mesin.pacu(Pemacu(applicationContext))
+        mesin.terlaluGelap = { lensa, kali -> diUi { teleDitolak(lensa, kali) } }
         mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
         muatSetelan()
@@ -219,6 +220,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     override fun onResume() {
         super.onResume()
         tampil = true
+        penilaiTele.ulang()
         arahHp.enable()
         if (punyaIzin(Manifest.permission.CAMERA)) {
             layarIzin.visibility = View.GONE
@@ -320,7 +322,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val d = daftar ?: return
         if (!tampil) return
         zoom = zoom.coerceIn(batasZoom(depan, d.tersedia(), video))
-        peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, d.tersedia())
+        peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, if (penilaiTele.redup && ujian == null) d.tersedia() - Peran.TELE else d.tersedia())
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
         val st = stabilPakai
@@ -388,11 +390,16 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         return Konfig(l, v, d.zoomDasar(l), st, aliran, tahan, guna, r?.ringan == true, langsung, redam)
     }
 
-    /** Cara mematikan peredam bintik kamera pada lensa ini: hasil uji bayangan, atau yang baku. Kamera depan mengikuti lensa utama. */
+    /** Cara mematikan peredam bintik kamera pada lensa ini: hasil uji bayangan, atau yang baku. Kamera depan dan telefoto mengikuti lensa utama. */
     private fun redamUntuk(l: Lensa): CaraRedam {
         ujian?.cara?.let { return it }
         if (l.id in redamDitolak) return CaraRedam.LAMA
-        return redamTersimpan.getOrPut(l.id) { CaraRedam.baca(simpanan.getString("redam_${l.id}", null)) ?: if (l.depan) daftar?.ambil(Peran.UTAMA)?.let { redamUntuk(it) } ?: CaraRedam.BAKU else CaraRedam.BAKU }
+        return redamTersimpan.getOrPut(l.id) {
+            val milik = CaraRedam.baca(simpanan.getString("redam_${l.id}", null))
+            // Uji 5.9 menilai tiap lensa sendiri-sendiri, sehingga telefoto bisa memakai jalur yang pajanannya jauh lebih pendek daripada lensa utama
+            val ikut = l.depan && milik == null || l.peran == Peran.TELE && (milik == null || milik == CaraRedam.BAKU && !simpanan.getBoolean("redam_serasi", false))
+            if (ikut) daftar?.ambil(Peran.UTAMA)?.let { redamUntuk(it) } ?: CaraRedam.BAKU else milik ?: CaraRedam.BAKU
+        }
     }
     private val redamTersimpan = HashMap<String, CaraRedam>()
     /** Lensa yang menolak susunan ini sejak aplikasi dibuka. Alasannya bisa hal lain, jadi tidak diingat selamanya. */
@@ -433,6 +440,32 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (!bolehGelap) { if (penilaiGelap.gelap) { penilaiGelap.ulang(); terapkan() }; return }
         val p = kamera.pantauan
         if (mesin.pajananSiap && penilaiGelap.terima(kini, kegelapan(p.iso, p.rana))) terapkan()
+    }
+
+    private val penilaiTele = PenilaiTele()
+    private var pajananDicatat = 0f
+    /** Kegelapan terakhir menurut lensa utama sendiri. */
+    private var gelapUtama = 0f
+
+    /** Di tempat gelap 3× dipotong dari lensa utama. Berlaku juga selagi merekam: pergantiannya sehalus ganti lensa biasa. */
+    private fun nilaiTele() {
+        val l = lensaKini() ?: return
+        if (l.depan || ujian != null || !mesin.pajananSiap || manualAktif() || (rana.sibuk && !merekam)) return
+        val p = kamera.pantauan
+        val gelap = kegelapan(p.isoPenuh, p.rana) - if (l.peran == Peran.TELE) PenilaiTele.EV_TELE else 0f
+        if (merekam && kotlin.math.abs(gelap - pajananDicatat) > 0.4f) { pajananDicatat = gelap; mesin.buku.tulis("pajanan L${l.id}: ISO ${p.iso} x ${p.penguat}%, ${"%.1f".format(Locale.ROOT, p.rana / 1e6)} ms, gelap ${"%.1f".format(Locale.ROOT, gelap)}") }
+        if (l.peran == Peran.ULTRA) return
+        if (l.peran == Peran.UTAMA) gelapUtama = gelap
+        if (penilaiTele.terima(SystemClock.elapsedRealtime(), gelap) && zoom >= 2.85f) terapkan()
+    }
+
+    private fun teleDitolak(lensa: String, kali: Float) {
+        val tele = daftar?.ambil(Peran.TELE) ?: return
+        if (lensa != tele.id || ujian != null || !tampil || peran != Peran.TELE || manualAktif()) return
+        penilaiTele.tolak(gelapUtama)
+        mesin.buku.tulis("3x dipotong dari lensa utama")
+        terapkan()
+        beriPesan("Terlalu gelap untuk lensa 3×. Memakai lensa utama.")
     }
 
     private var layarHemat = 0L
@@ -536,6 +569,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val kini = SystemClock.elapsedRealtime()
             val jumlah = mesin.bingkaiMasuk
             nilaiGelap(kini)
+            nilaiTele()
             if (periksaLaju(l, jumlah, kini)) return
             if (!mesin.menjawab() || jumlah != bingkaiLalu || rana.sibuk) { bingkaiLalu = jumlah; diamSejak = kini; return }
             if (kini - diamSejak < 4000) return
@@ -1959,7 +1993,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
 
     /** Hanya angka-angka tentang kamera dan waktu; tidak ada gambar atau suara di dalamnya. */
     private fun catatanRekaman() = "Kamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (hevc) "H.265" else "H.264"}\n" +
-        (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanDerau}, fps ${it.rentangFps.joinToString(" ") { r -> "${r.lower}-${r.upper}" }}\n" } ?: "") +
+        (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanPajanan}, ${it.catatanDerau}, fps ${it.rentangFps.joinToString(" ") { r -> "${r.lower}-${r.upper}" }}\n" } ?: "") +
         kamera.bawaan.toSortedMap().map { (id, b) -> "L$id bawaan: $b; dilaporkan ${kamera.laporan[id]}\n" }.joinToString("") + "Sakelar dikenal: ${kamera.sakelarDikenal.joinToString(", ").ifEmpty { "tidak ada" }}\n" +
         (simpanan.getString("uji_bayangan", null)?.let { "$it\n" } ?: "Uji bayangan belum pernah dijalankan.\n") +
         (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi() + "\n\nKecepatan menyahut\n" + sahutan.isi()
@@ -2134,7 +2168,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         null, "Mulai" to { mulaiBayangan() }, "Batal" to { lembar.visibility = View.GONE })
 
     /** Hasil satu cara pada satu lensa. */
-    private class HasilBayangan(val lensa: Lensa, val cara: CaraRedam, val nilai: Campuran?, val iso: Int, val rana: Long, val catatan: String)
+    private class HasilBayangan(val lensa: Lensa, val cara: CaraRedam, val nilai: Campuran?, val iso: Int, val rana: Long, val catatan: String, /** Bukan calon; hanya untuk mengetahui kemampuan kameranya. */ val sampingan: Boolean = false)
 
     private fun mulaiBayangan() {
         val d = daftar ?: return
@@ -2157,16 +2191,20 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 val l = d.ambil(p) ?: continue
                 if (u.batal || pesan != null) break
                 diUiTunggu { u = Ujian(l, v).also { it.batal = u.batal; ujian = it }; depan = false; peran = p; zoom = p.dasar }
-                // Lensa utama juga dicoba dengan cara lama, supaya diketahui apa yang berubah
-                for (c in CaraRedam.entries) {
-                    if (u.batal || (c == CaraRedam.LAMA && p != Peran.UTAMA)) continue
-                    diUi { if (ujian != null) lembarUji("Uji bayangan", "Lensa ${p.label}×, cara ${c.ordinal + 1} dari ${CaraRedam.entries.size}", "Jangan sentuh HP sampai bergetar.", "Batal" to { ujian?.batal = true }) }
+                // Lensa utama juga dicoba dengan cara lama, supaya diketahui apa yang berubah. Lensa lain cukup dengan cara baku dan cara lensa utama.
+                val utama = hasil.filter { it.lensa.peran == Peran.UTAMA && !it.sampingan }.map { it.cara to it.nilai }
+                val calon = if (p == Peran.UTAMA) CaraRedam.entries else listOf(CaraRedam.BAKU, caraTerbaik(utama)).distinct()
+                for ((i, c) in calon.withIndex()) {
+                    if (u.batal) break
+                    if (p == Peran.UTAMA && c !in CaraRedam.POKOK && hasil.any { it.cara != CaraRedam.LAMA && it.nilai?.bersih == true }) break
+                    diUi { if (ujian != null) lembarUji("Uji bayangan", "Lensa ${p.label}×, cara ${i + 1}", "Jangan sentuh HP sampai bergetar.", "Batal" to { ujian?.batal = true }) }
                     val h = try { ujiBayangan(u, c) } catch (e: Exception) { Log.w("KameraPro", "Uji bayangan $c", e); HasilBayangan(l, c, null, 0, 0, "gagal, ${e.message}") }
                     Log.i("KameraPro", "Uji bayangan ${h.baris()}")
                     hasil += h
                     // Di tempat terang bintiknya terlalu sedikit, dan kameranya memang tidak mencampur
                     if (p == Peran.UTAMA && c == CaraRedam.LAMA && h.nilai?.bersih != false && h.iso in 1 until 1000 && "bergerak" !in h.catatan) pesan = "Ruangannya terlalu terang (ISO ${h.iso}). Redupkan dulu, lalu ulangi."
-                    if (pesan != null || (c != CaraRedam.LAMA && h.nilai?.bersih == true)) break
+                    if (pesan != null) break
+                    if (c == CaraRedam.PRATINJAU && p != Peran.ULTRA && h.nilai != null) hasil += try { ujiPajanan(u, h) } catch (e: Exception) { Log.w("KameraPro", "Uji pajanan", e); emptyList() }
                 }
             }
             val batal = u.batal
@@ -2176,7 +2214,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 mesin.isiHilang = true
                 rana.sibuk = false
                 stabil = semula[0] as Stabil; peran = semula[1] as Peran; zoom = semula[2] as Float; depan = semula[3] as Boolean
-                setelan = setelan.copy(fokus = null)
+                kamera.permintaanRekam = false
+                setelan = setelan.copy(fokus = null, iso = null, rana = null)
                 konfig = null
                 if (batal) { lembar.visibility = View.GONE; if (tampil) { terapkan(); beriPesan("Uji dibatalkan.") } }
                 else selesaiBayangan(hasil, pesan)
@@ -2185,6 +2224,31 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     private fun HasilBayangan.baris() = "${lensa.peran.label}× ${cara.label}: ${nilai ?: "tidak terukur"}, ISO $iso, ${rana / 1_000_000} ms$catatan"
+
+    /**
+     * Bisakah rananya dipersingkat tanpa menyusun ulang kamera, supaya gambar tidak kabur saat HP digerakkan? Dicoba dua cara: permintaan
+     * rekam di jalur yang sama, dan pajanan manual sepertiganya dengan ISO tiga kali. Yang dilihat apakah terangnya tetap.
+     */
+    private fun ujiPajanan(u: Ujian, h: HasilBayangan): List<HasilBayangan> {
+        fun ukur(nama: String): HasilBayangan {
+            tungguUji(u, 1300)
+            val p = mesin.potretkan(24, kamera.susunanAktif?.video?.fps ?: 30)
+            val s = kamera.pantauan
+            return HasilBayangan(u.lensa, h.cara, p?.let(::nilaiCampuran), s.iso, s.rana, " x ${s.penguat}%, terang ${p?.let(::terangPotret)?.roundToInt()}, $nama", true)
+        }
+        if (u.batal) return emptyList()
+        kamera.permintaanRekam = true
+        val rekam = ukur("permintaan rekam")
+        kamera.permintaanRekam = false
+        tungguUji(u, 1200)
+        if (u.batal || !u.lensa.manual) return listOf(rekam)
+        val s = kamera.pantauan
+        diUiTunggu { setelan = setelan.copy(iso = s.isoPenuh * 3, rana = s.rana / 3); terapkan() }
+        val manual = ukur("manual, diminta ISO ${s.isoPenuh * 3}")
+        diUiTunggu { setelan = setelan.copy(iso = null, rana = null); terapkan() }
+        tungguUji(u, 300)
+        return listOf(rekam, manual)
+    }
 
     private fun ujiBayangan(u: Ujian, c: CaraRedam): HasilBayangan {
         val l = u.lensa
@@ -2203,7 +2267,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val titik = (kamera.susunanAktif?.aliran?.lebar ?: 1920) / 2f / l.tanPanjang
             goyang = (0 until 30).maxOf { i -> gerak.geseran(dari + i * 33_000_000L, dari + (i + 1) * 33_000_000L).let { (x, y) -> maxOf(kotlin.math.abs(x), kotlin.math.abs(y)) } } * titik
             val s = kamera.pantauan
-            if (goyang < 1.5f) return HasilBayangan(l, c, nilaiCampuran(p), s.iso, s.rana, ", ${kamera.susunanAktif?.aliran?.let { "${it.lebar}x${it.tinggi}" } ?: "16:9"}, ${kamera.laporan[l.id]}")
+            if (goyang < 1.5f) return HasilBayangan(l, c, nilaiCampuran(p), s.iso, s.rana, " x ${s.penguat}%, terang ${terangPotret(p).roundToInt()}, ${kamera.susunanAktif?.aliran?.let { "${it.lebar}x${it.tinggi}" } ?: "16:9"}, ${kamera.laporan[l.id]}")
             tungguUji(u, 1200)
         }
         return HasilBayangan(l, c, null, kamera.pantauan.iso, kamera.pantauan.rana, ", HP bergerak ${goyang.roundToInt()} titik")
@@ -2212,16 +2276,19 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun selesaiBayangan(hasil: List<HasilBayangan>, pesan: String?) {
         val catatan = ArrayList<String>()
         if (pesan != null) catatan += pesan
-        else for ((l, h) in hasil.groupBy { it.lensa }) {
+        else for ((l, h) in hasil.filter { !it.sampingan }.groupBy { it.lensa }) {
             val nama = "Lensa ${l.peran.label}×"
+            val utama = daftar?.ambil(Peran.UTAMA)?.let { redamTersimpan[it.id] }
             if (h.none { it.nilai != null }) { catatan += "$nama tidak bisa dinilai${if (h.any { "bergerak" in it.catatan }) " karena HP bergerak" else ""}."; continue }
-            val pilih = caraTerbaik(h.map { it.cara to it.nilai })
+            val nilai = h.map { it.cara to it.nilai }
+            val pilih = if (l.peran == Peran.UTAMA || utama == null) caraTerbaik(nilai) else caraSerasi(utama, nilai)
             redamTersimpan[l.id] = pilih
             redamDitolak -= l.id
             simpanan.edit().putString("redam_${l.id}", pilih.name).apply()
             val n = h.firstOrNull { it.cara == pilih }?.nilai
-            catatan += if (n?.bersih == true) "$nama bersih dari campuran (${pilih.label})." else "$nama masih mencampur gambar lama dengan semua cara; yang dipakai: ${pilih.label}."
+            catatan += if (l.peran != Peran.UTAMA) "$nama: ${pilih.label}${if (pilih == utama) ", sama dengan 1×" else ""}." else if (n?.bersih == true) "$nama bersih dari campuran (${pilih.label})." else "$nama masih mencampur gambar lama dengan semua cara; yang dipakai: ${pilih.label}."
         }
+        if (pesan == null) simpanan.edit().putBoolean("redam_serasi", true).apply()
         daftar?.semua?.filter { it.depan && !simpanan.contains("redam_${it.id}") }?.forEach { redamTersimpan.remove(it.id) }
         val chip = daftar?.ambil(Peran.UTAMA)?.sakelarChip.orEmpty()
         val lain = daftar?.ambil(Peran.TELE)?.sakelarChip.orEmpty().toSet()

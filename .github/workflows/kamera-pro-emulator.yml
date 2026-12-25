@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [redambayangan, bayangan] }
+      matrix: { mode: [bayangan, bayanganpratinjau, lensagelap, lensa, duniasinemastabilisipelanintipsempitpucatbolak1, stabilsinema, baliksinema, sahut] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,6 +26,7 @@ jobs:
           if [ "${{ matrix.mode }}" = gelap ]; then sed -i 's/MASUK = 4.32f; const val KELUAR = 3.74f/MASUK = -90f; const val KELUAR = -99f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/val bisa24 = rentangFps.any.*/val bisa24 = true/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt; fi
           if [[ "${{ matrix.mode }}" == lensa* || "${{ matrix.mode }}" == dunia* ]]; then
             if [[ "${{ matrix.mode }}" == *gagal ]]; then python3 uji/gagal.py; fi
+            if [[ "${{ matrix.mode }}" == lensagelap ]]; then sed -i 's/a.kali = lama.rata .*/a.kali = 9f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; grep -q 'a.kali = 9f' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; fi
             if [[ "${{ matrix.mode }}" == *usir ]]; then python3 uji/usir.py; fi
             sed -i 's/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.TELE, c)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt
             sed -i 's/if (v.lebar >= 3840) 3600 else 1900/1200/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt

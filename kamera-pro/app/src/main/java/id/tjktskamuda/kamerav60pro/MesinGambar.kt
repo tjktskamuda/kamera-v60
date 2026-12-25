@@ -340,6 +340,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Dipanggil sekali setelah lensa baru selesai disamakan langsung dengan lensa utama. */
     @Volatile var selesaiCocok: ((lensa: String, hasil: Koreksi) -> Unit)? = null
 
+    /** Lensa yang akan tampil ternyata sekian kali lebih gelap daripada yang sedang tampil, pada luas pandang yang sama. Dipanggil sebelum ia terlihat. */
+    @Volatile var terlaluGelap: ((lensa: String, kali: Float) -> Unit)? = null
+
     /** Gambar lensa lama yang ditiru, beserta zoom saat dibandingkan. */
     private class Acuan(val zoom: Float, val untuk: Masukan, val dariPatokan: Boolean) {
         @Volatile var gambar: Cuplikan? = null // dihitung di utas pencocok
@@ -351,6 +354,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         /** Dua ukuran terakhir sepakat, artinya pajanan lensa baru sudah tenang. */
         var tenang = false
         var lalu: Koreksi? = null
+        /** Berapa kali berturut-turut lensa baru jauh lebih gelap. */
+        var gelap = 0
+        @Volatile var kali = 1f
         /** Saat [gambar] dipotret menurut jam sensor. */
         var waktu = 0L
     }
@@ -479,6 +485,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (adaLama) a.gambar = Cuplikan.dari(isiAcuan, koreksiLama)
             a.gambar?.let { lama ->
                 val baru = Cuplikan.dari(isiBaru)
+                a.kali = lama.rata / maxOf(1e-4f, baru.rata)
                 val biasa = PencocokWarna.cocokkan(lama, baru, letak)
                 val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak) else null
                 if (biasa == null && sempit == null || !tebak) biasa
@@ -488,6 +495,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         }) { r ->
             if (tebak && m.nada == null) m.nada = tebakan
             a.sibuk = false
+            // Pajanannya menetap dulu; telefoto yang baru bangun memang gelap sesaat
+            a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
+            if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
             if (r == null) { a.gagal++; a.letak = null; a.lalu = null; return@hitung }
             a.gagal = 0
             a.berhasil++

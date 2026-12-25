@@ -94,6 +94,12 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     val sakelarChip: List<String> = c.availableCaptureRequestKeys.map { it.name }.filterNot { it.startsWith("android.") }
     val catatanDerau = "derau ${c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.joinToString("/") ?: "-"}" + sakelarChip.filter { n -> listOf("denoise", "tnr", "mctf", "noise").any { it in n.lowercase() } }
         .joinToString("") { " $it" }
+    /** Batas pajanan dan kemampuan yang berhubungan dengannya, untuk catatan. */
+    val catatanPajanan = run {
+        fun daftar(nama: String) = try { c.get(CC.Key(nama, IntArray::class.java))?.joinToString("/") } catch (_: RuntimeException) { null } ?: "-"
+        "ISO ${rentangIso.lower}-${rentangIso.upper}, analog ${c[CC.SENSOR_MAX_ANALOG_SENSITIVITY] ?: "-"}, penguat ${c[CC.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE] ?: "-"}, rana ${rentangRana.lower / 1000}-${rentangRana.upper / 1000} us, " +
+            "data OIS ${daftar("android.statistics.info.availableOisDataModes")}, prioritas pajanan ${daftar("android.control.aeAvailablePriorityModes")}, adegan ${daftar("android.control.availableSceneModes")}"
+    }
     val modeDerau: Set<Int> = c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.toSet().orEmpty()
     /** Mode tanpa peredam bintik, null bila lensa ini tidak menyediakannya. */
     val tanpaRedam = listOf(CaptureRequest.NOISE_REDUCTION_MODE_OFF, CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL).firstOrNull { it in modeDerau }
