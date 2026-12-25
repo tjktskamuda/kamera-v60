@@ -111,6 +111,8 @@ class Cuplikan(val rgb: FloatArray) {
         x > 0 && y > 0 && x < L - 1 && y < T - 1 &&
             maxOf(abs(nada[i] - nada[i - 1]), abs(nada[i] - nada[i + 1]), abs(nada[i] - nada[i - L]), abs(nada[i] - nada[i + L])) < 0.4f
     }
+    /** Terang rata-rata, linear. */
+    val rata: Float get() { var s = 0f; for (i in 0 until L * T) s += MERAH * rgb[3 * i] + HIJAU * rgb[3 * i + 1] + BIRU * rgb[3 * i + 2]; return s / (L * T) }
     val ragam: Float = run {
         val m = nada.average().toFloat()
         sqrt(nada.fold(0f) { a, v -> a + (v - m) * (v - m) } / nada.size)

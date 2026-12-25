@@ -766,4 +766,27 @@ class LogikaTest {
         assertEquals("semuanya masih mencampur", CaraRedam.YUV, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.6f, 2f))))
         assertEquals("selisih kecil bukan alasan pindah", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.35f, 2f))))
     }
+
+    @Test fun lensaLainMengikutiCaraLensaUtama() {
+        // Angka-angka dari uji di V60
+        val tele = listOf(CaraRedam.BAKU to Campuran(0.75f, 4.6f), CaraRedam.PRATINJAU to Campuran(0.77f, 3.2f), CaraRedam.MINIMAL to Campuran(0.78f, 4.3f))
+        assertEquals(CaraRedam.PRATINJAU, caraSerasi(CaraRedam.PRATINJAU, tele))
+        val ultra = listOf(CaraRedam.BAKU to Campuran(0.47f, 6.9f), CaraRedam.PRATINJAU to Campuran(0.43f, 1.3f))
+        assertEquals("bintiknya diredam jauh lebih keras", CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, ultra))
+        assertEquals(CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, listOf(CaraRedam.BAKU to Campuran(0.95f, 4f), CaraRedam.PRATINJAU to Campuran(0.4f, 4f))))
+        assertEquals("tidak terukur", CaraRedam.PRATINJAU, caraSerasi(CaraRedam.PRATINJAU, listOf(CaraRedam.BAKU to null, CaraRedam.PRATINJAU to null)))
+        val utama = listOf(CaraRedam.LAMA to Campuran(0.65f, 3.1f), CaraRedam.BAKU to Campuran(0.68f, 3.1f), CaraRedam.MINIMAL to Campuran(0.68f, 3f), CaraRedam.PRATINJAU to Campuran(0.87f, 9.4f))
+        assertEquals(CaraRedam.PRATINJAU, caraTerbaik(utama))
+    }
+
+    @Test fun telefotoYangTerlaluGelapTidakDipakai() {
+        val p = PenilaiTele(); var jam = 0L
+        fun lama(gelap: Float, ms: Int): Int { var n = 0; repeat(ms / 500) { jam += 500; if (p.terima(jam, gelap)) n++ }; return n }
+        lama(5.5f, 5000); assertFalse("batas awalnya longgar", p.redup)
+        p.tolak(5.5f); assertTrue(p.redup)
+        assertEquals("cahayanya sama, jadi tetap", 0, lama(5.5f, 20000)); assertEquals(0, lama(4.9f, 20000)); assertTrue(p.redup)
+        assertEquals(0, lama(4.4f, 1500)); assertEquals("sudah terang", 1, lama(4.4f, 4000)); assertFalse(p.redup)
+        lama(5.0f, 5000); assertFalse(p.redup); assertEquals("gelap lagi, tidak perlu dicoba dulu", 1, lama(5.5f, 2000)); assertTrue(p.redup)
+        p.ulang(); lama(6.0f, 3000); assertFalse(p.redup); lama(6.5f, 2000); assertTrue(p.redup)
+    }
 }

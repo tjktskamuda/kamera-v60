@@ -601,6 +601,43 @@ class PenilaiGelap {
     companion object { const val MASUK = 4.32f; const val KELUAR = 3.74f }
 }
 
+/**
+ * Kapan 3x dipotong dari lensa utama, bukan diambil dari telefoto. Bukaan telefoto V60 lebih kecil (f/2,65 terhadap f/1,88) dan ISO
+ * videonya berhenti di 3200, jadi di tempat gelap gambarnya bisa nyaris hitam sementara lensa utama masih terang. Batas awalnya sengaja
+ * longgar; yang menentukan adalah perbandingan gambar kedua lensa sebelum telefoto ditampilkan, lihat [tolak].
+ */
+class PenilaiTele {
+    /** 3x memakai lensa utama. */
+    var redup = false
+        private set
+    private var batas = AWAL
+    private var sejak = 0L
+
+    fun ulang() { redup = false; batas = AWAL; sejak = 0L }
+
+    /** Telefoto terbukti jauh lebih gelap daripada lensa utama pada kegelapan ini. */
+    fun tolak(gelap: Float) { batas = minOf(batas, gelap - 0.3f); redup = true; sejak = 0L }
+
+    /** @param gelap [kegelapan] menurut lensa utama. True bila keputusannya baru berubah. */
+    fun terima(jamMs: Long, gelap: Float): Boolean {
+        val mau = gelap > if (redup) batas - 0.6f else batas
+        if (mau == redup) { sejak = 0L; return false }
+        if (sejak == 0L) sejak = jamMs
+        if (jamMs - sejak < if (mau) 400 else 2500) return false
+        redup = mau
+        sejak = 0L
+        return true
+    }
+
+    companion object {
+        const val AWAL = 6.2f
+        /** Selisih cahaya telefoto terhadap lensa utama (EV) karena bukaannya. */
+        const val EV_TELE = 1f
+        /** Koreksi terang sekuat ini masih wajar; di atasnya bintiknya ikut membesar dan yang nyaris hitam tetap hitam. */
+        const val KALI = 2.6f
+    }
+}
+
 /** Mode Sinematik memakai 1080p 30 fps, yang didukung semua lensa V60. */
 val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
 

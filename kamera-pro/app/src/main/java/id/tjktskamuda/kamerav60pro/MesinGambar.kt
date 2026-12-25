@@ -340,6 +340,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Dipanggil sekali setelah lensa baru selesai disamakan langsung dengan lensa utama. */
     @Volatile var selesaiCocok: ((lensa: String, hasil: Koreksi) -> Unit)? = null
 
+    /** Lensa yang akan tampil ternyata sekian kali lebih gelap daripada yang sedang tampil, pada luas pandang yang sama. Dipanggil sebelum ia terlihat. */
+    @Volatile var terlaluGelap: ((lensa: String, kali: Float) -> Unit)? = null
+
     /** Gambar lensa lama yang ditiru, beserta zoom saat dibandingkan. */
     private class Acuan(val zoom: Float, val untuk: Masukan, val dariPatokan: Boolean) {
         @Volatile var gambar: Cuplikan? = null // dihitung di utas pencocok
@@ -351,6 +354,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         /** Dua ukuran terakhir sepakat, artinya pajanan lensa baru sudah tenang. */
         var tenang = false
         var lalu: Koreksi? = null
+        /** Berapa kali berturut-turut lensa baru jauh lebih gelap. */
+        var gelap = 0
+        /** Berapa kali lensa lama lebih terang; 0 = belum dibandingkan. */
+        @Volatile var kali = 0f
         /** Saat [gambar] dipotret menurut jam sensor. */
         var waktu = 0L
     }
@@ -472,6 +479,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         a.sibuk = cuplik(m, a.zoom, kirimBaru.value, isiBaru, selesai = ::sampai)
     }
 
+    /** [m] belum terlihat dan masih jauh lebih gelap daripada lensa yang tampil. Ditunggu sampai 1,5 detik, barangkali pajanannya menyusul. */
+    private fun masihGelap(a: Acuan, m: Masukan) = m === calon && pudar == 0f && (a.kali > PenilaiTele.KALI || a.kali == 0f) &&
+        SystemClock.elapsedRealtime() - m.sejak < if (a.kali == 0f) 900 else 1500
+
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
         val tebak = m.intip != null && m.nada == null && m.gambar?.asal === m.intip
         var tebakan: Nada? = null
@@ -479,6 +490,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (adaLama) a.gambar = Cuplikan.dari(isiAcuan, koreksiLama)
             a.gambar?.let { lama ->
                 val baru = Cuplikan.dari(isiBaru)
+                a.kali = lama.rata / maxOf(1e-4f, baru.rata)
                 val biasa = PencocokWarna.cocokkan(lama, baru, letak)
                 val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak) else null
                 if (biasa == null && sempit == null || !tebak) biasa
@@ -488,7 +500,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         }) { r ->
             if (tebak && m.nada == null) m.nada = tebakan
             a.sibuk = false
-            if (r == null) { a.gagal++; a.letak = null; a.lalu = null; return@hitung }
+            // Pajanannya menetap dulu; telefoto yang baru bangun memang gelap sesaat
+            a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
+            if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
+            // Gambar yang nyaris hitam tidak bisa dicocokkan; jangan menyerah sebelum diputuskan apakah lensanya jadi dipakai
+            if (r == null) { if (!masihGelap(a, m)) a.gagal++; a.letak = null; a.lalu = null; return@hitung }
             a.gagal = 0
             a.berhasil++
             a.tenang = a.lalu?.selisih(r.koreksi)?.let { it < 0.05f } == true
@@ -1061,7 +1077,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val warnaSiap = acuan?.let {
                 it.untuk !== b || (it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap)) && (b.terukur || (b.dariSiaga && letakDikenal(pasangan(a, b)) != null)) && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
             } ?: true
-            val siap = ((pajananSiap && umur > 60) || umur > (if (b.lewatKecil) 600 else 300)) && (warnaSiap || umur > sabar)
+            val siap = acuan?.let { it.untuk === b && b.lensa != a.lensa && masihGelap(it, b) } != true && ((pajananSiap && umur > 60) || umur > (if (b.lewatKecil) 600 else 300)) && (warnaSiap || umur > sabar)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
                 // Geseran yang terlalu jauh akan membuat zoomnya memantul; cukup sejajarkan sebagian
                 while (b.bobot > 0.05f && tersempit(b) > maxOf(gerakZoom.tujuan, b.besar) * 1.07f) b.bobot -= 0.05f

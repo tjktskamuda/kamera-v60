@@ -64,7 +64,10 @@ data class Setelan(
     val senter: Boolean = false,
 )
 
-data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?)
+data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?, /** Penguatan setelah sensor, 100 = tidak ada. */ val penguat: Int = 100) {
+    /** ISO termasuk penguatan setelah sensor. */
+    val isoPenuh get() = iso * penguat / 100
+}
 
 interface PendengarKamera {
     fun kameraGagal(lensa: Lensa, pesan: String, bisaDicobaLagi: Boolean)
@@ -824,12 +827,16 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     // ---- Permintaan ----
 
+    /** Hanya untuk uji: sesinya tetap, tetapi permintaannya permintaan rekam. */
+    @Volatile var permintaanRekam = false
+        set(v) { field = v; h.post { ulangi() } }
+
     /** Susunan permintaan bawaan HP yang menjadi titik awal; sebagian HP memilih jalur pengolahannya dari sini. */
     private fun acuan(k: Konfig) = if (k.video == null || k.redam.niat == CaraRedam.Niat.PRATINJAU) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD
 
     private fun jenisAliran(k: Konfig) = when {
         k.video != null && k.redam.yuv -> JenisAliran.YUV
-        k.guna > 0 && k.redam.niat != CaraRedam.Niat.PRATINJAU -> JenisAliran.VIDEO
+        k.guna > 0 && (k.redam.tanda ?: (k.redam.niat != CaraRedam.Niat.PRATINJAU)) -> JenisAliran.VIDEO
         else -> JenisAliran.LAYAR
     }
 
@@ -876,7 +883,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val s = sesi ?: return
         val k = aktif ?: return
         coba {
-            val b = pembangun(acuan(k)) ?: return@coba
+            val b = pembangun(if (permintaanRekam && k.video != null) CameraDevice.TEMPLATE_RECORD else acuan(k)) ?: return@coba
             s.setRepeatingRequest(b.build(), pantau, h)
         }
     }
@@ -1045,6 +1052,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: pantauan.iso,
                 hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,
                 hasil.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
+                hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100,
             )
             if (x === sesi) ikutiCahaya(hasil)
             if (menungguFokus) when (hasil.get(CaptureResult.CONTROL_AF_STATE)) {
