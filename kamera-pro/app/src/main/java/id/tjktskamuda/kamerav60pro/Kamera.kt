@@ -1065,7 +1065,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private fun daerahObjek(k: Konfig): MeteringRectangle? {
         val l = k.lensa
         if (!l.bisaFokus || l.titikFokus <= 0) return null
-        val (x, y) = mesin.arahObjek(l.id) ?: return null
+        val (x, y) = mesin.arahObjek(l.id, l.peran == Peran.TELE) ?: return null
         val ukuran = ukuranAliran(k)
         val rasio = ukuran.height.toFloat() / ukuran.width
         val z = if (k === aktif) zoomKirim else 1f
