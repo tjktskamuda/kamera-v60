@@ -183,7 +183,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.siagaHilang = { s -> h.post { if (siaga?.permukaan === s) { mesin.buku.tulis("lensa siaga kehilangan permukaannya"); tutupSiaga() } } }
     }
 
-    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna4_${lensa}_${kotakCahaya(gelap) + geser}"
+    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna5_${lensa}_${kotakCahaya(gelap) + geser}"
     private fun catatan(lensa: String, gelap: Float): Koreksi? =
         listOf(0, 1, -1).firstNotNullOfOrNull { Koreksi.baca(buku.baca(kunciWarna(lensa, gelap, it))) }
 
@@ -306,7 +306,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (menyediakan != null && t != null && idPerangkat != t.lensa.id) return
         when {
             t == null -> { tutupLama(); if (p != null) tutupPerangkat(p) }
-            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
+            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t) && !batalkanDulu(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
             p == null -> buka(t)
             aktif != t -> if (!gantiLaju(t)) susun(p, t)
         }
@@ -424,12 +424,29 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val k = aktif ?: return false
         val s = siaga?.konfig ?: return false
         if (!perluSinggah(k.lensa.peran, t.lensa.peran, s.lensa.peran)) return false
-        val lanjut = setelanBaru ?: setelan
-        if (!bangunkan(p, s, lanjut.copy(zoom = maxOf(1f, lanjut.zoom * t.zoomDasar / s.zoomDasar), fokus = null))) return false
+        if (!bangunkan(p, s, pengaturanSementara(setelanBaru ?: setelan, t, s))) return false
         mesin.buku.tulis("singgah di L${s.lensa.id} sebelum L${t.lensa.id}")
         singgahDulu = true
         return true
     }
+    /**
+     * Pengguna sudah memilih lensa ketiga sebelum yang kedua sempat tampil. Lensa pertama masih mengirim gambar, jadi yang kedua dibatalkan
+     * dan tujuannya dibuka dari lensa pertama. Tanpa ini kedua kameranya ditutup dulu dan gambarnya diam satu detik lebih.
+     */
+    private fun batalkanDulu(p: CameraDevice, t: Konfig): Boolean {
+        val l = lama?.konfig ?: return false
+        if (!t.menyatu(l)) return false
+        val lanjut = setelanBaru ?: setelan
+        setelanBaru = pengaturanSementara(lanjut, t, l)
+        if (!kembaliKeLama(p, l)) { setelanBaru = lanjut; return false }
+        setelanBaru = lanjut
+        mesin.buku.tulis("belum tampil, kembali ke L${l.lensa.id} sebelum L${t.lensa.id}")
+        proses()
+        return true
+    }
+    /** Pengaturan untuk lensa [k] selama tujuannya yang sebenarnya, [t], belum siap. */
+    private fun pengaturanSementara(s: Setelan, t: Konfig, k: Konfig) = s.copy(zoom = maxOf(1f, s.zoom * t.zoomDasar / k.zoomDasar), fokus = null)
+
     /** Lensa yang sedang dibangunkan hanya persinggahan; tujuannya baru diurus setelah ia tampil. */
     private var singgahDulu = false
 

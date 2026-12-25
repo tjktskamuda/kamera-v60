@@ -222,19 +222,35 @@ fun Program.redam(r: Redaman?) {
     GLES30.glUniform1i(u("uKetuk"), r?.ketuk ?: 0)
 }
 
+/** Samakan warna satu lensa dengan lensa utama; hitungannya sama dengan [Koreksi.pada]. */
+const val SAMAKAN = """
+uniform vec3 uKoreksi; uniform mat3 uCampur; uniform vec3 uHitam; uniform float uKontras;
+vec3 samakan(vec3 c){
+  vec3 l = clamp((c*c - uHitam)/(1.0 - uHitam), 0.0, 1.0);
+  if (uKontras == 1.0) l = uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l);
+  else { vec3 p = uKoreksi*pow(l, vec3(uKontras)); l = p/(p + pow(1.0 - l, vec3(uKontras))); }
+  return sqrt(clamp(uCampur*l, 0.0, 1.0));
+}
+"""
+fun Program.samakan(k: Koreksi) {
+    GLES30.glUniform3f(u("uKoreksi"), k.r, k.g, k.b)
+    GLES30.glUniformMatrix3fv(u("uCampur"), 1, false, k.campur, 0)
+    GLES30.glUniform3f(u("uHitam"), k.hr, k.hg, k.hb)
+    GLES30.glUniform1f(u("uKontras"), k.kontras)
+}
+
 private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
     "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
-    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada; uniform vec3 uKoreksi; uniform mat3 uCampur;\n" + WARNA + KELUAR + (if (kamera) REDAM else "") + """
+    "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada;\n" + SAMAKAN + WARNA + KELUAR + (if (kamera) REDAM else "") + """
 void main(){
   vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   s = (uSumber*vec4(s, 0.0, 1.0)).xy;
   vec3 c = texture(uGambar, s).rgb;
 """ + (if (kamera) "  if (uDerau > 0.0) c = bersih(s, c);\n" else "") + """  c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0); // lihat Nada di Warna.kt
-  // Samakan dengan lensa utama, lihat Koreksi di Warna.kt
-  vec3 l = c*c; c = sqrt(clamp(uCampur*(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l)), 0.0, 1.0));
+  c = samakan(c);
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = keluar(c, uAlfa);
 }"""
@@ -430,8 +446,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
         GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(u("uAlfa"), alfa)
         GLES30.glUniform2f(u("uNada"), nada.geser, nada.kali)
-        GLES30.glUniform3f(u("uKoreksi"), koreksi.r, koreksi.g, koreksi.b)
-        GLES30.glUniformMatrix3fv(u("uCampur"), 1, false, koreksi.campur, 0)
+        samakan(koreksi)
         GLES30.glUniform1i(u("uYuv"), yuv)
         ukuran(lebar, tinggi, arah)
         filter(filter, kuat, waktu)

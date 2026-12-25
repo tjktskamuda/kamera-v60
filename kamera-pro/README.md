@@ -23,7 +23,9 @@ Zoom lewat tombol bergerak seperti iPhone: mulai pelan, cepat di tengah, berhent
 
 **Berhenti sendiri.** Sebabnya disimpan di HP (`CatatanKeluar` di `BukuRekam.kt`) dan ikut tersalin lewat "Salin catatan rekaman", termasuk kesalahan di kode C++ dan memori habis menurut Android.
 
-**Lewat lensa utama.** Dari 3× ke 0,6× (dan sebaliknya) lensa yang siaga harus ditutup dulu sebelum tujuannya bisa dibuka, dan di V60 zoomnya baru bergerak setelah 2,4 detik. Sekarang lensa utama yang siaga ditampilkan dulu dan zoomnya sudah melebar sampai 1×, sementara lensa tujuannya dibuka (`singgah` di `Kamera.kt`).
+**Lewat lensa utama.** Dari 3× ke 0,6× (dan sebaliknya) lensa yang siaga harus ditutup dulu sebelum tujuannya bisa dibuka, dan di V60 zoomnya baru bergerak setelah 2,4 detik. Sekarang lensa utama yang siaga ditampilkan dulu dan zoomnya sudah melebar sampai 1×, sementara lensa tujuannya dibuka (`singgah` di `Kamera.kt`). Bila lensa ketiga dipilih sebelum yang kedua sempat tampil, yang kedua dibatalkan dan lensa pertama terus tampil (`batalkanDulu`).
+
+**Benda dekat.** Lensa 1× dan 3× berjarak sekitar satu sentimeter, jadi benda setengah meter di depan HP bergeser 13–14% tinggi gambar saat lensa berganti. Pencarian letaknya dulu berhenti di 9 dari 64 titik, sehingga gambarnya melompat dan warnanya ikut tidak disamakan. Sekarang sampai 18 titik (`GESER_MAKS` di `Warna.kt`).
 
 Lensa berikutnya dibuka selagi lensa lama masih mengirim gambar. Android tidak menyediakan cara untuk menanyakan apakah lensa V60 boleh berjalan bersamaan, jadi aplikasi mencobanya dan mengingat hasilnya per pasangan lensa. Bila ditolak, lensa lama ditutup dulu dan gambar terakhirnya digeser mengikuti giroskop selama jeda.
 
@@ -50,6 +52,8 @@ Ketiga lensa punya sensor dan pengolah gambar sendiri, sehingga terang dan ronan
 
 - Hitungannya ada di `Warna.kt`, diuji di `WarnaTest.kt`.
 - Tiap warna dikuatkan, lalu meminjam sedikit dari dua warna lain (`Koreksi`). Penguatan saja membuat tembok kuning pas tetapi benda abu-abu dan kulit di telefoto tetap kekuningan. Semua rona ikut bersuara sama kuat, seluas apa pun temboknya (`bobotRona`).
+- Di ruangan gelap seluruh gambar telefoto tertutup kabut keunguan (hitamnya 45, 30, 55 dari 255), dan penguatan ikut memperjelasnya. Tebalnya dibaca dari bagian yang hitam di lensa utama, lalu dibuang sebelum dikuatkan. Kontrasnya juga disamakan, supaya bagian redup terangkat tanpa membuat yang putih terbakar.
+- Bila letaknya ketemu tetapi warnanya tidak bisa disamakan, letaknya tetap dipakai.
 - Hasilnya berlaku untuk pratinjau, video, Sinematik, dan foto, serta diingat per lensa dan tingkat cahaya.
 - Terangnya disamakan lewat hitungan, bukan dengan menaikkan pajanan sensor, karena cara itu memotong warna yang sudah terang.
 - Bila cahaya berubah jauh sejak diukur, pengaruhnya memudar sampai lensa diganti lagi.

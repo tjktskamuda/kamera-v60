@@ -39,27 +39,27 @@ class WarnaTest {
         val benar = Koreksi(2.16f, 2.0f, 1.74f)
         val h = PencocokWarna.cocokkan(Cuplikan(adegan(0f, 0f, 1f)), lensa(adegan(2.4f, -3.1f, 1.07f), benar))
         assertNotNull(h)
-        dekat(h!!.koreksi, benar, 0.05f)
+        dekat(h!!.koreksi!!, benar, 0.05f)
         assertEquals(1.07f, h.letak.skala, 0.02f)
         assertEquals(2.4f, h.letak.x, 0.6f)
         assertEquals(-3.1f, h.letak.y, 0.6f)
         // bingkai berikutnya memakai letak sebelumnya
         val lagi = PencocokWarna.cocokkan(Cuplikan(adegan(0f, 0f, 1f)), lensa(adegan(2.9f, -2.8f, 1.07f), benar), h.letak)
-        dekat(lagi!!.koreksi, benar, 0.05f)
+        dekat(lagi!!.koreksi!!, benar, 0.05f)
     }
 
     @Test fun pemanasanTidakGagal() = PencocokWarna.pemanasan()
 
     @Test fun lensaYangSudahSamaTidakDiubah() {
         val a = adegan(0f, 0f, 1f)
-        assertTrue(!PencocokWarna.cocokkan(Cuplikan(a), lensa(a, Koreksi.NETRAL))!!.koreksi.berarti)
+        assertTrue(!PencocokWarna.cocokkan(Cuplikan(a), lensa(a, Koreksi.NETRAL))!!.koreksi!!.berarti)
     }
 
     @Test fun dindingPolosTetapBisa() {
         val a = FloatArray(Cuplikan.L * Cuplikan.T * 3) { floatArrayOf(0.4f, 0.36f, 0.07f)[it % 3] }
         val benar = Koreksi(1.9f, 2.2f, 2.1f)
         val h = PencocokWarna.cocokkan(Cuplikan(a), lensa(a, benar))!!
-        dekat(h.koreksi, benar, 0.05f)
+        dekat(h.koreksi!!, benar, 0.05f)
         assertTrue(!h.pasti)
     }
 
@@ -99,7 +99,7 @@ class WarnaTest {
 
     @Test fun temboknyaPasAbuAbunyaJuga() {
         val a = adegan(0f, 0f, 1f); val baru = lensaBercampur(a, campuran)
-        val k = PencocokWarna.cocokkan(Cuplikan(a), baru)!!.koreksi
+        val k = PencocokWarna.cocokkan(Cuplikan(a), baru)!!.koreksi!!
         val abu = { p: FloatArray, i: Int -> p[i] > 0.3f && p[i + 2] > 0.7f * p[i] }; val tembok = { p: FloatArray, i: Int -> p[i + 1] > 0.3f && p[i + 2] < 0.3f * p[i] }
         val merah = { p: FloatArray, i: Int -> p[i] > 0.2f && p[i + 1] < 0.3f * p[i] }
         for (t in listOf(abu, tembok, merah)) assertTrue("$k ${meleset(k, baru, a, t)}", meleset(k, baru, a, t) < 4f)
@@ -110,8 +110,11 @@ class WarnaTest {
     /** Hanya tembok yang terlihat: campuran yang sudah dikenal tidak boleh dilupakan. */
     @Test fun campuranDiingatDiDepanTembok() {
         val a = FloatArray(Cuplikan.L * Cuplikan.T * 3) { floatArrayOf(0.42f, 0.38f, 0.08f)[it % 3] }
-        dekat(PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran), ingat = campuran)!!.koreksi, campuran, 0.05f)
-        val k = PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran))!!.koreksi // belum pernah diukur
+        val lama = PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran), ingat = campuran)!!.koreksi!!
+        dekat(lama, campuran, 0.08f)
+        // Benda abu-abu yang baru masuk gambar sesudahnya tetap abu-abu
+        val b = adegan(0f, 0f, 1f); assertTrue("$lama", meleset(lama, lensaBercampur(b, campuran), b) { p, i -> p[i] > 0.3f && p[i + 2] > 0.7f * p[i] } < 5f)
+        val k = PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran))!!.koreksi!! // belum pernah diukur
         assertTrue("$k", listOf(k.rg, k.rb, k.gr, k.gb, k.br, k.bg).all { kotlin.math.abs(it) < 0.06f })
     }
 
@@ -126,11 +129,38 @@ class WarnaTest {
         dekat(Koreksi.NETRAL.menuju(campuran, 1f), campuran, 0.001f)
     }
 
+    /**
+     * Benda setengah meter di depan HP, di ruangan gelap (video 6.5): telefoto tertutup kabut keunguan (45, 30, 55 dari 255), kontrasnya
+     * lebih keras, dan isinya bergeser 13 titik.
+     */
+    @Test fun kabutUnguDibuangDanLetakJauhKetemu() {
+        fun l(v: Float) = (v / 255f) * (v / 255f)
+        val kabut = Koreksi(1.6f, 1.2f, 1.5f, 0.02f, 0.08f, 0f, 0.1f, 0.02f, 0.05f, l(45f), l(30f), l(55f), 0.8f)
+        val utama = adegan(0f, 0f, 1f).also { a -> for (i in a.indices step 3) if (a[i] < 0.07f) { a[i] = l(22f); a[i + 1] = l(18f); a[i + 2] = l(21f) } }
+        fun geser(a: FloatArray, dy: Int) = FloatArray(a.size) { i -> val p = i / 3; val y = (p / Cuplikan.L + dy).coerceIn(0, Cuplikan.T - 1); a[(y * Cuplikan.L + p % Cuplikan.L) * 3 + i % 3] }
+        for (dy in listOf(0, 13, -13)) {
+            val sasaran = geser(utama, dy); val baru = lensaBercampur(sasaran, kabut, 0.01f)
+            val h = PencocokWarna.cocokkan(Cuplikan(utama), baru)!!; val k = h.koreksi!!
+            assertEquals("letak $dy", dy.toFloat(), h.letak.y, 0.7f)
+            val hitam = { p: FloatArray, i: Int -> p[i] < 0.01f }; val abu = { p: FloatArray, i: Int -> p[i] > 0.3f && p[i + 2] > 0.7f * p[i] }; val tembok = { p: FloatArray, i: Int -> p[i + 1] > 0.25f && p[i + 2] < 0.3f * p[i] }
+            for ((n, t) in listOf("hitam" to hitam, "abu" to abu, "tembok" to tembok)) assertTrue("$dy $n ${meleset(k, baru, sasaran, t)} ${k.ringkas}", meleset(k, baru, sasaran, t) < 6f)
+        }
+    }
+
+    @Test fun kabutDanKontrasMenjagaPutih() {
+        val k = Koreksi(1.6f, 1.2f, 1.5f, hr = 0.03f, hg = 0.01f, hb = 0.05f, kontras = 0.8f)
+        val o = floatArrayOf(1f, 1f, 1f, 0.03f, 0.01f, 0.05f, 0f, 0f, 0f); for (i in 0..2) k.pada(o, 3 * i)
+        for (i in 0..2) assertEquals(1f, o[i], 1e-5f)
+        for (i in 3..8) assertEquals(0f, o[i], 1e-4f)
+        assertEquals(k, Koreksi.baca(k.tulis())); assertEquals(1f, k.sebagian(0f, 0f).kontras, 1e-6f); assertEquals(0f, k.sebagian(0f, 1f).hb, 1e-6f)
+        assertEquals(Koreksi.terapkan(0.3f, 1.7f), Koreksi.terapkan(0.3f, 1.7f, 0.99999f), 1e-3f)
+    }
+
     @Test fun koreksiBisaDiingat() {
         val k = Koreksi(2.1f, 1.9f, 1.6f)
         dekat(Koreksi.baca(k.tulis())!!, k, 0.001f)
         assertEquals(campuran.batasi(), Koreksi.baca(campuran.tulis())); dekat(Koreksi.baca("2.1;1.9;1.6")!!, k, 0.001f)
-        for (rusak in listOf(null, "", "rusak", "1;2", "1;0;1", "NaN;1;1", "1;1;1;0", "1;1;1;0;0;0;0;0;x")) assertNull(Koreksi.baca(rusak))
+        for (rusak in listOf(null, "", "rusak", "1;2", "1;0;1", "NaN;1;1", "1;1;1;0", "1;1;1;0;0;0;0;0;0")) assertNull(Koreksi.baca(rusak))
     }
 
     @Test fun koreksiMemudarSaatCahayaBerubah() {
