@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [duniastabilisipelanintipsempitpucathangat, duniasinemastabilisipelanintipsempitpucathangat, lensagelap, stabilsinema] }
+      matrix: { mode: [lensasinggah, lensa, duniastabilisipelanintipsempitpucatbolak1, duniasinemastabilisipelanintipsempitpucathangat, stabilsinema, gaya] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -24,7 +24,8 @@ jobs:
           if [ "${{ matrix.mode }}" = redambayangan ]; then python3 uji/lambat.py; fi
           if [[ "${{ matrix.mode }}" == sahut* ]]; then python3 uji/sahut.py; fi
           if [ "${{ matrix.mode }}" = gelap ]; then sed -i 's/MASUK = 4.32f; const val KELUAR = 3.74f/MASUK = -90f; const val KELUAR = -99f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/val bisa24 = rentangFps.any.*/val bisa24 = true/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt; fi
-          if [[ "${{ matrix.mode }}" == *hangat* ]]; then K=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Kamera.kt; sed -i 's/if (lama === l) tutupLama() }, 4000)/if (lama === l) tutupLama() }, 40000)/; s/if (n < 3) {/if (n < 3000) {/; s/^        }, 4000)$/        }, 40000)/' $K; [ $(grep -c '40000)\|n < 3000' $K) = 3 ]; fi
+          if [[ "${{ matrix.mode }}" == *hangat* ]]; then K=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Kamera.kt; sed -i 's/lanjutkan() } }, 4000)/lanjutkan() } }, 40000)/; s/^        }, 4000)$/        }, 40000)/' $K; [ $(grep -c '40000)' $K) = 2 ]; fi
+          if [[ "${{ matrix.mode }}" == *singgah* ]]; then python3 uji/singgah.py; fi
           if [ "${{ matrix.mode }}" = lensaredup ]; then W=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Warna.kt; sed -i 's/halus((gelap - 4.5f)/halus((gelap + 90f)/' $W; [ $(grep -c 'gelap + 90f' $W) = 1 ]; fi
           if [[ "${{ matrix.mode }}" == zoompotong* ]]; then L=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/const val AWAL = 6.2f/const val AWAL = -90f/; s/const val VIDEO = 5.4f/const val VIDEO = -90f/' $L; [ $(grep -c '= -90f' $L) = 1 ]; fi
           if [[ "${{ matrix.mode }}" == lensa* || "${{ matrix.mode }}" == dunia* || "${{ matrix.mode }}" == zoompotong* ]]; then

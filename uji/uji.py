@@ -107,6 +107,16 @@ elif MODE.startswith('zoompotong'): # 3x dipotong dari lensa utama; bolak-balik 
         a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); tap(a); time.sleep(3); tap(c); time.sleep(4); rana(4)
         for d in (.5,.6,.7,.8,.9,1.0,1.2,1.5,2.5): tap(a); time.sleep(d); tap(c); time.sleep(2)
         tap(a); time.sleep(3); foto('70-'+m); tap(c); time.sleep(2); rana(8); foto('71-'+m)
+elif MODE=='lensasinggah': # 3x ke 0,6x dan sebaliknya lewat lensa utama, juga saat berubah pikiran di tengah jalan
+    for m in ('Video','Sinematik'):
+        ketuk(m,14 if m=='Sinematik' else 7); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); u=cari('Lensa Ultra-wide'); print(m,a,c,u)
+        for i in range(2): tap(a); time.sleep(5); tap(c); time.sleep(4)
+        rana(4); tap(a); time.sleep(6); tap(u); time.sleep(.6); foto(f'80-{m}-berangkat'); time.sleep(8); foto(f'81-{m}-ultra'); tap(a); time.sleep(9); foto(f'82-{m}-tele'); tap(c); time.sleep(5)
+        rana(6); rana(4) # berubah pikiran
+        for d in (.15,.4,.8,1.3): tap(a); time.sleep(5); tap(u); time.sleep(d); tap(a); time.sleep(6); tap(u); time.sleep(d); tap(c); time.sleep(5)
+        foto(f'83-{m}-berubah'); rana(6)
+    ketuk('Foto',6); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); u=cari('Lensa Ultra-wide'); tap(a); time.sleep(5); tap(c); time.sleep(4); tap(a); time.sleep(4); tap(u); time.sleep(8); foto('84-foto-ultra'); rana(4)
+    tap(a); time.sleep(4); tap(u); s('input keyevent 3'); time.sleep(4); s(f'am start -W -n {A}/.MainActivity'); time.sleep(7); foto('85-kembali'); tap(cari('Lensa Utama')); time.sleep(4); foto('86')
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)

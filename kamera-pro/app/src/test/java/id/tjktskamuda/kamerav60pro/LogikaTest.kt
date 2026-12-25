@@ -791,4 +791,18 @@ class LogikaTest {
         lama(5.0f, 5000); assertFalse(p.redup); assertEquals("gelap lagi, tidak perlu dicoba dulu", 1, lama(5.5f, 2000)); assertTrue(p.redup)
         p.ulang(); lama(9f, 5000); assertFalse(p.redup)
     }
+
+    @Test fun teleKeUltraLewatLensaUtama() {
+        assertTrue(perluSinggah(Peran.TELE, Peran.ULTRA, Peran.UTAMA)); assertTrue(perluSinggah(Peran.ULTRA, Peran.TELE, Peran.UTAMA))
+        assertFalse(perluSinggah(Peran.TELE, Peran.ULTRA, null)); assertFalse(perluSinggah(Peran.TELE, Peran.ULTRA, Peran.ULTRA)) // tujuannya sendiri yang siaga
+        assertFalse(perluSinggah(Peran.TELE, Peran.UTAMA, Peran.UTAMA)); assertFalse(perluSinggah(Peran.UTAMA, Peran.TELE, Peran.UTAMA))
+    }
+
+    /** Sinematik meminjam tepi yang nanti dipotong penstabil, supaya zoom keluar sudah bergerak sebelum lensa yang lebih lebar siap. */
+    @Test fun zoomKeluarMeminjamTepi() {
+        assertEquals(1f, bagianTampil(3.1f, 2.9f), 1e-6f)
+        val z = bagianTampil(3.1f, 3.1f * MENDAHULUI, 1 / MENDAHULUI); assertEquals(1 / MENDAHULUI, z, 1e-5f)
+        assertTrue("tepinya tidak boleh ikut tampil", z / POTONG_STABIL < 1f)
+        assertEquals(0.5f, bagianTampil(1f, 2f, 1 / MENDAHULUI), 1e-6f)
+    }
 }

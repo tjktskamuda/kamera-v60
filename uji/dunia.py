@@ -23,7 +23,7 @@ PETA='class PetaWarna' in open(J+'Gl.kt').read()
 if PETA: ed('MesinGambar.kt',[('    private fun derauPada(lensa: String, waktu: Long): Float {\n','    private fun derauPada(lensa: String, waktu: Long): Float {\n        if (lensa != "tidak ada") return 0f\n',1)])
 RED=' + (if (kamera) REDAM else "")' if PETA else ''
 ed('Gl.kt',[(('  s = (uSumber*vec4(s, 0.0, 1.0)).xy;\n  vec3 c = texture(uGambar, s).rgb;\n' if PETA else '  vec3 c = texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb;\n'),'  vec3 c = """ + (if (kamera) "dunia(s)" else "texture(uGambar, (uSumber*vec4(s, 0.0, 1.0)).xy).rgb") + """;\n',1),
- ('uniform vec3 uKoreksi;\\n" + WARNA + KELUAR'+RED+' + """\nvoid main(){\n','uniform vec3 uKoreksi;\\n" + (if (kamera) DUNIA else "") + WARNA + KELUAR'+RED+' + """\nvoid main(){\n',1),
+ ('uniform vec3 uKoreksi; uniform mat3 uCampur;\\n" + WARNA + KELUAR'+RED+' + """\nvoid main(){\n','uniform vec3 uKoreksi; uniform mat3 uCampur;\\n" + (if (kamera) DUNIA else "") + WARNA + KELUAR'+RED+' + """\nvoid main(){\n',1),
  ('private fun fragmen(kamera: Boolean)',POLA+'const val DUNIA = """'+DUNIA+'"""\nprivate fun fragmen(kamera: Boolean)',1),
  ('        GLES30.glUniform1f(u("uAlfa"), alfa)\n','        GLES30.glUniform1f(u("uAlfa"), alfa)\n        GLES30.glUniform4f(u("uDunia"), Uji.d[0], Uji.d[1], Uji.d[2], Uji.d[3]); GLES30.glUniform1f(u("uTerangi"), Uji.d[4])\n        if (kamera) { GLES30.glActiveTexture(GLES30.GL_TEXTURE7); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, Uji.siap()); GLES30.glUniform1i(u("uPola"), 7) }\n',1)])
 hit='''
@@ -35,7 +35,7 @@ hit='''
 CUPLIK=('        kanvas.bacaNanti(ke.pbo) { pelukis.gambar(','        ujiDunia(m); kanvas.bacaNanti(ke.pbo) { pelukis.gambar(',1) if 'bacaNanti(ke.pbo)' in open(J+'MesinGambar.kt').read() else ('        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n','        return k.kirim(ke, { ada -> h.post { selesai(ada) } }) {\n            ujiDunia(m)\n',1)
 ed('MesinGambar.kt',[('    // ---- Zoom ----\n',hit+'\n    // ---- Zoom ----\n',1),
  CUPLIK,
- ('            val z = bagianTampil(m.besar, tampil)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
+ ('            val z = bagianTampil(m.besar, tampil, if (bolehMendahului) 1 / MENDAHULUI else 1f)\n            val (pl, pt) = potongan(m.rasio, rasio)\n','            val z = bagianTampil(m.besar, tampil, if (bolehMendahului) 1 / MENDAHULUI else 1f)\n            ujiDunia(m)\n            val (pl, pt) = potongan(m.rasio, rasio)\n',1)])
 ed('Kamera.kt',[('Pandangan(t.lensa.tanPanjang, t.lensa.tanPendek,','Pandangan(if (t.lensa.id == "1") 0.376f else 0.752f, if (t.lensa.id == "1") 0.282f else 0.564f,',1)])
 if baru:
     ed('Penstabil.kt',[('    override fun onAccuracyChanged(','''    init { kotlin.concurrent.thread(isDaemon = true, priority = 10) { var n = SystemClock.elapsedRealtimeNanos(); while (true) { val kini = SystemClock.elapsedRealtimeNanos(); while (n < kini) { n += 2_500_000L; val t = n / 1e9 % 1000.0

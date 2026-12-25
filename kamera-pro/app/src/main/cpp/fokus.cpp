@@ -108,6 +108,8 @@ struct Fokus {
     float percaya = 1;                           // seberapa cocok topeng orang dengan peta kedalaman
     float ragu = 1;                              // luas topeng yang tidak pasti dibanding yang pasti
     bool sungguhan = false;                      // topengnya memang orang, bukan benda yang mirip
+    static constexpr float LATAR_JAUH = 0.4f;
+    float latar = LATAR_JAUH;                    // jarak rata-rata latar dari bidang fokus
 
     Fokus() {
         kini.ukur(GL, GT); lalu.ukur(GL, GT); kiniK.ukur(KL, KT); laluK.ukur(KL, KT);
@@ -117,7 +119,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false;
+        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; latar = LATAR_JAUH;
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -619,6 +621,21 @@ struct Fokus {
         }
     }
 
+    // Peta jarak hanya tahu urutan: seluruh rentangnya dihabiskan benda paling dekat sampai yang paling jauh. Di 3x kaki yang terjulur
+    // memakan sebagian besar rentang itu, sehingga lemari di belakangnya tampak hampir sedekat titik fokus dan tidak ikut kabur. Karena
+    // itu batas tajam dan kuatnya kabur mengikuti jarak rata-rata latar, bukan angka tetap.
+    void nilaiLatar(float laju) {
+        float semua = 0, n = 0, s = 0;
+        for (int y = 0; y < T; y += 3) for (int x = 0; x < L; x += 3) {
+            const int i = y * L + x;
+            const float u = (x - L / 2.f) / (L * 0.45f), v = (y - T * 0.48f) / (T * 0.4f), w = expf(-(u * u + v * v));
+            semua += w;
+            const float beda = dalam - sasaran[i];
+            if (beda > 0.06f && utuh[i] < 0.5f && !(orangDipilih && orang[i] > 0.5f)) { n += w; s += w * beda; }
+        }
+        latar += ((n > semua * 0.15f ? std::min(LATAR_JAUH, s / n) : LATAR_JAUH) - latar) * laju;
+    }
+
     // ---- Satu bingkai ----
 
     // keluar: dua kanal per titik. [0] jarak dari bidang fokus: 128 tajam, 0 jauh di belakang, 255 jauh di depan.
@@ -685,9 +702,11 @@ struct Fokus {
         // Orang punya topengnya sendiri. Benda lain hanya dikenali dari jaraknya, jadi batasnya dilonggarkan supaya badannya tetap utuh.
         // Selama fokusnya dipilih sendiri, benda yang sedikit lebih dekat hampir pasti masih benda yang sama.
         const float longgar = 0.09f + 0.06f * (1 - bobotOrang), depan = 0.25f * sendiriHalus;
+        nilaiLatar(e(0.4f));
+        const float longgarJauh = std::min(longgar, 0.4f * latar), kuatJauh = jepit(0.5f / std::max(0.01f, latar - longgarJauh), 2.2f, 4.f);
         for (int i = 0; i < N; i++) {
-            float s = peta[i] - dalamHalus, a = longgar + 0.17f * utuh[i] + (s > 0 ? depan : 0.f);
-            float k = jepit((s > 0 ? std::max(0.f, s - a) : std::min(0.f, s + a)) * 2.2f, -1.f, 1.f) * kuat;
+            float s = peta[i] - dalamHalus, a = (s > 0 ? longgar + depan : longgarJauh) + 0.17f * utuh[i];
+            float k = jepit(s > 0 ? std::max(0.f, s - a) * 2.2f : std::min(0.f, s + a) * kuatJauh, -1.f, 1.f) * kuat;
             float m = adaOrang ? bobotOrang * halus(0.3f, 0.7f, orang[i]) : 0;
             keluar[2 * i] = (uint8_t) lroundf(128 + k * (1 - m) * 127);
             keluar[2 * i + 1] = (uint8_t) lroundf(m * 255);
