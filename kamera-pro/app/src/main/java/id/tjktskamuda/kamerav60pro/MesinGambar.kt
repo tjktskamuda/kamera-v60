@@ -653,7 +653,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Lensa yang lebih lebar akan segera tampil lagi: pakai lengkungan yang terukur beberapa detik lalu, digeser menurut putaran HP sejak itu. */
     private fun ingatLengkung(lama: Masukan, m: Masukan) {
         if (!penstabilJalan || m.besar >= lama.besar) return
-        val i = lengkungLalu[pasangan(lama, m)]?.takeIf { SystemClock.elapsedRealtime() - it.saat < 15_000 } ?: return
+        val i = lengkungLalu[pasangan(lama, m)]?.takeIf { SystemClock.elapsedRealtime() - it.saat < 30_000 } ?: return
         val f = gerak.fokus(m.lensa.toIntOrNull()?.and(15) ?: 15) / 2
         val (x, y) = gerak.jumlahGeseran()
         val dx = (x - i.arah.first) * f / m.luasX / i.isi.luasX
