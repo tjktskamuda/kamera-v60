@@ -43,7 +43,7 @@ for j in range(90):
     if j > 25:
         tajam = np.abs(keluar[..., 0].astype(int) - 128) < 30
         salah.append(np.mean(tajam != m) * 100)
-        k = np.zeros(7, np.float32)
+        k = np.zeros(9, np.float32)
         lib.fokus_keadaan(f, P(k))
         meleset.append(np.hypot((k[3] - pusat[0]) * L, (k[4] - pusat[1]) * T))
 print(f"salah tajam/blur: rata-rata {np.mean(salah):.1f}%, terburuk {np.max(salah):.1f}% | titik fokus meleset paling jauh {np.max(meleset):.0f} dari lebar {L}")
@@ -189,4 +189,37 @@ print(f"kipas jauh, zoom keluar: kipasnya kabur paling banyak {max(kabur):.0f} d
 assert latar[0] > 60, "di 3x latarnya seharusnya kabur"
 assert max(kabur) < 10, "objeknya ikut kabur saat petanya berganti"
 assert max(-np.diff(latar)) < 45, "blurnya berkedip"
+
+# Kursi hitam di tengah, laci berpola jelas di kanan bawahnya, jaraknya hampir sama. Tempat fokus telefoto harus sudah di kursinya selagi yang
+# tampil masih 1x, dan tetap di titik yang sama setelah 3x tampil; kalau tidak, lensanya mencari fokus di depan penonton.
+def kursi(z):
+    v = np.clip(((yy + .5 - T / 2) / z + T / 2) * 3, 0, BT - 1).astype(int); u = np.clip(((xx + .5 - L / 2) / z + L / 2) * 3, 0, BL - 1).astype(int)
+    m = (abs(u - BL * 0.5) < BL * 0.09) & (abs(v - BT * 0.48) < BT * 0.2)
+    laci = (u > BL * 0.6) & (v > BT * 0.56) & (v < BT * 0.95)
+    g = np.where(m, 40 + dunia[v, u] * 0.12, np.where(laci, 255 - dunia[v, u], dunia[v, u] * 0.5)).astype(np.uint8)
+    return np.dstack([g, g, g, np.full_like(g, 255)]), m, np.where(m, 3.0, np.where(laci, 2.9, 1.0)).astype(np.float32)
+lib.fokus_tele.argtypes = [C.c_void_p, C.c_float]
+lib.fokus_tele(f, 2.9)
+lib.fokus_ulang(f)
+minta, H = None, {}
+for j in range(150):
+    z = 3 ** np.clip((j - 60) / 20, 0, 1)
+    rgba, m, d = kursi(z)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_zoom(f, z)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 12:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta:
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    k = np.zeros(9, np.float32)
+    lib.fokus_keadaan(f, P(k))
+    H[j] = [(q - 0.5) * 2.9 / z + 0.5 for q in k[7:9]] + [m[int(k[8] * T), int(k[7] * L)]] # dalam gambar telefoto
+v = np.array([H[j] for j in range(50, 150)])
+pindah = np.abs(v[:, :2] - v[0, :2]).max()
+print(f"fokus telefoto: sebelum tampil di {v[0, 0] * 100:.0f} {v[0, 1] * 100:.0f}, sesudahnya bergeser paling jauh {pindah * 100:.0f} dari 100, di bendanya {v[:, 2].mean() * 100:.0f}% waktu")
+assert v[:, 2].all() and v[:, :2].min() > 0.15 and v[:, :2].max() < 0.85, "telefoto diarahkan ke luar objeknya"
+assert pindah < 0.1, "tempat fokusnya berpindah sesudah telefoto tampil"
 print("lulus")

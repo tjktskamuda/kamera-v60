@@ -1,0 +1,149 @@
+// Selisih letak isi dua lensa, bagian demi bagian.
+//
+// Dua lensa HP melihat dari tempat yang sedikit berbeda, jadi benda dekat dan latarnya tidak bisa pas bersamaan dengan satu geseran: di
+// video 6.8 kursinya melompat 24 titik dari 540 setiap kali lensanya berganti, padahal monitor di belakangnya diam. Di sini geserannya diukur
+// pada kisi 7 x 9 titik lalu diratakan. Lensa yang lebih lebar dilengkungkan mengikutinya sesaat selama berganti, sehingga tidak ada
+// bagian yang melompat; lengkungannya kemudian menghilang perlahan.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+constexpr int KX = 7, KY = 9, K = KX * KY;
+constexpr int W = 96, H = 128;                   // setengah dari gambar yang dibaca
+constexpr int R = 12, LX = 6, LY = 12, NX = 2 * LX + 1, NY = 2 * LY + 1; // jari-jari petaknya, dan sejauh mana dicari
+
+inline float jepit(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+
+struct Lengkung {
+    float a[W * H], b[W * H], geserA[W * H];
+    float cocok[K][NY][NX];                      // kemiripan tiap geseran
+    float h[K][3], m[K][2], d[K][2];             // kepastian (matriks 2 x 2), ukuran, dan hasil yang sudah diratakan
+    float pola[K];                               // 0 = petaknya polos, 1 = berpola jelas
+
+    static void kecilkan(const uint8_t* rgba, float* o) { // terang seperti di layar, dua kali lebih kecil
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            float s = 0;
+            for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { const uint8_t* p = rgba + ((2 * y + j) * 2 * W + 2 * x + i) * 4; s += 0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2]; }
+            // Bagian yang gelap dibuka: di sana selisih yang kecil pun berarti
+            o[y * W + x] = sqrtf(s / 4 + 4) * 16;
+        }
+        static thread_local float t[W * H];
+        for (int k = 0; k < 2; k++) {             // haluskan sedikit, bintiknya berbeda di tiap lensa
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) t[y * W + x] = (o[y * W + std::max(0, x - 1)] + 2 * o[y * W + x] + o[y * W + std::min(W - 1, x + 1)]) / 4;
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) o[y * W + x] = (t[std::max(0, y - 1) * W + x] + 2 * t[y * W + x] + t[std::min(H - 1, y + 1) * W + x]) / 4;
+        }
+    }
+    static float ambil(const float* s, float x, float y) {
+        x = jepit(x, 0, W - 1.001f); y = jepit(y, 0, H - 1.001f);
+        const int i = (int) x, j = (int) y; const float u = x - i, v = y - j; const float* p = s + j * W + i;
+        return (p[0] * (1 - u) + p[1] * u) * (1 - v) + (p[W] * (1 - u) + p[W + 1] * u) * v;
+    }
+    static float titikX(int i) { return (i + 0.5f) * W / KX; }
+    static float titikY(int j) { return (j + 0.5f) * H / KY; }
+
+    // Kemiripan petak di sekitar titik kisi pada gambar b dengan gambar a yang sudah digeser menurut letak bersamanya
+    void bandingkan(int k) {
+        const int cx = (int) titikX(k % KX), cy = (int) titikY(k / KX);
+        float q[(R + 1) * (R + 1)], w[(R + 1) * (R + 1)]; int px[(R + 1) * (R + 1)], py[(R + 1) * (R + 1)], n = 0;
+        float jw = 0, sq = 0, sqq = 0;
+        for (int j = -R; j <= R; j += 2) for (int i = -R; i <= R; i += 2) {
+            const int x = cx + i, y = cy + j;
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            const float f = expf(-(i * i + j * j) / (2 * 6.5f * 6.5f));
+            px[n] = x; py[n] = y; w[n] = f; q[n] = b[y * W + x]; jw += f; sq += f * q[n]; sqq += f * q[n] * q[n]; n++;
+        }
+        const float vq = sqq - sq * sq / jw;
+        pola[k] = vq / (vq + 3 * jw * DERAU);
+        for (int dy = -LY; dy <= LY; dy++) for (int dx = -LX; dx <= LX; dx++) {
+            float sp = 0, spp = 0, spq = 0;
+            for (int i = 0; i < n; i++) {
+                const int x = std::min(W - 1, std::max(0, px[i] + dx)), y = std::min(H - 1, std::max(0, py[i] + dy));
+                const float p = geserA[y * W + x], f = w[i] * p; sp += f; spp += f * p; spq += f * q[i];
+            }
+            const float vp = spp - sp * sp / jw;
+            cocok[k][dy + LY][dx + LX] = (spq - sp * sq / jw) / sqrtf((vp + jw * DERAU) * (vq + jw * DERAU));
+        }
+    }
+    static constexpr float DERAU = 30;           // ragam yang masih bisa berasal dari bintik; petak polos jadi tidak mirip apa pun
+
+    // Puncak di dekat [dx0], [dy0], diperhalus dengan parabola, beserta kelengkungannya: tepi lurus hanya pasti ke satu arah
+    void puncak(int k, float dx0, float dy0, float tarik) {
+        int bx = 0, by = 0; float t = -1e9f;
+        for (int y = 1; y < NY - 1; y++) for (int x = 1; x < NX - 1; x++) {
+            const float u = x - LX - dx0, v = y - LY - dy0, n = cocok[k][y][x] - tarik * (u * u + v * v);
+            if (n > t) { t = n; bx = x; by = y; }
+        }
+        const float (*c)[NX] = cocok[k]; const float p = c[by][bx];
+        const float xx = std::max(0.f, 2 * p - c[by][bx - 1] - c[by][bx + 1]), yy = std::max(0.f, 2 * p - c[by - 1][bx] - c[by + 1][bx]);
+        float xy = -(c[by + 1][bx + 1] + c[by - 1][bx - 1] - c[by + 1][bx - 1] - c[by - 1][bx + 1]) / 4;
+        const float batas = 0.95f * sqrtf(xx * yy); xy = jepit(xy, -batas, batas);
+        m[k][0] = bx - LX + (xx > 1e-4f ? jepit((c[by][bx + 1] - c[by][bx - 1]) / (2 * xx), -0.5f, 0.5f) : 0);
+        m[k][1] = by - LY + (yy > 1e-4f ? jepit((c[by + 1][bx] - c[by - 1][bx]) / (2 * yy), -0.5f, 0.5f) : 0);
+        const float yakin = jepit((p - 0.35f) / 0.4f, 0, 1);
+        h[k][0] = xx * yakin; h[k][1] = xy * yakin; h[k][2] = yy * yakin;
+    }
+
+    // Ratakan: tiap titik mengikuti ukurannya sendiri sejauh ukuran itu pasti, selebihnya mengikuti tetangganya
+    void ratakan(float lentur, float tahan, float batas) {
+        for (int p = 0; p < 60; p++) for (int k = 0; k < K; k++) {
+            const int i = k % KX, j = k / KX; float n = 0, sx = 0, sy = 0;
+            auto t = [&](int l) { n++; sx += d[l][0]; sy += d[l][1]; };
+            if (i > 0) t(k - 1);
+            if (i < KX - 1) t(k + 1);
+            if (j > 0) t(k - KX);
+            if (j < KY - 1) t(k + KX);
+            const float u = d[k][0] - m[k][0], v = d[k][1] - m[k][1], f = 1 / (1 + (u * u + v * v) / (batas * batas));
+            const float a = h[k][0] * f + lentur * n + tahan, b = h[k][1] * f, c = h[k][2] * f + lentur * n + tahan;
+            const float x = f * (h[k][0] * m[k][0] + h[k][1] * m[k][1]) + lentur * sx, y = f * (h[k][1] * m[k][0] + h[k][2] * m[k][1]) + lentur * sy;
+            const float det = a * c - b * b;
+            d[k][0] = (c * x - b * y) / det; d[k][1] = (a * y - b * x) / det;
+        }
+    }
+
+    // Kemiripan rata-rata petak yang berpola, dengan atau tanpa lengkungannya. Nol bila hampir semuanya polos.
+    float mirip(bool pakai) const {
+        float s = 0, n = 0;
+        for (int k = 0; k < K; k++) {
+            const float x = pakai ? jepit(d[k][0], -LX, LX - 0.01f) + LX : LX, y = pakai ? jepit(d[k][1], -LY, LY - 0.01f) + LY : LY;
+            const int i = std::min(NX - 2, (int) x), j = std::min(NY - 2, (int) y); const float u = x - i, v = y - j;
+            s += pola[k] * ((cocok[k][j][i] * (1 - u) + cocok[k][j][i + 1] * u) * (1 - v) + (cocok[k][j + 1][i] * (1 - u) + cocok[k][j + 1][i + 1] * u) * v); n += pola[k];
+        }
+        return n < 5 ? 0 : s / n;
+    }
+};
+} // namespace
+
+extern "C" {
+/**
+ * [lebar], [sempit] = gambar RGBA 192 x 256 dari bagian pandangan yang sama, baris pertama = atas. Titik p di gambar sempit berada di
+ * tengah + (p - tengah)·skala + (x, y) + lengkung(p) pada gambar lebar; x, y dalam bagian lebar dan tinggi gambar.
+ * keluar = 7 x 9 geseran tambahan (x, y; satuan yang sama, y ke bawah). hasil = {kemiripan tanpa, dengan lengkungan}.
+ */
+void lengkung_hitung(const uint8_t* lebar, const uint8_t* sempit, float x, float y, float skala, float* keluar, float* hasil) {
+    static thread_local Lengkung* q = nullptr; if (!q) q = new Lengkung();
+    Lengkung& s = *q;
+    Lengkung::kecilkan(lebar, s.a); Lengkung::kecilkan(sempit, s.b);
+    for (int j = 0; j < H; j++) for (int i = 0; i < W; i++)
+        s.geserA[j * W + i] = Lengkung::ambil(s.a, (i - (W - 1) / 2.f) * skala + (W - 1) / 2.f + x * W, (j - (H - 1) / 2.f) * skala + (H - 1) / 2.f + y * H);
+    memset(s.d, 0, sizeof s.d);
+    for (int k = 0; k < K; k++) { s.bandingkan(k); s.puncak(k, 0, 0, 0.0005f); }
+    s.ratakan(0.02f, 0.0005f, 3);
+    for (int p = 0; p < 3; p++) { for (int k = 0; k < K; k++) s.puncak(k, s.d[k][0], s.d[k][1], 0.004f); s.ratakan(0.012f, 0.0003f, 2); }
+    hasil[0] = s.mirip(false); hasil[1] = s.mirip(true);
+    // s.geserA dibaca pada p + d, jadi di gambar lebar geserannya d·skala
+    for (int k = 0; k < K; k++) { keluar[2 * k] = s.d[k][0] * skala / W; keluar[2 * k + 1] = s.d[k][1] * skala / H; }
+}
+}
+
+#ifdef __ANDROID__
+#include <jni.h>
+extern "C" JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_IntiLengkung_hitung(JNIEnv* env, jobject, jobject lebar, jobject sempit, jfloat x, jfloat y, jfloat skala, jfloatArray keluar, jfloatArray mirip) {
+    auto *a = (const uint8_t*) env->GetDirectBufferAddress(lebar), *b = (const uint8_t*) env->GetDirectBufferAddress(sempit);
+    float o[2 * K], m[2];
+    if (!a || !b || env->GetDirectBufferCapacity(lebar) < 16 * W * H || env->GetDirectBufferCapacity(sempit) < 16 * W * H) return;
+    lengkung_hitung(a, b, x, y, skala, o, m);
+    env->SetFloatArrayRegion(keluar, 0, 2 * K, o); env->SetFloatArrayRegion(mirip, 0, 2, m);
+}
+#endif

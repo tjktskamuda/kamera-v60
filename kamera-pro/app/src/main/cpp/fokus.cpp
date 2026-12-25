@@ -123,7 +123,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        gantiPeta = kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoomTepi = zoom; latar = LATAR_JAUH; bidikNilai = 0; bidikX = 0.5f; bidikY = 0.48f; bidikGanti = 0;
+        gantiPeta = kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoomTepi = zoom; latar = LATAR_JAUH; bidik = bidikTele = Bidik();
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -832,47 +832,67 @@ struct Fokus {
 
     // Fokus lensanya sendiri tidak tahu objek mana yang dipilih. Pada mikrofon hitam di depan lemari ia kadang memilih lemarinya, dan
     // buram seperti itu tidak bisa dibetulkan sesudahnya. Karena itu ia diberi satu petak milik objeknya yang polanya paling jelas.
-    float bidikX = 0.5f, bidikY = 0.48f, bidikNilai = 0;
-    int bidikGanti = 0;                          // sudah berapa bingkai ada tempat yang jelas lebih baik
-    void cariBidik() {
-        // Ikut objeknya dulu, juga selagi zoomnya bergerak
-        const int s0 = jepit(int(bidikY * T), 0, T - 1) * L + jepit(int(bidikX * L), 0, L - 1);
-        bidikX = jepit(bidikX - px[s0] / L, 0.05f, 0.95f);
-        bidikY = jepit(bidikY - py[s0] / T, 0.05f, 0.95f);
-        constexpr int S = 6, A = GL / S, B = GT / S, R = 1; // petak 6 x 6 titik abu-abu, jendelanya 3 x 3 petak
-        static thread_local float tajam[A * B], milik[A * B];
-        for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) {
+    //
+    // Telefoto punya petaknya sendiri, dan selalu dicari di dalam pandangan telefoto walau yang tampil masih 1x. Dulu petaknya sama dengan
+    // milik lensa utama; yang paling jelas polanya di 1x sering berada di luar pandangan telefoto, sehingga telefoto berfokus ke pojok
+    // gambarnya, lalu mencari lagi tiga kali sesudah tampil.
+    struct Bidik { float x = 0.5f, y = 0.48f; int ganti = 0; }; // ganti = sudah berapa bingkai ada tempat yang jelas lebih baik
+    Bidik bidik, bidikTele;
+    float zoomTele = 0;                          // zoom terlebar telefoto; 0 = tidak ada telefoto
+    std::vector<int> jPola = std::vector<int>((GL + 1) * (GT + 1)), jMilik = jPola; // jumlah dari sudut kiri atas
+
+    void siapkanBidik() {
+        for (int y = 0; y < GT; y++) {
+            const int y1 = std::min(y + 1, GT - 1);
+            const uint8_t *p = kini.titik(0, y), *q = kini.titik(0, y1);
             int e = 0, n = 0;
-            for (int y = b * S; y < b * S + S; y++) {
-                const uint8_t *p = kini.titik(a * S, y), *q = kini.titik(a * S, y + 1);
-                for (int x = 0; x < S; x++) {
-                    e += std::max(0, abs(int(p[x + 1]) - int(p[x])) + abs(int(q[x]) - int(p[x])) - 5);
-                    const int i = y * 2 * L + (a * S + x) * 2;
-                    n += orangDipilih ? orang[i] > 0.6f : utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.15f;
+            int *a = &jPola[(y + 1) * (GL + 1) + 1], *b = &jMilik[(y + 1) * (GL + 1) + 1];
+            for (int x = 0; x < GL; x++) {
+                const int i = y * 2 * L + x * 2;
+                if (orangDipilih ? orang[i] > 0.6f : utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.15f) {
+                    n++;
+                    e += std::max(0, abs(int(p[std::min(x + 1, GL - 1)]) - int(p[x])) + abs(int(q[x]) - int(p[x])) - 5);
                 }
+                a[x] = a[x - GL - 1] + e;
+                b[x] = b[x - GL - 1] + n;
             }
-            tajam[b * A + a] = (float) e;
-            milik[b * A + a] = n / float(S * S);
         }
-        auto nilai = [&](int a, int b) {
-            float e = 0, m = 0;
-            for (int y = b - R; y <= b + R; y++) for (int x = a - R; x <= a + R; x++) { e += tajam[y * A + x] * milik[y * A + x]; m += milik[y * A + x]; }
-            m /= (2 * R + 1) * (2 * R + 1);
+    }
+    static int petak(const std::vector<int>& j, int x, int y, int s) {
+        const int *a = &j[y * (GL + 1) + x], *b = a + s * (GL + 1);
+        return b[s] - b[0] - a[s] + a[0];
+    }
+    // [bagian] = bagian gambar ini yang masuk pandangan lensanya, di tengah. [pusat] = seberapa kuat tempat di dekat titik fokus diutamakan.
+    void cariBidik(Bidik& t, float bagian, float pusat) {
+        // Ikut objeknya dulu, juga selagi zoomnya bergerak
+        const int s0 = jepit(int(t.y * T), 0, T - 1) * L + jepit(int(t.x * L), 0, L - 1);
+        t.x = jepit(t.x - px[s0] / L, 0.05f, 0.95f);
+        t.y = jepit(t.y - py[s0] / T, 0.05f, 0.95f);
+        const int S = std::max(6, (int) lroundf(18 * bagian)), langkah = S / 3;
+        const float lebar = GL * bagian, tinggi = GT * bagian;
+        const int x0 = (int) ceilf((GL - lebar) / 2), y0 = (int) ceilf((GT - tinggi) / 2), x1 = GL - x0 - S, y1 = GT - y0 - S;
+        float cx = fx / 2, cy = fy / 2;
+        if (fabsf(cx - GL / 2.f) > lebar * 0.4f || fabsf(cy - GT / 2.f) > tinggi * 0.4f) { cx = GL / 2.f; cy = GT * (0.5f - 0.02f * bagian); }
+        const float luas = S * S;
+        auto nilai = [&](int x, int y) {
+            const float m = petak(jMilik, x, y, S) / luas;
             if (m < 0.85f) return 0.f; // latar yang ikut masuk justru lebih berpola
-            const float u = (a + 0.5f - fx / (2 * S)) / A, v = (b + 0.5f - fy / (2 * S)) / B;
-            return (e + 20) * m * expf(-(u * u + v * v) * 9);
+            const float u = (x + S / 2.f - cx) / lebar, v = (y + S / 2.f - cy) / tinggi;
+            return (petak(jPola, x, y, S) + 20 * luas / 324) * m * expf(-(u * u + v * v) * pusat);
         };
-        const int ka = jepit(int(bidikX * A), R, A - 1 - R), kb = jepit(int(bidikY * B), R, B - 1 - R);
-        float terbaik = nilai(ka, kb) * 3; // yang lama dipertahankan kecuali yang baru jelas lebih baik, supaya lensanya tidak mencari terus
-        int pa = ka, pb = kb;
-        for (int b = R; b < B - R; b++) for (int a = R; a < A - R; a++) { const float n = nilai(a, b); if (n > terbaik) { terbaik = n; pa = a; pb = b; } }
-        bidikNilai = terbaik;
+        const int ka = (int) lroundf(t.x * GL - S / 2.f), kb = (int) lroundf(t.y * GT - S / 2.f);
+        const bool masuk = ka >= x0 - 1 && ka <= x1 + 1 && kb >= y0 - 1 && kb <= y1 + 1;
+        const int a0 = jepit(ka, 0, GL - S), b0 = jepit(kb, 0, GT - S);
+        float terbaik = masuk ? nilai(a0, b0) * 3 : 0; // yang lama dipertahankan kecuali yang baru jelas lebih baik, supaya lensanya tidak mencari terus
+        const bool tetap = terbaik > 0;
+        int pa = -1, pb = -1;
+        for (int y = y0; y <= y1; y += langkah) for (int x = x0; x <= x1; x += langkah) { const float n = nilai(x, y); if (n > terbaik) { terbaik = n; pa = x; pb = y; } }
         // Lensanya mencari lagi setiap kali petaknya pindah, jadi jangan pindah karena satu dua bingkai yang meragukan
-        if (terbaik > 0 && pa == ka && pb == kb) { bidikGanti = 0; return; }
-        if (++bidikGanti < 10) return;
-        bidikGanti = 0;
-        bidikX = terbaik > 0 ? (pa + 0.5f) / A : fx / L;
-        bidikY = terbaik > 0 ? (pb + 0.5f) / B : fy / T;
+        if (tetap && pa < 0) { t.ganti = 0; return; }
+        if (++t.ganti < 10) return;
+        t.ganti = 0;
+        t.x = pa >= 0 ? (pa + S / 2.f) / GL : cx / GL;
+        t.y = pa >= 0 ? (pb + S / 2.f) / GT : cy / GT;
     }
 
     // ---- Satu bingkai ----
@@ -935,7 +955,9 @@ struct Fokus {
         if (dipilih) lacak();
         if (!dipilih) cariSendiri();
         cariUtuh();
-        cariBidik();
+        siapkanBidik();
+        cariBidik(bidik, 1, 9);
+        if (zoomTele > 0) cariBidik(bidikTele, jepit(zoom / zoomTele, 0.15f, 1.f), 16); else bidikTele = bidik;
         auto e = [&](float tau) { return 1 - expf(-dt / tau); };
         dalamHalus += (dalam - dalamHalus) * e(0.14f);
         sendiriHalus += ((dipilih || orangDipilih ? 0.f : 1.f) - sendiriHalus) * e(0.14f);
@@ -989,15 +1011,17 @@ void fokus_hapus(void* f) { delete (Fokus*) f; }
 void fokus_ulang(void* f) { ((Fokus*) f)->ulang(); }
 /** Zoom yang tampil pada bingkai berikutnya. */
 void fokus_zoom(void* f, float z) { if (z > 0.01f) ((Fokus*) f)->zoom = z; }
+/** Zoom terlebar telefoto, supaya tempat fokusnya sudah siap sebelum ia tampil. 0 = tidak ada. */
+void fokus_tele(void* f, float z) { ((Fokus*) f)->zoomTele = z; }
 void fokus_mulai(void* f) { ((Fokus*) f)->mulaiKedalaman(); }
 void fokus_terima(void* f, const float* d, int w, int h, int sudut) { ((Fokus*) f)->terimaKedalaman(d, w, h, sudut); }
 void fokus_pilih(void* f, float x, float y) { ((Fokus*) f)->pilih(x, y); }
 void fokus_otomatis(void* f) { ((Fokus*) f)->dipilih = false; }
 void fokus_bingkai(void* f, const uint8_t* rgba, const float* topeng, int sisi, int sudut, float dt, uint8_t* keluar) { ((Fokus*) f)->bingkai(rgba, topeng, sisi, sudut, dt, keluar); }
-// {ada peta, sedang memilih, orang, x, y, tempat lensanya sebaiknya berfokus: x, y}
+// {ada peta, sedang memilih, orang, x, y, tempat lensanya sebaiknya berfokus: x, y; untuk telefoto: x, y}
 float fokus_percaya(void* f) { return ((Fokus*) f)->percaya; }
 int fokus_sungguhan(void* f) { return ((Fokus*) f)->sungguhan; }
-void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; k[5] = p->bidikX; k[6] = p->bidikY; }
+void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; k[5] = p->bidik.x; k[6] = p->bidik.y; k[7] = p->bidikTele.x; k[8] = p->bidikTele.y; }
 void masukan_orang(const uint8_t* rgba, int sisi, int sudut, float* o) {
     masukan(rgba, sisi, sisi, sudut, [&](int u, int v, const float* c) { float* p = o + (v * sisi + u) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; });
 }
@@ -1016,6 +1040,7 @@ JNIEXPORT jlong JNICALL FN(buat)(JNIEnv*, jobject) { return (jlong) fokus_buat()
 JNIEXPORT void JNICALL FN(hapus)(JNIEnv*, jobject, jlong f) { fokus_hapus((void*) f); }
 JNIEXPORT void JNICALL FN(ulang)(JNIEnv*, jobject, jlong f) { fokus_ulang((void*) f); }
 JNIEXPORT void JNICALL FN(zoom)(JNIEnv*, jobject, jlong f, jfloat z) { fokus_zoom((void*) f, z); }
+JNIEXPORT void JNICALL FN(tele)(JNIEnv*, jobject, jlong f, jfloat z) { fokus_tele((void*) f, z); }
 JNIEXPORT void JNICALL FN(mulaiKedalaman)(JNIEnv*, jobject, jlong f) { fokus_mulai((void*) f); }
 JNIEXPORT void JNICALL FN(terimaKedalaman)(JNIEnv* env, jobject, jlong f, jobject d, jint w, jint h, jint s) { fokus_terima((void*) f, ALAMAT(float, d), w, h, s); }
 JNIEXPORT void JNICALL FN(pilih)(JNIEnv*, jobject, jlong f, jfloat x, jfloat y) { fokus_pilih((void*) f, x, y); }
@@ -1023,7 +1048,7 @@ JNIEXPORT void JNICALL FN(otomatis)(JNIEnv*, jobject, jlong f) { fokus_otomatis(
 JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong f, jobject rgba, jobject topeng, jint sisi, jint s, jfloat dt, jobject keluar) {
     fokus_bingkai((void*) f, ALAMAT(uint8_t, rgba), ALAMAT(float, topeng), sisi, s, dt, ALAMAT(uint8_t, keluar));
 }
-JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[7]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 7, a); }
+JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[9]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 9, a); }
 JNIEXPORT jboolean JNICALL FN(adaOrang)(JNIEnv*, jobject, jlong f) { return fokus_sungguhan((void*) f) != 0; }
 JNIEXPORT void JNICALL FN(masukanOrang)(JNIEnv* env, jobject, jobject rgba, jint sisi, jint s, jobject o) { masukan_orang(ALAMAT(uint8_t, rgba), sisi, s, ALAMAT(float, o)); }
 JNIEXPORT void JNICALL FN(masukanKedalaman)(JNIEnv* env, jobject, jobject rgba, jint w, jint h, jint s, jobject o) { masukan_kedalaman(ALAMAT(uint8_t, rgba), w, h, s, ALAMAT(float, o)); }

@@ -30,6 +30,8 @@ object Inti {
     external fun ulang(f: Long)
     /** Zoom yang tampil pada bingkai berikutnya, supaya peta tiap zoom bisa diingat. */
     external fun zoom(f: Long, z: Float)
+    /** Zoom terlebar telefoto (0 = tidak ada), supaya tempat fokusnya sudah dicari sebelum ia tampil. */
+    external fun tele(f: Long, z: Float)
     external fun mulaiKedalaman(f: Long)
     external fun terimaKedalaman(f: Long, d: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int)
     external fun pilih(f: Long, x: Float, y: Float)
@@ -40,6 +42,13 @@ object Inti {
     external fun adaOrang(f: Long): Boolean
     external fun masukanOrang(rgba: ByteBuffer, sisi: Int, sudut: Int, keluar: ByteBuffer)
     external fun masukanKedalaman(rgba: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int, keluar: ByteBuffer)
+}
+
+/** Selisih letak isi dua lensa bagian demi bagian, lihat cpp/lengkung.cpp dan [Lengkung]. */
+object IntiLengkung {
+    init { System.loadLibrary("fokus") }
+    /** [lebar], [sempit] = dua cuplikan seluas [Cuplikan]. [keluar] = geseran tiap titik kisi, [mirip] = kemiripannya tanpa dan dengan itu. */
+    external fun hitung(lebar: ByteBuffer, sempit: ByteBuffer, x: Float, y: Float, skala: Float, keluar: FloatArray, mirip: FloatArray)
 }
 
 private fun buffer(n: Int): ByteBuffer = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder())
@@ -59,7 +68,8 @@ class Pengenal(private val ctx: Context) {
     }
 
     class Keadaan(val siap: Boolean, val memilih: Boolean, val orang: Boolean, val x: Float, val y: Float,
-                  /** Bagian objeknya yang polanya paling jelas, tempat lensanya sebaiknya berfokus. */ val bidikX: Float = 0.5f, val bidikY: Float = 0.48f)
+                  /** Bagian objeknya yang polanya paling jelas, tempat lensanya sebaiknya berfokus. */ val bidikX: Float = 0.5f, val bidikY: Float = 0.48f,
+                  /** Sama, tetapi untuk telefoto: selalu di dalam pandangannya, juga selagi yang tampil masih lensa lain. */ val teleX: Float = 0.5f, val teleY: Float = 0.48f)
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
@@ -84,6 +94,8 @@ class Pengenal(private val ctx: Context) {
     private var petaAkhir: ByteBuffer? = null
     /** Tujuan catatan per detik, diisi [MesinGambar]. */
     @Volatile var catat: (String) -> Unit = {}
+    /** Zoom terlebar telefoto di HP ini, 0 = tidak ada. */
+    @Volatile var zoomTele = 0f
     private val intiAnalisis = CatatanInti()
     private val intiDalam = CatatanInti()
     private val rincianAnalisis = Rincian(70, System::nanoTime, Debug::threadCpuTimeNanos) { catat("analisis: ${intiAnalisis.pada(it)}, sampai ${sampaiMs.toInt()} ms") }
@@ -95,7 +107,7 @@ class Pengenal(private val ctx: Context) {
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
-    private val k = FloatArray(7)
+    private val k = FloatArray(9)
     private var generasi = 0
 
     // Kedalaman
@@ -193,7 +205,7 @@ class Pengenal(private val ctx: Context) {
 
     private fun baca() {
         Inti.keadaan(inti, k)
-        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4], k[5], k[6])
+        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4], k[5], k[6], k[7], k[8])
     }
 
     /**
@@ -208,7 +220,7 @@ class Pengenal(private val ctx: Context) {
             sampaiMs += (sampai - sampaiMs) * 0.1f
             rincianAnalisis.mulai()
             try {
-                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); proses(b, sudut, dt, sisa) } else kosongkan(b)
+                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); Inti.tele(inti, zoomTele); proses(b, sudut, dt, sisa) } else kosongkan(b)
                 petaAkhir = b.peta
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)

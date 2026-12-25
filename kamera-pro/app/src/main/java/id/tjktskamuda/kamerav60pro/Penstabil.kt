@@ -97,6 +97,11 @@ class Gerak(ctx: Context, val buku: BukuWarna) : SensorEventListener {
     }
 
     /**
+     * Jumlah perpindahan isi gambar sejak awal, seperti [geseran]. Selisih dua hasilnya berlaku untuk belasan detik.
+     */
+    fun jumlahGeseran(): Pair<Float, Float> = synchronized(saat) { putarY[ke].toFloat() to -putarX[ke].toFloat() }
+
+    /**
      * Perpindahan isi gambar (tangen; x ke kanan, y ke atas) karena HP berputar dari saat [dari] ke [sampai], menurut jam sensor.
      * Nol bila giroskop tidak ada atau waktunya sudah terlalu lama.
      */
@@ -210,10 +215,10 @@ void main(){
  * Gambar satu lensa pada sebuah bingkai, masih di buffer kameranya. [bagianX], [bagianY] = bagian gambar yang ditempati penampung,
  * [geserX], [geserY] = pergeseran isinya, lihat [Sejajar].
  */
-class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi, val nada: Nada) {
+class Lapisan(val gambar: GambarKamera, val matriks: FloatArray, val bagianX: Float, val bagianY: Float, val geserX: Float, val geserY: Float, val alfa: Float, val koreksi: Koreksi, val nada: Nada, val lengkung: Lengkungan? = null) {
     /** Gambar yang sama pada zoom [r] kali lebih besar. */
-    fun untuk(r: Float) = Lapisan(gambar, matriks, bagianX / r, bagianY / r, geserX, geserY, alfa, koreksi, nada)
-    fun pudar(a: Float) = Lapisan(gambar, matriks, bagianX, bagianY, geserX, geserY, a, koreksi, nada)
+    fun untuk(r: Float) = Lapisan(gambar, matriks, bagianX / r, bagianY / r, geserX, geserY, alfa, koreksi, nada, lengkung)
+    fun pudar(a: Float) = Lapisan(gambar, matriks, bagianX, bagianY, geserX, geserY, a, koreksi, nada, lengkung)
 }
 
 /** Menggambar bingkai yang masih di buffer kameranya, atau salinannya. Tiap utas GPU memakai miliknya sendiri. */
@@ -247,13 +252,14 @@ class PelukisStabil {
         for (l in lapisan) {
             val besar = derau(l.gambar)
             val perbesaran = maxOf(lebar, tinggi) / (l.gambar.asal.lebar * l.bagianY * h[n + 5] / h[n + 2])
-            val r = if (besar > 0f) Redaman(besar, peta(l.gambar, besar), jangkauan(arah, perbesaran), ketukan(arah)) else null
+            val r = if (besar > 0f) Redaman(besar, peta(l.gambar, besar), jangkauan(arah, perbesaran), ketukan(arah), l.koreksi.bayang) else null
             p.mulai(lebar, tinggi, arah)
             p.redam(r)
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             GLES30.glUniformMatrix4fv(p.u("uSumber"), 1, false, l.matriks, 0)
             GLES30.glUniform2f(p.u("uPotong"), l.bagianX, l.bagianY)
             GLES30.glUniform2f(p.u("uGeser"), l.geserX, l.geserY)
+            p.lengkung(l.lengkung, l.bagianX, l.bagianY)
             GLES30.glUniform1f(p.u("uAlfa"), l.alfa)
             GLES30.glUniform2f(p.u("uNada"), l.nada.geser, l.nada.kali)
             p.samakan(l.koreksi)

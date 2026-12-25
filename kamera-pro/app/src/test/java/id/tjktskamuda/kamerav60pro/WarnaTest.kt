@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import java.util.Random
@@ -159,11 +160,34 @@ class WarnaTest {
 
     @Test fun kabutDanKontrasMenjagaPutih() {
         val k = Koreksi(1.6f, 1.2f, 1.5f, hr = 0.03f, hg = 0.01f, hb = 0.05f, kontras = 0.8f)
-        val o = floatArrayOf(1f, 1f, 1f, 0.03f, 0.01f, 0.05f, 0f, 0f, 0f); for (i in 0..2) k.pada(o, 3 * i)
+        val o = floatArrayOf(1f, 1f, 1f, 0f, 0f, 0f); for (i in 0..1) k.pada(o, 3 * i)
         for (i in 0..2) assertEquals(1f, o[i], 1e-5f)
-        for (i in 3..8) assertEquals(0f, o[i], 1e-4f)
+        for (i in 3..5) assertEquals(0f, o[i], 0.001f) // 8 dari 255 di layar, tidak terbedakan dari hitam
+        // Makin terang tetap makin terang, tanpa bagian yang rata karena terpotong
+        var lalu = -1f; for (v in 0..255) { val t = Koreksi.terapkan(Koreksi.tanpaKabut((v / 255f) * (v / 255f), 0.03f), 1.6f, 0.8f); assertTrue("$v", t > lalu); lalu = t }
         assertEquals(k, Koreksi.baca(k.tulis())); assertEquals(1f, k.sebagian(0f, 0f).kontras, 1e-6f); assertEquals(0f, k.sebagian(0f, 1f).hb, 1e-6f)
         assertEquals(Koreksi.terapkan(0.3f, 1.7f), Koreksi.terapkan(0.3f, 1.7f, 0.99999f), 1e-3f)
+    }
+
+    /**
+     * Ultra-wide di ruangan gelap (video 6.8): nyaris hitam, berbintik, dan kontrasnya jauh lebih keras. Bagian gelapnya dulu menjadi
+     * hitam pekat bertabur titik terang, padahal di lensa utama abu-abu tua yang rata.
+     */
+    @Test fun gelapUltraWideTidakMenjadiBintik() {
+        fun l(v: Float) = (v / 255f) * (v / 255f)
+        val gelap = floatArrayOf(10f, 9f, 12f); val g = floatArrayOf(1.4f, 1.6f, 1.25f)
+        val utama = adegan(0f, 0f, 1f).also { a -> for (i in a.indices) if (i / 3 / Cuplikan.L > 34) a[i] = l(gelap[i % 3] + if (i / 3 % Cuplikan.L / 8 % 2 == 0) 0f else 14f) }
+        val asli = FloatArray(utama.size) { i -> val o = utama[i] / (1 - utama[i]) / g[i % 3]; val u = o.pow(1 / 0.62f); u / (1 + u) * 0.9996f + l(5f) }
+        // Seperti yang dibaca dari GPU: 192 x 256 titik, bulat 0 sampai 255, bintiknya terpotong di hitam
+        val isi = java.nio.ByteBuffer.allocate(Cuplikan.L * Cuplikan.T * Cuplikan.PETAK * Cuplikan.PETAK * 4); val lebar = Cuplikan.L * Cuplikan.PETAK
+        fun bintik(v: Float, b: Float) = Math.round(sqrt(v) * 255 + b * acak.nextGaussian().toFloat()).coerceIn(0, 255)
+        for (y in 0 until Cuplikan.T * Cuplikan.PETAK) for (x in 0 until lebar) for (c in 0..2) isi.put((y * lebar + x) * 4 + c, bintik(asli[(y / Cuplikan.PETAK * Cuplikan.L + x / Cuplikan.PETAK) * 3 + c], 3f).toByte())
+        val k = PencocokWarna.cocokkan(Cuplikan(utama), Cuplikan.dari(isi))!!.koreksi!!
+        val d = ArrayList<Float>(); val o = FloatArray(3)
+        for (i in utama.indices step 3) if (i / 3 / Cuplikan.L > 34 && i / 3 % Cuplikan.L / 8 % 2 == 0) { for (c in 0..2) o[c] = l(bintik(asli[i + c], 1.5f).toFloat()); k.pada(o, 0); for (c in 0..2) d += sqrt(o[c]) * 255 - gelap[c] }
+        val rata = d.average(); val sebar = sqrt(d.map { (it - rata) * (it - rata) }.average())
+        assertTrue("rata $rata, sebar $sebar, ${k.ringkas}", kotlin.math.abs(rata) < 5 && sebar < 6)
+        assertTrue("hitam pekat ${d.withIndex().count { (i, v) -> v + gelap[i % 3] < 2f } * 100 / d.size}% ${k.ringkas}", d.withIndex().count { (i, v) -> v + gelap[i % 3] < 2f } < d.size / 50)
     }
 
     @Test fun koreksiBisaDiingat() {

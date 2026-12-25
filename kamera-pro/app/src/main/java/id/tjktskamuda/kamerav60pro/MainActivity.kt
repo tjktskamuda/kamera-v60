@@ -297,6 +297,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 if (isDestroyed) return@postAtFrontOfQueue
                 if (d == null) { beriPesan("Kamera tidak terbaca. Buka ulang aplikasinya."); return@postAtFrontOfQueue }
                 daftar = d
+                pengenal.zoomTele = d.semua.firstOrNull { it.peran == Peran.TELE }?.let(d::zoomDasar) ?: 0f
                 sahutan.sampai("buka aplikasi", "daftar lensa", false)
                 bangunKeping()
                 terapkan()
