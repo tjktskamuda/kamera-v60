@@ -40,7 +40,8 @@ data class Koreksi(val r: Float, val g: Float, val b: Float) {
     /** Jangan percaya hasil yang tidak masuk akal. */
     fun batasi(): Koreksi {
         val t = ln(terang)
-        val terangAman = t.coerceIn(-1.2f, 1.2f)
+        // Di tempat redup ultra-wide dan telefoto V60 lima sampai enam kali lebih gelap (linear) daripada lensa utama
+        val terangAman = t.coerceIn(-2.1f, 2.1f)
         fun satu(v: Float) = exp(terangAman + (ln(v) - t).coerceIn(-0.5f, 0.5f))
         return Koreksi(satu(r), satu(g), satu(b))
     }
@@ -56,6 +57,13 @@ data class Koreksi(val r: Float, val g: Float, val b: Float) {
         }
 
         fun terapkan(x: Float, g: Float) = g * x / (1f + (g - 1f) * x)
+
+        /** Hanya menyamakan terang rata-ratanya (linear), untuk gambar yang terlalu berbeda untuk dicocokkan titik demi titik. */
+        fun kasar(acuan: Float, baru: Float): Koreksi {
+            fun peluang(v: Float) = v.coerceIn(0.002f, 0.95f).let { it / (1f - it) }
+            val g = peluang(acuan) / peluang(baru)
+            return Koreksi(g, g, g).batasi()
+        }
     }
 }
 

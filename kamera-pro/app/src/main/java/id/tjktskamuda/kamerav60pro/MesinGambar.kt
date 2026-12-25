@@ -366,6 +366,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var gelap = 0
         /** Berapa kali lensa lama lebih terang; 0 = belum dibandingkan. */
         @Volatile var kali = 0f
+        @Volatile var kasar = Koreksi.NETRAL
         /** Saat [gambar] dipotret menurut jam sensor. */
         var waktu = 0L
     }
@@ -499,6 +500,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             a.gambar?.let { lama ->
                 val baru = Cuplikan.dari(isiBaru)
                 a.kali = lama.rata / maxOf(1e-4f, baru.rata)
+                a.kasar = Koreksi.kasar(lama.rata, baru.rata)
                 val biasa = PencocokWarna.cocokkan(lama, baru, letak)
                 val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak) else null
                 if (biasa == null && sempit == null || !tebak) biasa
@@ -512,7 +514,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
             if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
             // Gambar yang nyaris hitam tidak bisa dicocokkan; jangan menyerah sebelum diputuskan apakah lensanya jadi dipakai
-            if (r == null) { if (!masihGelap(a, m)) a.gagal++; a.letak = null; a.lalu = null; return@hitung }
+            if (r == null) {
+                if (!masihGelap(a, m)) a.gagal++
+                a.letak = null; a.lalu = null
+                // Bagian hitam yang sudah hilang tidak bisa dicocokkan, tetapi lensanya jangan tampil gelap begitu saja
+                if (a.berhasil == 0 && m === calon && pudar == 0f && !m.patokan && !m.awal.berarti) { m.cocok = a.kasar; m.koreksi = a.kasar }
+                return@hitung
+            }
             a.gagal = 0
             a.berhasil++
             a.tenang = a.lalu?.selisih(r.koreksi)?.let { it < 0.05f } == true
