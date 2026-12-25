@@ -535,9 +535,10 @@ fun halus(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /**
  * Bagian gambar yang diambil (0..1) agar sebuah lensa tampak pada zoom [tampil].
- * [lensa] adalah zoom bingkai lensa itu sendiri; lensa tidak bisa menampilkan yang lebih lebar darinya.
+ * [lensa] adalah zoom bingkai lensa itu sendiri; lensa tidak bisa menampilkan yang lebih lebar darinya. [terluas] lebih dari 1 hanya
+ * bila tepinya nanti dipotong penstabil, lihat [MENDAHULUI].
  */
-fun bagianTampil(lensa: Float, tampil: Float): Float = (lensa / tampil).coerceIn(0.02f, 1f)
+fun bagianTampil(lensa: Float, tampil: Float, terluas: Float = 1f): Float = (lensa / tampil).coerceIn(0.02f, terluas)
 
 fun desimal(v: Float): String = "${(v * 10).roundToInt() / 10},${(v * 10).roundToInt() % 10}"
 
@@ -678,6 +679,10 @@ class PenilaiTele {
         const val KALI = 8f
     }
 }
+
+/** Dari lensa [kini] ke [tujuan] lebih cepat lewat lensa utama, asal lensa itu yang sedang siaga. */
+fun perluSinggah(kini: Peran, tujuan: Peran, siaga: Peran?): Boolean =
+    siaga == Peran.UTAMA && (kini == Peran.TELE && tujuan == Peran.ULTRA || kini == Peran.ULTRA && tujuan == Peran.TELE)
 
 /** Mode Sinematik memakai 1080p 30 fps, yang didukung semua lensa V60. */
 val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)

@@ -77,10 +77,60 @@ class WarnaTest {
         dekat(Koreksi(2f, 1.8f, 1.5f).sebagian(1f, 1f), Koreksi(2f, 1.8f, 1.5f), 0.001f)
     }
 
+    /** Telefoto V60 menurut videonya: birunya kurang, dan temboknya sudah pas padahal abu-abunya kekuningan. */
+    private val campuran = Koreksi(1.25f, 1.2f, 1.8f, 0f, 0.1f, 0f, 0.11f, -0.03f, -0.07f)
+
+    /** Kamera yang gambarnya menjadi [a] setelah dikoreksi dengan [k]. */
+    private fun lensaBercampur(a: FloatArray, k: Koreksi, bintik: Float = 0.02f): Cuplikan {
+        val o = a.copyOf()
+        for (i in o.indices step 3) { // balikkan hitungannya dengan mendekatinya berulang-ulang
+            val x = floatArrayOf(a[i], a[i + 1], a[i + 2]); val c = FloatArray(3)
+            repeat(60) { x.copyInto(c); k.pada(c, 0); for (j in 0..2) x[j] = (x[j] * (a[i + j] / maxOf(1e-4f, c[j]))).coerceIn(0.0005f, 0.98f) }
+            for (j in 0..2) o[i + j] = (x[j] * (1f + bintik * acak.nextGaussian().toFloat())).coerceIn(0f, 1f)
+        }
+        return Cuplikan(o)
+    }
+
+    private fun meleset(k: Koreksi, dari: Cuplikan, ke: FloatArray, titik: (FloatArray, Int) -> Boolean): Float {
+        val o = dari.rgb.copyOf(); val d = ArrayList<Float>()
+        for (i in o.indices step 3) if (titik(ke, i)) { k.pada(o, i); for (j in 0..2) d += kotlin.math.abs(sqrt(o[i + j]) - sqrt(ke[i + j])) * 255 }
+        return d.sorted()[d.size / 2]
+    }
+
+    @Test fun temboknyaPasAbuAbunyaJuga() {
+        val a = adegan(0f, 0f, 1f); val baru = lensaBercampur(a, campuran)
+        val k = PencocokWarna.cocokkan(Cuplikan(a), baru)!!.koreksi
+        val abu = { p: FloatArray, i: Int -> p[i] > 0.3f && p[i + 2] > 0.7f * p[i] }; val tembok = { p: FloatArray, i: Int -> p[i + 1] > 0.3f && p[i + 2] < 0.3f * p[i] }
+        val merah = { p: FloatArray, i: Int -> p[i] > 0.2f && p[i + 1] < 0.3f * p[i] }
+        for (t in listOf(abu, tembok, merah)) assertTrue("$k ${meleset(k, baru, a, t)}", meleset(k, baru, a, t) < 4f)
+        // Penguatan saja memang tidak sanggup: itulah lompatan warna yang terlihat di video
+        val penguatan = Koreksi(k.r, k.g, k.b); assertTrue(maxOf(meleset(penguatan, baru, a, abu), meleset(penguatan, baru, a, tembok)) > 4f)
+    }
+
+    /** Hanya tembok yang terlihat: campuran yang sudah dikenal tidak boleh dilupakan. */
+    @Test fun campuranDiingatDiDepanTembok() {
+        val a = FloatArray(Cuplikan.L * Cuplikan.T * 3) { floatArrayOf(0.42f, 0.38f, 0.08f)[it % 3] }
+        dekat(PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran), ingat = campuran)!!.koreksi, campuran, 0.05f)
+        val k = PencocokWarna.cocokkan(Cuplikan(a), lensaBercampur(a, campuran))!!.koreksi // belum pernah diukur
+        assertTrue("$k", listOf(k.rg, k.rb, k.gr, k.gb, k.br, k.bg).all { kotlin.math.abs(it) < 0.06f })
+    }
+
+    @Test fun campuranMenjagaAbuAbuDanPutih() {
+        val o = floatArrayOf(0.3f, 0.3f, 0.3f, 1f, 1f, 1f, 0f, 0f, 0f); val k = Koreksi(1f, 1f, 1f, 0.2f, -0.1f, 0.05f, 0.1f, -0.2f, 0.1f)
+        val p = o.copyOf(); for (i in p.indices step 3) k.pada(p, i)
+        for (i in o.indices) assertEquals(o[i], p[i], 1e-5f)
+        val m = k.campur // GPU menghitung hal yang sama
+        val x = floatArrayOf(0.5f, 0.2f, 0.1f); val y = x.copyOf().also { k.pada(it, 0) }
+        for (c in 0..2) assertEquals(y[c], m[c] * x[0] + m[c + 3] * x[1] + m[c + 6] * x[2], 1e-5f)
+        dekat(campuran.sebagian(1f, 1f), campuran, 0.001f); assertEquals(0f, campuran.sebagian(1f, 0f).rb, 1e-6f)
+        dekat(Koreksi.NETRAL.menuju(campuran, 1f), campuran, 0.001f)
+    }
+
     @Test fun koreksiBisaDiingat() {
         val k = Koreksi(2.1f, 1.9f, 1.6f)
         dekat(Koreksi.baca(k.tulis())!!, k, 0.001f)
-        for (rusak in listOf(null, "", "rusak", "1;2", "1;0;1", "NaN;1;1")) assertNull(Koreksi.baca(rusak))
+        assertEquals(campuran.batasi(), Koreksi.baca(campuran.tulis())); dekat(Koreksi.baca("2.1;1.9;1.6")!!, k, 0.001f)
+        for (rusak in listOf(null, "", "rusak", "1;2", "1;0;1", "NaN;1;1", "1;1;1;0", "1;1;1;0;0;0;0;0;x")) assertNull(Koreksi.baca(rusak))
     }
 
     @Test fun koreksiMemudarSaatCahayaBerubah() {

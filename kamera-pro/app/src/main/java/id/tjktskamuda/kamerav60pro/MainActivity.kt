@@ -1485,7 +1485,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 contentDescription = if (z == p.dasar) "Lensa ${p.nama}, ${p.label} kali" else "Zoom ${labelRoda(z).dropLast(1)} kali"
                 rotation = -sudutHp.toFloat()
                 setOnClickListener { pilihZoom(z) }
-                setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) d.ambil(p)?.let { kamera.hampirDipilih(it.id) }; false }
+                setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) d.ambil(p)?.let { kamera.hampirDipilih(it) }; false }
             }, lp(dp(42), dp(42)))
         }
         segarkanKeping()

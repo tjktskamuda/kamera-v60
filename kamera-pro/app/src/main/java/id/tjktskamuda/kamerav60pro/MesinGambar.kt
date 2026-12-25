@@ -58,8 +58,6 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var bolehPenuh = !lewatKecil
         /** Kameranya sudah terbuka dan tersusun sebelum diminta, lihat [lensaSiaga]. */
         var dariSiaga = false
-        /** Kameranya sudah mengirim gambar sejak sebelum diminta, jadi pajanannya sudah pas. */
-        var hangat = false
         /** Nada aliran kecilnya dibanding aliran penuhnya; null = belum diketahui. */
         var nada: Nada? = null
         /** Nada gambar yang sedang dipegang. */
@@ -135,7 +133,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             cocok = awal; koreksi = awal
             tiba = 0L; datang = 0L; bertumpuk = false; umurSejajar = 0f; sendiri = 0L; diminta = 0L; dilepas = false
             sejajar = Sejajar.PAS; bobot = 0f; terukur = false; penilai = null; tuju = null
-            menyatu = true; dariSiaga = true; hangat = false
+            menyatu = true; dariSiaga = true
         }
 
         /** Setengah luas pandang bingkai ini (tangen). */
@@ -501,8 +499,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 val baru = Cuplikan.dari(isiBaru)
                 a.kali = lama.rata / maxOf(1e-4f, baru.rata)
                 a.kasar = Koreksi.kasar(lama.rata, baru.rata)
-                val biasa = PencocokWarna.cocokkan(lama, baru, letak)
-                val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak) else null
+                val biasa = PencocokWarna.cocokkan(lama, baru, letak, m.awal)
+                val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak, m.awal) else null
                 if (biasa == null && sempit == null || !tebak) biasa
                 else if (sempit == null || (biasa != null && biasa.galat < 0.8f * sempit.galat)) biasa.also { tebakan = Nada.SAMA }
                 else sempit.also { tebakan = Nada.TERBATAS }
@@ -743,7 +741,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /** Lensa siaga dengan permukaan [s] dipakai lagi. False bila permukaannya sudah tidak ada. */
-    fun bangunkan(s: Surface, tahan: Int, hangat: Boolean): Boolean {
+    fun bangunkan(s: Surface, tahan: Int): Boolean {
         var bisa = false
         tunggu {
             bersiapGanti(true, tahan)
@@ -752,8 +750,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             m.penampung?.lupakan()
             m.intip?.lupakan()
             buangSisa(m)
-            m.hangat = hangat
-            buku.tulis("bangunkan lensa ${m.lensa}${if (hangat) ", sudah menyala" else ""}")
+            buku.tulis("bangunkan lensa ${m.lensa}")
             mulaiTunggu(m)
             bisa = true
         }
@@ -884,8 +881,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         private set
     private var fpsHitung = 0 // 0 = tidak sedang menghitung
     private var hitungan = 0
-    @Volatile private var hilang = 0
-    val hilangKini get() = hilang
+    private var hilang = 0
     private var diisi = 0
     /** Yang hilang dalam tiga detik pertama rekaman. */
     private var hilangMula = 0
@@ -1078,11 +1074,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Terang yang belum tenang tidak masalah: koreksinya terus mengikuti sesudah lensa ini tampil.
             // Selama yang datang baru gambar kecil, bebannya ringan dan boleh lebih sabar.
             val sabar = if (b.lewatKecil) 900 else if (stabil != null || perekam != null) 700 else if (a.masihJalan) 1400 else 900
-            // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera menyahut
-            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > if (b.hangat) 50 else 250
+            // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera
+            // menyahut. Pajanannya melanjutkan yang terakhir, jadi sudah benar begitu kameranya melaporkannya.
+            val pulang = b.patokan && b.dariSiaga && pajananSiap
             // Letak yang diingat terbantah: tunggu ukuran kedua sebentar, lalu tampil tanpa disejajarkan dan tanpa lebur
             val letak = b.terukur || penilai(a, b).letak != null
-            val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > if (b.hangat) 300 else 500
+            val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > if (b.patokan) 250 else 500
             val warnaSiap = acuan?.let {
                 it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && letakSiap && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
             } ?: true
@@ -1130,8 +1127,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         zoomBergerak = bergerak
     }
 
-    /** Hanya penstabil biasa yang punya ruang untuk itu; keluarannya tetap di dalam gambar lensanya, lihat [letakkan]. */
-    private val bolehMendahului get() = penstabilJalan && !modeSinema && stabil?.first == Stabil.STABIL
+    /** Hanya penstabil biasa yang punya ruang untuk itu, termasuk di Sinematik; keluarannya tetap di dalam gambar lensanya, lihat [letakkan]. */
+    private val bolehMendahului get() = penstabilJalan && (modeSinema || stabil?.first == Stabil.STABIL)
 
     private var lamaLebur = LEBUR
     /** Lensa yang letaknya belum pernah terukur, supaya tidak dicari lagi di setiap bingkai. */
@@ -1718,7 +1715,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun sumber(a: Masukan, b: Masukan?, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, f: Filter, k: Float, w: Float) {
         val rasio = if (arah == Arah.PEREKAM) tinggi.toFloat() / lebar else lebar.toFloat() / tinggi
         fun satu(m: Masukan, alfa: Float) {
-            val z = bagianTampil(m.besar, tampil)
+            val z = bagianTampil(m.besar, tampil, if (bolehMendahului) 1 / MENDAHULUI else 1f)
             val (pl, pt) = potongan(m.rasio, rasio)
             val g = m.letak
             var x = g.x
