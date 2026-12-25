@@ -33,6 +33,45 @@ void main(){
 }"""
 
 /**
+ * Geseran tiap bagian gambar selama lensa berganti, lihat [Lengkung]. c = titik keluaran dari tengahnya, y ke atas. uLkLuas = luas keluaran
+ * dibanding cuplikannya, uLkKuat = besar cuplikan itu pada gambar lensa ini, dikalikan kuatnya. Di luar cuplikan geserannya menghilang.
+ */
+const val LENGKUNG = """
+uniform vec2 uLengkung[${KISI_X * KISI_Y}]; uniform vec2 uLkLuas; uniform vec2 uLkKuat;
+vec2 lengkung(vec2 c){
+  if (uLkKuat.x == 0.0) return vec2(0.0);
+  vec2 q = c*uLkLuas, g = clamp(vec2(q.x + 0.5, 0.5 - q.y)*vec2(${KISI_X}.0, ${KISI_Y}.0) - 0.5, vec2(0.0), vec2(${KISI_X - 1}.0, ${KISI_Y - 1}.0) - 0.001);
+  ivec2 i = ivec2(g); vec2 f = g - vec2(i); int k = i.y*${KISI_X} + i.x;
+  vec2 d = mix(mix(uLengkung[k], uLengkung[k + 1], f.x), mix(uLengkung[k + ${KISI_X}], uLengkung[k + ${KISI_X + 1}], f.x), f.y);
+  return d*vec2(uLkKuat.x, -uLkKuat.y)*(1.0 - smoothstep(0.5, 0.85, max(abs(q.x), abs(q.y))));
+}
+"""
+
+/** Lengkungan yang sedang berlaku untuk satu gambar: isinya seperti [Lentur.kini], ukurannya seperti [Lengkung]. */
+class Lengkungan(val isi: FloatArray, val luasX: Float, val luasY: Float, val kuat: Float) {
+    fun salin() = Lengkungan(isi.copyOf(), luasX, luasY, kuat)
+}
+
+/** [bagianX], [bagianY] = bagian gambar lensa yang ditempati keluarannya. */
+fun Program.lengkung(l: Lengkungan?, bagianX: Float, bagianY: Float) {
+    GLES30.glUniform2f(u("uLkKuat"), (l?.luasX ?: 0f) * (l?.kuat ?: 0f), (l?.luasY ?: 0f) * (l?.kuat ?: 0f))
+    if (l == null) return
+    GLES30.glUniform2f(u("uLkLuas"), bagianX / l.luasX, bagianY / l.luasY)
+    GLES30.glUniform2fv(u("uLengkung[0]"), KISI_X * KISI_Y, l.isi, 0)
+}
+
+/** Seperti [VERTEX], ditambah [lengkung] untuk [fragmen]. */
+private const val VERTEX_LENGKUNG = """#version 300 es
+in vec2 aPos; uniform int uArah; out vec2 vP; out vec2 vG;
+""" + LENGKUNG + """
+void main(){
+  vec2 b = aPos*0.5 + 0.5;
+  vP = uArah == 1 ? vec2(b.y, 1.0 - b.x) : uArah == 2 ? vec2(b.x, 1.0 - b.y) : b;
+  vG = lengkung(vP - 0.5);
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}"""
+
+/**
  * Letak tiap titik kisi pada gambar kamera, dilihat dari arah kamera khayal penstabil (lihat cpp/stabil.cpp).
  * Dihitung per titik kisi, bukan per piksel, supaya video 4K tetap ringan; selisihnya jauh di bawah satu piksel.
  */
@@ -41,6 +80,7 @@ precision highp float; precision highp int;
 in vec2 aPos; uniform int uArah; out vec2 vP; out vec2 vT;
 uniform mat3 uM[9]; uniform vec2 uLuas; uniform vec2 uKeluar; uniform float uSapu; uniform float uSisi; uniform float uCermin;
 uniform vec2 uPotong; uniform vec2 uGeser; uniform mat4 uSumber;
+""" + LENGKUNG + """
 vec2 proyeksi(vec3 d){ return d.xy/max(d.z*uSisi, 0.05); }
 void main(){
   vec2 b = aPos*0.5 + 0.5;
@@ -51,7 +91,8 @@ void main(){
   vec2 p = proyeksi(uM[4]*d);
   // Baris gambar dibaca pada saat yang berbeda, jadi tiap baris memakai arah HP pada saatnya sendiri
   for (int i = 0; i < 2; i++) { float r = clamp(p.x*uSapu + 0.5, 0.0, 1.0)*8.0; int k = int(min(r, 7.0)); p = proyeksi(mix(uM[k]*d, uM[k + 1]*d, r - float(k))); }
-  vT = (uSumber*vec4(p/uLuas*0.5*uPotong + 0.5 - uGeser, 0.0, 1.0)).xy;
+  p = p/uLuas*0.5;
+  vT = (uSumber*vec4(p*uPotong + 0.5 - uGeser + lengkung(p), 0.0, 1.0)).xy;
   gl_Position = vec4(aPos, 0.0, 1.0);
 }"""
 
@@ -244,11 +285,11 @@ fun Program.samakan(k: Koreksi) {
 
 private fun fragmen(kamera: Boolean) = "#version 300 es\n" +
     (if (kamera) "#extension GL_OES_EGL_image_external_essl3 : require\n" else "") +
-    "precision highp float;\nprecision highp int;\nin vec2 vP; out vec4 o;\n" +
+    "precision highp float;\nprecision highp int;\nin vec2 vP; in vec2 vG; out vec4 o;\n" +
     "uniform ${if (kamera) "samplerExternalOES" else "sampler2D"} uGambar;\n" +
     "uniform mat4 uSumber; uniform vec2 uPotong; uniform vec2 uGeser; uniform float uCermin; uniform vec2 uUkuran; uniform float uAlfa; uniform vec2 uNada;\n" + SAMAKAN + WARNA + KELUAR + (if (kamera) REDAM else "") + """
 void main(){
-  vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser;
+  vec2 s = (vP - 0.5)*uPotong + 0.5 - uGeser + vG;
   if (uCermin > 1.5) s.y = 1.0 - s.y; else if (uCermin > 0.5) s.x = 1.0 - s.x;
   s = (uSumber*vec4(s, 0.0, 1.0)).xy;
   vec3 c = texture(uGambar, s).rgb;
@@ -434,11 +475,11 @@ open class Program(fragmen: String, verteks: String = VERTEX) {
 }
 
 /** Menggambar sumber dengan filter warna. [kamera] = langsung dari kamera, selain itu tekstur biasa. */
-class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
+class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera), VERTEX_LENGKUNG) {
     val peta = PetaWarna()
     fun gambar(
         tekstur: Int, sumber: FloatArray, arah: Arah, lebar: Int, tinggi: Int, potong: Pair<Float, Float>,
-        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null, nada: Nada = Nada.SAMA, redaman: Redaman? = null,
+        cermin: Int, filter: Filter, kuat: Float, waktu: Float, alfa: Float = 1f, koreksi: Koreksi = Koreksi.NETRAL, yuv: Int = 0, geser: Pair<Float, Float>? = null, nada: Nada = Nada.SAMA, redaman: Redaman? = null, lengkungan: Lengkungan? = null,
     ) {
         mulai(lebar, tinggi, arah)
         tekstur(0, tekstur, "uGambar", if (kamera) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D)
@@ -446,6 +487,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
         GLES30.glUniformMatrix4fv(u("uSumber"), 1, false, sumber, 0)
         GLES30.glUniform2f(u("uPotong"), potong.first, potong.second)
         GLES30.glUniform2f(u("uGeser"), geser?.first ?: 0f, geser?.second ?: 0f)
+        lengkung(lengkungan, potong.first, potong.second)
         GLES30.glUniform1f(u("uCermin"), cermin.toFloat())
         GLES30.glUniform1f(u("uAlfa"), alfa)
         GLES30.glUniform2f(u("uNada"), nada.geser, nada.kali)
@@ -457,7 +499,7 @@ class Pelukis(private val kamera: Boolean) : Program(fragmen(kamera)) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE)
         }
-        lukis()
+        if (lengkungan == null) lukis() else lukisKisi()
         if (alfa < 1f) GLES30.glDisable(GLES30.GL_BLEND)
     }
 }

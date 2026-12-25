@@ -866,4 +866,63 @@ class LogikaTest {
         // Yang dipotong penstabil lebih lebar daripada geseran terbesar, jadi tepinya tidak terlihat
         assertTrue(1 / POTONG_STABIL / MENDAHULUI + 2 * sisaGeser(1 / MENDAHULUI) < 1f)
     }
+
+    // ---- Lengkungan selama lensa berganti ----
+
+    /** Yang dihitung dari letak yang dikenal harus sama dengan yang akan terukur pada cuplikannya, dari lensa mana pun pergantiannya. */
+    @Test fun letakLebarKebalikanDariUkuran() {
+        for ((lama, m) in listOf(1f to 3.05f, 3.05f to 1f, 1f to 0.6f)) {
+            val rasioLama = 0.75f; val rasio = 0.5625f; val zoom = maxOf(zoomCuplik(lama, rasioLama), zoomCuplik(m, rasio)) * 1.08f
+            val banding = lama / m; val (bx, by) = potonganCuplik(m, rasio, zoom); val k = Sejajar(-0.012f, 0.017f, 1.02f); val gerak = 0.011f to -0.006f
+            val l = letakLebar(k, m < lama, banding * rasio / rasioLama, banding, bx, by, gerak)
+            // Seperti hasil PencocokWarna: titik lama = tengah + titik baru x skala + geser
+            val u = if (m < lama) Letak(-l.x / l.skala * Cuplikan.L, -l.y / l.skala * Cuplikan.T, 1f / l.skala) else Letak(l.x * Cuplikan.L, l.y * Cuplikan.T, l.skala)
+            val ini = sejajarkan(u, bx, by, gerak); val kembali = if (m < lama) ini else ini.kebalikan(banding * rasio / rasioLama, banding)
+            assertTrue("$lama ke $m: ${kembali.ringkas}", kembali.jarak(k) < 1e-4f)
+        }
+    }
+
+    /** Titik p di cuplikan harus jatuh di tempat yang terukur, letak bersama mana pun yang sedang dipakai menggambar. */
+    @Test fun lengkungMengikutiLetakYangDipakai() {
+        val acak = java.util.Random(5); val tambah = FloatArray(2 * KISI_X * KISI_Y) { (acak.nextFloat() - 0.5f) * 0.08f }
+        val diukur = Sejajar(0.010f, -0.014f, 1.01f); val l = Lengkung(tambah, diukur, 0.31f, 0.30f)
+        l.terhadap(diukur).forEachIndexed { i, v -> assertEquals(tambah[i], v, 1e-6f) }
+        // Sama dengan yang dikerjakan shader: s = titik keluaran / skala - geser / skala + lengkungan
+        fun tempat(k: Sejajar, d: FloatArray, t: Int): Pair<Float, Float> {
+            val x = (t % KISI_X + 0.5f) / KISI_X - 0.5f; val y = 0.5f - (t / KISI_X + 0.5f) / KISI_Y // y ke atas
+            return (x * l.luasX / k.skala - k.x / k.skala + d[2 * t] * l.luasX) to (y * l.luasY / k.skala - k.y / k.skala - d[2 * t + 1] * l.luasY)
+        }
+        for (k in listOf(Sejajar.PAS, Sejajar(0.02f, 0.01f, 0.98f))) for (t in 0 until KISI_X * KISI_Y) {
+            val a = tempat(diukur, tambah, t); val b = tempat(k, l.terhadap(k), t)
+            assertEquals(a.first, b.first, 1e-5f); assertEquals(a.second, b.second, 1e-5f)
+        }
+    }
+
+    @Test fun lengkungIkutBergeserBersamaIsinya() {
+        // Benda di kolom 2, baris 4 bergeser satu petak ke kanan dan satu ke bawah
+        val t = FloatArray(2 * KISI_X * KISI_Y).also { it[(4 * KISI_X + 2) * 2 + 1] = 0.05f }
+        val b = Lengkung(t, Sejajar.PAS, 0.3f, 0.3f).bergeser(1f / KISI_X, 1f / KISI_Y).terhadap(Sejajar.PAS)
+        assertEquals(0.05f, b[(5 * KISI_X + 3) * 2 + 1], 1e-3f); assertEquals(0f, b[(4 * KISI_X + 2) * 2 + 1], 1e-3f)
+        assertEquals(0.05f, b.maxOf { kotlin.math.abs(it) }, 1e-3f)
+    }
+
+    @Test fun lengkungYangMeragukanDitolak() {
+        val t = FloatArray(2 * KISI_X * KISI_Y) { 0.02f }
+        assertNull(Lengkung.dari(t, floatArrayOf(0.1f, 0.3f), Sejajar.PAS, 1f, 1f))
+        assertNull(Lengkung.dari(t.copyOf().also { it[9] = 0.2f }, floatArrayOf(0.5f, 0.8f), Sejajar.PAS, 1f, 1f))
+        assertNull(Lengkung.dari(t.copyOf().also { it[9] = Float.NaN }, floatArrayOf(0.5f, 0.8f), Sejajar.PAS, 1f, 1f))
+        assertEquals(0f, Lengkung.dari(t, floatArrayOf(0.8f, 0.805f), Sejajar.PAS, 1f, 1f)!!.terjauh, 0f) // sudah pas tanpa itu
+        assertEquals(0.02f, Lengkung.dari(t, floatArrayOf(0.6f, 0.8f), Sejajar.PAS, 1f, 1f)!!.terjauh, 1e-6f)
+    }
+
+    @Test fun lenturanHalusDanTidakBergantungLaju() {
+        val ke = FloatArray(2 * KISI_X * KISI_Y) { 0.05f }
+        val a = Lentur(); val b = Lentur(); var lalu = 0f; var langkah = 0f
+        repeat(10) { a.maju(ke, 1 / 30f); assertTrue(a.kini[0] >= lalu); langkah = maxOf(langkah, a.kini[0] - lalu); lalu = a.kini[0] }
+        repeat(20) { b.maju(ke, 1 / 60f) }
+        assertEquals(a.kini[7], b.kini[7], 1e-5f)
+        assertTrue("$lalu", lalu > 0.045f); assertTrue("$langkah", langkah < 0.011f) // paling banyak seperlima jaraknya tiap gambar
+        a.kali(0.5f); assertEquals(lalu / 2, a.kini[3], 1e-6f); assertEquals(0.05f - lalu / 2, a.jarak(ke), 1e-6f)
+        a.nol(); assertEquals(0f, a.kini[0], 0f)
+    }
 }

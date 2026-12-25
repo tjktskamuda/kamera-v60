@@ -288,6 +288,92 @@ fun potonganCuplik(besar: Float, rasio: Float, zoom: Float): Pair<Float, Float> 
 fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, Float>) =
     Sejajar(letak.x / Cuplikan.L * bagianX + gerak.first, -letak.y / Cuplikan.T * bagianY + gerak.second, letak.skala)
 
+// ---- Lengkungan selama lensa berganti ----
+
+/** Kisi yang diukur cpp/lengkung.cpp. */
+const val KISI_X = 7
+const val KISI_Y = 9
+
+/**
+ * Letak sebuah titik gambar lensa yang lebih sempit pada gambar lensa yang lebih lebar: tengah + titik·[skala] + ([x], [y]), dalam bagian
+ * cuplikannya, y ke bawah.
+ */
+class LetakLebar(val x: Float, val y: Float, val skala: Float)
+
+/**
+ * Letak bersama kedua lensa seperti yang seharusnya terlihat pada dua cuplikan. [k] = letak lensa yang lebih lebar. Cuplikan lensa yang akan
+ * tampil memuat [bagianX] x [bagianY] gambarnya; [luasX], [luasY] = luas gambar lensa itu dibanding luas gambar lensa yang satunya, dan
+ * [gerak] = pergeseran isinya karena HP bergerak di antara kedua gambar. [barunyaLebar] = yang akan tampil itu yang lebih lebar.
+ */
+fun letakLebar(k: Sejajar, barunyaLebar: Boolean, luasX: Float, luasY: Float, bagianX: Float, bagianY: Float, gerak: Pair<Float, Float>): LetakLebar {
+    val ini = if (barunyaLebar) k else k.kebalikan(1f / luasX, 1f / luasY)
+    val x = (ini.x - gerak.first) / bagianX
+    val y = -(ini.y - gerak.second) / bagianY
+    return if (barunyaLebar) LetakLebar(-x / ini.skala, -y / ini.skala, 1f / ini.skala) else LetakLebar(x, y, ini.skala)
+}
+
+/**
+ * Dua lensa melihat dari tempat yang sedikit berbeda, jadi benda dekat dan latarnya tidak bisa pas bersamaan dengan satu [Sejajar]. [tambah]
+ * = geseran tiap titik kisi di luar letak bersamanya, [letak] (x, y bergantian; dalam bagian cuplikan, y ke bawah). [luasX], [luasY] = besar
+ * cuplikan itu pada gambar lensa yang lebih lebar.
+ */
+class Lengkung(private val tambah: FloatArray, private val letak: Sejajar, val luasX: Float, val luasY: Float) {
+    /** Geseran yang tersisa bila letak bersama yang dipakai adalah [k]. */
+    fun terhadap(k: Sejajar) = FloatArray(tambah.size) { i ->
+        val titik = i / 2
+        if (i % 2 == 0) { val p = (titik % KISI_X + 0.5f) / KISI_X - 0.5f; tambah[i] + (p * luasX - letak.x) / (letak.skala * luasX) - (p * luasX - k.x) / (k.skala * luasX) }
+        else { val p = (titik / KISI_X + 0.5f) / KISI_Y - 0.5f; tambah[i] + (p * luasY + letak.y) / (letak.skala * luasY) - (p * luasY + k.y) / (k.skala * luasY) }
+    }
+
+    /** Isi gambarnya sudah bergeser ([dx], [dy]) bagian cuplikan sejak diukur, y ke bawah. */
+    fun bergeser(dx: Float, dy: Float): Lengkung {
+        val o = FloatArray(tambah.size)
+        for (j in 0 until KISI_Y) for (i in 0 until KISI_X) {
+            val u = (i - dx * KISI_X).coerceIn(0f, KISI_X - 1.001f); val v = (j - dy * KISI_Y).coerceIn(0f, KISI_Y - 1.001f)
+            val a = u.toInt(); val b = v.toInt(); val p = u - a; val q = v - b
+            for (c in 0..1) {
+                fun n(x: Int, y: Int) = tambah[(y * KISI_X + x) * 2 + c]
+                o[(j * KISI_X + i) * 2 + c] = (n(a, b) * (1 - p) + n(a + 1, b) * p) * (1 - q) + (n(a, b + 1) * (1 - p) + n(a + 1, b + 1) * p) * q
+            }
+        }
+        return Lengkung(o, letak, luasX, luasY)
+    }
+
+    val terjauh get() = tambah.maxOf { abs(it) }
+
+    companion object {
+        /**
+         * [mirip] = kemiripan kedua gambar tanpa dan dengan lengkungannya. Null bila gambarnya terlalu polos atau terlalu berbeda untuk
+         * dipercaya. Lengkungan yang tidak menambah apa-apa dibuang, tetapi letak bersamanya tetap berguna.
+         */
+        fun dari(tambah: FloatArray, mirip: FloatArray, letak: Sejajar, luasX: Float, luasY: Float): Lengkung? = when {
+            mirip.any { !it.isFinite() } || tambah.any { !it.isFinite() || abs(it) > 0.12f } || mirip[1] < 0.42f -> null
+            mirip[1] - mirip[0] < 0.012f -> Lengkung(FloatArray(tambah.size), letak, luasX, luasY)
+            else -> Lengkung(tambah, letak, luasX, luasY)
+        }
+    }
+}
+
+/** Seperti [GeserHalus], untuk seluruh titik kisi. */
+class Lentur {
+    val kini = FloatArray(2 * KISI_X * KISI_Y)
+    private val v = FloatArray(kini.size)
+
+    fun nol() { kini.fill(0f); v.fill(0f) }
+    fun lompat(ke: FloatArray) { ke.copyInto(kini); v.fill(0f) }
+    fun kali(s: Float) { for (i in kini.indices) { kini[i] *= s; v[i] *= s } }
+    fun maju(ke: FloatArray, dt: Float) {
+        val e = exp(-13f * dt)
+        for (i in kini.indices) {
+            val d = kini[i] - ke[i]
+            val w = v[i] + 13f * d
+            kini[i] = ke[i] + (d + w * dt) * e
+            v[i] = (v[i] - 13f * w * dt) * e
+        }
+    }
+    fun jarak(ke: FloatArray): Float { var m = 0f; for (i in kini.indices) m = maxOf(m, abs(kini[i] - ke[i])); return m }
+}
+
 /** Dua ukuran letak berturut-turut sepakat, dan selisihnya masih masuk akal untuk dua lensa di HP yang sama. */
 fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && lalu.wajar && ini.wajar
 

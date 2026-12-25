@@ -44,6 +44,13 @@ object Inti {
     external fun masukanKedalaman(rgba: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int, keluar: ByteBuffer)
 }
 
+/** Selisih letak isi dua lensa bagian demi bagian, lihat cpp/lengkung.cpp dan [Lengkung]. */
+object IntiLengkung {
+    init { System.loadLibrary("fokus") }
+    /** [lebar], [sempit] = dua cuplikan seluas [Cuplikan]. [keluar] = geseran tiap titik kisi, [mirip] = kemiripannya tanpa dan dengan itu. */
+    external fun hitung(lebar: ByteBuffer, sempit: ByteBuffer, x: Float, y: Float, skala: Float, keluar: FloatArray, mirip: FloatArray)
+}
+
 private fun buffer(n: Int): ByteBuffer = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder())
 
 /**

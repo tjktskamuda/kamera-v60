@@ -10,8 +10,10 @@ def ed(p,ps):
     open(J+p,'w').write(s)
 baru='class GerakZoom' in open(J+'Logika.kt').read()
 DUNIA='''uniform vec4 uDunia; uniform float uTerangi; uniform sampler2D uPola;
-vec3 dunia(vec2 s){ vec2 w = (s - 0.5)*2.0*uDunia.xy + uDunia.zw; vec3 k = texture(uPola, w*0.6 + 0.5).rgb; vec3 l = k*k; float g = abs(uTerangi); vec3 z = sqrt(g*l/(1.0 + (g - 1.0)*l)); return uTerangi < 0.0 ? z*0.8588 + 0.0627 : z; }
+vec3 dunia(vec2 s){ vec2 w = (s - 0.5)*2.0*uDunia.xy + uDunia.zw; PARALAKS vec3 k = texture(uPola, w*0.6 + 0.5).rgb; vec3 l = k*k; float g = abs(uTerangi); vec3 z = sqrt(g*l/(1.0 + (g - 1.0)*l)); return uTerangi < 0.0 ? z*0.8588 + 0.0627 : z; }
 '''
+# paralaks: benda dekat di tengah, terlihat sedikit lebih ke atas oleh lensa tele daripada oleh lensa utama, sedangkan latarnya pas
+DUNIA=DUNIA.replace('PARALAKS','vec2 v = w - (abs(uTerangi) > 1.2 ? vec2(0.004, 0.028) : vec2(0.0)); if (max(abs(v.x)*1.5, abs(v.y)) < 0.13) w = v + vec2(0.35, 0.21);' if 'paralaks' in sys.argv[1] else '')
 POLA='''object Uji { var d = FloatArray(5); var pola = 0
     fun siap(): Int { if (pola != 0) return pola
         val b = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val r = java.util.Random(7); val p = android.graphics.Paint(1); c.drawColor(0xFF8A8A8A.toInt())
