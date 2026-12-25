@@ -34,7 +34,7 @@ object IntiStabil {
     /** Gambar cadangan untuk bingkai pengisi [id]. */
     external fun ganti(a: Long, id: Long, waktu: Double, hx: Float, hy: Float, lx: Float, ly: Float)
     /** Bingkai pengisi [id]: isinya digeser sejauh (x, y), gambar cadangannya (hx, hy), dan gambarnya milik [asal] bingkai sesudahnya. */
-    external fun geser(a: Long, id: Long, x: Float, y: Float, hx: Float, hy: Float, asal: Int)
+    external fun geser(a: Long, id: Long, x: Float, y: Float, hx: Float, hy: Float, asal: Int, asalCadangan: Int)
     external fun ulang(a: Long, jalur: Int)
     external fun petakan(a: Long, p: FloatArray, balik: Boolean)
     external fun ingat(a: Long, lensa: Int, jam: Float, skala: Float)
@@ -305,6 +305,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     class Slot(val salinan: Salinan?, var lapisan: List<Lapisan>? = null) {
         /** Untuk bingkai pengisi: gambar tetangga satunya, dipakai bila yang utama tidak memuat bagian yang harus tampil. */
         var cadangan: List<Lapisan>? = null
+        /** Sama, untuk bingkai yang berupa salinan. */
+        var salinanCadangan: Salinan? = null
+        fun salinanDari(h: FloatArray) = if (h[IntiStabil.HASIL - 1] > 0.5f) salinanCadangan ?: salinan else salinan
         /** Sedang digambar oleh [UtasRekam]. */
         var dikirim = false
         var id = -1L
@@ -337,8 +340,8 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     }
 
     /** Lihat [GeserIsian]. Dua lensa yang berbeda sudah sejajar satu sama lain tepat ketika berganti, jadi di antaranya tidak ada geseran. */
-    fun geser(a: Letak, b: Letak, x: Float, dariBaru: Boolean, asal: Int) =
-        if (a.lensa == b.lensa && a.sisi == b.sisi) GeserIsian(a.isiX, a.isiY, b.isiX, b.isiY, x, dariBaru, asal) else GeserIsian(0f, 0f, 0f, 0f, x, dariBaru, asal)
+    fun geser(a: Letak, b: Letak, x: Float, dariBaru: Boolean, sesudah: Int) =
+        if (a.lensa == b.lensa && a.sisi == b.sisi) GeserIsian(a.isiX, a.isiY, b.isiX, b.isiY, x, dariBaru, sesudah) else GeserIsian(0f, 0f, 0f, 0f, x, dariBaru, sesudah)
 
     private var susunan: SusunanStabil? = null
     private val slot = ArrayList<Slot>()
@@ -414,17 +417,34 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         batas = Int.MAX_VALUE
     }
 
-    private fun bebas(s: Slot): Boolean { val k = s.salinan; return k != null && k.dikirim == 0 && k !== terakhir?.salinan && antre.none { it.first.salinan === k } }
+    private fun bebas(s: Slot): Boolean {
+        val k = s.salinan ?: return false
+        fun pakai(p: Slot?) = p != null && (p.salinan === k || p.salinanCadangan === k)
+        return k.dikirim == 0 && !pakai(terakhir) && antre.none { pakai(it.first) }
+    }
 
     private fun kosong(): Slot? {
         slot.firstOrNull(::bebas)?.let { return it }
         val u = susunan ?: return null
-        if (slot.size >= banyakSlot(u)) return null
+        if (slot.size >= palingBanyak(u)) return null
         return tambahSlot(u)
     }
 
     /** Selain yang ditunda dan yang tampil, ada tempat untuk yang sedang digambar utas perekam. Perekam kadang menahannya sepertiga detik. */
-    private fun banyakSlot(u: SusunanStabil) = minOf(batas, u.tunda + 2 + if (maxOf(u.lebar, u.tinggi) > 2600) 3 else 9)
+    private fun banyakSlot(u: SusunanStabil) = minOf(batas, u.tunda + 2 + if (besar(u)) 3 else 9)
+    /**
+     * Sekali-sekali, sekitar satu detik sesudah mulai, perekam V60 berhenti menerima gambar sampai satu detik penuh. Gambar yang datang
+     * selama itu disimpan di tempat tambahan, yang baru dibuat saat dibutuhkan dan dibuang lagi sesudah merekam.
+     */
+    private fun palingBanyak(u: SusunanStabil) = if (merekam && !besar(u)) minOf(batas, banyakSlot(u) + u.fps * 5 / 4) else banyakSlot(u)
+    private fun besar(u: SusunanStabil) = maxOf(u.lebar, u.tinggi) > 2600
+
+    /** Buang tempat tambahannya. */
+    private fun pangkas() {
+        val u = susunan ?: return
+        var lebih = slot.size - banyakSlot(u)
+        if (lebih > 0) slot.removeAll { s -> (lebih > 0 && bebas(s)).also { if (it) { s.salinan?.hapus(); lebih-- } } }
+    }
 
     private fun tambahSlot(u: SusunanStabil): Slot? {
         while (GLES30.glGetError() != 0) Unit
@@ -440,7 +460,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     }
 
     /** Siapkan satu penampung lagi sebelum merekam. Membuatnya di awal rekaman menahan gambarnya. */
-    fun cicil() { val u = susunan ?: return; if (!merekam && slot.size < banyakSlot(u)) tambahSlot(u) }
+    fun cicil() { val u = susunan ?: return; if (merekam) return; if (slot.size < banyakSlot(u)) tambahSlot(u) else pangkas() }
 
     /** Gambar kecil dari kamera untuk mengukur sisa goyangan. */
     fun perkecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, ke: ByteBuffer) = kanvasKecil.baca(ke) { lukisKecil(tekstur, matriks, potongX, potongY, Arah.BITMAP) }
@@ -516,12 +536,18 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         k.y.gambari { lukis(1, u.lebar, u.tinggi) }
         k.uv.gambari { lukis(2, u.lebar / 2, u.tinggi / 2) }
         val lama = terakhir?.salinan
-        for (p in sebelum) masukkan(Slot((if (p.dariBaru) k else lama) ?: continue), p.letak.lihat(p.besar, p.tampil), p.waktu, geser = p.geser)
+        for (p in sebelum) {
+            val isi = Slot((if (p.dariBaru) k else lama) ?: continue)
+            val c = p.letakCadangan?.takeIf { it.lensa == p.letak.lensa && it.sisi == p.letak.sisi }
+            if (c != null) isi.salinanCadangan = if (p.dariBaru) lama else k
+            masukkan(isi, p.letak.lihat(p.besar, p.tampil), p.waktu, c.takeIf { isi.salinanCadangan != null }, p.geser)
+        }
         masukkan(s, l, waktuRekam)
         return true
     }
 
-    class Pengisi(val dariBaru: Boolean, val letak: Letak, val besar: Float, val tampil: Double, val waktu: Long, val geser: GeserIsian)
+    /** @param letakCadangan letak gambar di sisi satunya, atau null bila gambar itu tidak bisa dipakai */
+    class Pengisi(val dariBaru: Boolean, val letak: Letak, val besar: Float, val tampil: Double, val waktu: Long, val geser: GeserIsian, val letakCadangan: Letak?)
 
     private fun masukkan(s: Slot, l: Letak, waktuRekam: Long, cadangan: Letak? = null, geser: GeserIsian? = null) {
         val u = susunan ?: return
@@ -532,7 +558,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         gerak.kenali(l.lensa)
         IntiStabil.bingkai(gerak.inti, s.id, waktu, luas, l.lensa, l.kecil, l.cx, l.cy)
         if (cadangan != null) IntiStabil.ganti(gerak.inti, s.id, cadangan.waktu, cadangan.hx, cadangan.hy, cadangan.lx, cadangan.ly)
-        if (geser != null) IntiStabil.geser(gerak.inti, s.id, geser.x1, geser.y1, geser.x2, geser.y2, geser.asal)
+        if (geser != null) IntiStabil.geser(gerak.inti, s.id, geser.x1, geser.y1, geser.x2, geser.y2, geser.asal, geser.asalCadangan)
         val lama = terakhir
         terakhir = s
         letakAkhir = l
@@ -569,7 +595,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
 
     private fun gambar(s: Slot, lapisan: List<Lapisan>?, h: FloatArray, arah: Arah, lebar: Int, tinggi: Int, cermin: Int, filter: Filter, kuat: Float, waktu: Float) {
         val tajam = arah == Arah.PEREKAM && tajam(lebar, tinggi)
-        s.salinan?.let { pelukis.gambar(it, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam); return }
+        s.salinanDari(h)?.let { pelukis.gambar(it, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam); return }
         pelukis.gambar(lapisan ?: return, h, arah, lebar, tinggi, cermin, filter, kuat, waktu, tajam, derau)
     }
 
@@ -580,16 +606,16 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     /** Satu bingkai yang siap direkam: [lapisan] gambar kamera, atau [salinan]. */
     inner class Siap(private val slot: Slot, val waktu: Long, val h: FloatArray, /** Dari kamera depan, jadi cerminnya berlaku. */ val depan: Boolean) {
         val lapisan = if (h[IntiStabil.HASIL - 1] > 0.5f) slot.cadangan ?: slot.lapisan else slot.lapisan
-        val salinan get() = slot.salinan
+        val salinan = slot.salinanDari(h)
         fun tajam(lebar: Int, tinggi: Int) = this@Penstabil.tajam(lebar, tinggi)
         fun gambar(lebar: Int, tinggi: Int, cermin: Int, f: Filter, k: Float, w: Float) = gambar(slot, lapisan, h, Arah.PEREKAM, lebar, tinggi, if (depan) cermin else 0, f, k, w)
         /** Bingkai yang digambar utas lain sudah selesai dibaca. */
-        fun selesai() { slot.dikirim = false; slot.salinan?.let { it.dikirim-- }; lepas(slot) }
+        fun selesai() { slot.dikirim = false; slot.salinan?.let { it.dikirim-- }; slot.salinanCadangan?.let { it.dikirim-- }; lepas(slot) }
     }
 
     /** Bingkai yang sedang tampil, untuk memanaskan utas perekam sebelum merekam. Harus diakhiri dengan [Siap.selesai]. */
     fun contoh(): Siap? = terakhir?.takeIf { !it.dikirim && !merekam }?.let { dikirim(it); Siap(it, 0L, hasilLayar.copyOf(), false) }
-    private fun dikirim(s: Slot) { s.dikirim = true; s.salinan?.let { it.dikirim++ } }
+    private fun dikirim(s: Slot) { s.dikirim = true; s.salinan?.let { it.dikirim++ }; s.salinanCadangan?.let { it.dikirim++ } }
 
     /**
      * Bingkai berikutnya untuk rekaman bila sudah waktunya. [kirim] mengembalikan true bila bingkainya digambar utas lain; gambarnya

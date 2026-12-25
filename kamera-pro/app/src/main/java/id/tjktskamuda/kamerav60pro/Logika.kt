@@ -297,8 +297,11 @@ fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && lalu.
  */
 fun kelompokJarak(diopter: Float): Int = when { diopter < 0.7f -> 0; diopter < 2f -> 1; diopter < 5f -> 2; else -> 3 }
 
-/** Letak lensa yang dipakai selama satu pergantian: yang diingat, sampai gambarnya sendiri membuktikan lain. */
-class PenilaiLetak(private val ingat: Sejajar?) {
+/**
+ * Letak lensa yang dipakai selama satu pergantian: yang diingat, sampai gambarnya sendiri membuktikan lain. [skala] = perbandingan besar
+ * kedua lensanya yang sudah dikenal. Letaknya bergeser menurut jarak benda, tetapi skalanya hampir tetap (0,97 sampai 1,01 di V60).
+ */
+class PenilaiLetak(private val ingat: Sejajar?, private val skala: Float? = null) {
     private var ukuran: Sejajar? = null
     /** Letak yang boleh dipakai sekarang, null = jangan disejajarkan. */
     var letak = ingat
@@ -310,17 +313,20 @@ class PenilaiLetak(private val ingat: Sejajar?) {
     /** Dua ukuran sudah sepakat, jadi boleh disimpan untuk rekaman berikutnya. */
     var sepakat = false
         private set
+    /** Skalanya sudah ikut dirata-rata; sekali saja untuk tiap pergantian. */
+    var tercatat = false
 
     /**
      * Satu ukuran bisa keliru karena bendanya bergerak atau polanya hanya garis sejajar, jadi dibutuhkan dua yang sepakat; yang diingat
      * dihitung sebagai satu. [yakin] = polanya cukup menentukan letaknya: langsung dipakai, karena ukuran keduanya sering baru datang
-     * sesudah lensanya terlanjur tampil.
+     * sesudah lensanya terlanjur tampil. Pada kipas yang sedang menoleh skalanya pernah terukur 4% terlalu kecil, jadi skala yang
+     * janggal harus terbukti dua kali.
      */
     fun terima(ini: Sejajar, yakin: Boolean = false) {
         if (!ini.wajar) return
         val lalu = listOfNotNull(ukuran, ingat.takeIf { !sepakat }).firstOrNull { layakDiingat(it, ini) }
         if (lalu != null) { val k = lalu.menuju(ini, 0.5f); ukuran = k; letak = k; terukur = true; sepakat = true }
-        else if (yakin && !sepakat) { ukuran = ini; letak = ini; terukur = true }
+        else if (yakin && !sepakat && abs(ini.skala - (skala ?: 1f)) < if (skala != null) 0.025f else 0.035f) { ukuran = ini; letak = ini; terukur = true }
         else if (!terukur) { ukuran = ini; if (ingat == null || ingat.jarak(ini) > 0.02f) letak = null } // selisih kecil bisa karena tangan bergerak
     }
 }
@@ -736,8 +742,12 @@ val VIDEO_SINEMATIK = PilihanVideo(1920, 1080, 30)
 
 val DAFTAR_BUKAAN = listOf(1.4f, 1.8f, 2f, 2.2f, 2.8f, 3.2f, 4f, 4.5f, 5.6f, 6.3f, 8f, 11f, 16f)
 
-/** Satu tempat rekaman yang diisi ulang. [dariBaru] = memakai gambar sesudahnya, bukan yang sebelumnya. [x] = letaknya di antara keduanya. */
-class Isian(val dariBaru: Boolean, val x: Float, /** Zoomnya dibanding gambar yang dipakai. */ val besar: Float)
+/**
+ * Satu tempat rekaman yang diisi ulang. [dariBaru] = memakai gambar sesudahnya, bukan yang sebelumnya. [x] = letaknya di antara keduanya.
+ * @param cadangan zoomnya dibanding gambar di sisi satunya, atau null bila gambar itu tidak cukup lebar. Dipakai saat HP digeser cepat dan
+ * bagian yang harus tampil sudah di luar gambar yang dipinjam; tanpa itu pengisinya tertahan di tepi, lalu gambar berikutnya melompat.
+ */
+class Isian(val dariBaru: Boolean, val x: Float, /** Zoomnya dibanding gambar yang dipakai. */ val besar: Float, val cadangan: Float? = null)
 
 /**
  * Cara mengisi [kosong] tempat di antara dua gambar dengan zoom [zoomLama] dan [zoomBaru]. Yang dipakai adalah gambar terdekat, supaya
@@ -750,15 +760,19 @@ fun susunIsian(kosong: Int, zoomLama: Float, zoomBaru: Float, ruangLama: Float, 
     val lamaMuat = zoom / zoomLama >= ruangLama
     val baruMuat = zoom / zoomBaru >= ruangBaru
     val baru = if (x > 0.5f) baruMuat || !lamaMuat else !lamaMuat && baruMuat
-    Isian(baru, x, zoom / if (baru) zoomBaru else zoomLama)
+    Isian(baru, x, zoom / if (baru) zoomBaru else zoomLama, if (!(if (baru) lamaMuat else baruMuat)) null else zoom / if (baru) zoomLama else zoomBaru)
 }
 
 /**
  * Pergeseran satu gambar pengisi. Selama lensa berganti, isi gambarnya digeser sedikit demi sedikit dari ([aX], [aY]) pada gambar
  * sebelumnya ke ([bX], [bY]) pada gambar sesudahnya. Tanpa ini pengisi berhenti di letak gambar yang dipinjamnya, lalu gambar berikutnya
- * melompat dua kali lipat. [x] = saat pengisi itu di antara keduanya (0..1), [asal] = gambarnya milik bingkai sekian nomor sesudahnya.
+ * melompat dua kali lipat. [x] = saat pengisi itu di antara keduanya (0..1), [sesudah] = gambar yang baru adalah bingkai sekian nomor
+ * sesudahnya.
  */
-class GeserIsian(aX: Float, aY: Float, bX: Float, bY: Float, x: Float, dariBaru: Boolean, val asal: Int) {
+class GeserIsian(aX: Float, aY: Float, bX: Float, bY: Float, x: Float, dariBaru: Boolean, sesudah: Int) {
+    /** Pemilik gambar yang dipinjam dan gambar cadangannya: bingkai sekian nomor sesudah pengisi ini, 0 = yang sebelumnya. */
+    val asal = if (dariBaru) sesudah else 0
+    val asalCadangan = if (dariBaru) 0 else sesudah
     /** Untuk gambar yang dipinjam. */
     val x1 = (aX - bX) * if (dariBaru) x - 1f else x
     val y1 = (aY - bY) * if (dariBaru) x - 1f else x

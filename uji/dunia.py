@@ -115,8 +115,14 @@ if 'sempit' in sys.argv[1]:
 
 if stabil and 'm === calon && !m.terukur) 2500' in open(J+'MesinGambar.kt').read(): ed('MesinGambar.kt',[('m === calon && !m.terukur) 2500','m === calon && !m.terukur) 9000',1)])
 
-# macet: perekam tertahan 350 ms berulang kali, seperti di V60 saat lensa lain dibuka
-if 'macet' in sys.argv[1]:
+# macetpanjang: perekam berhenti sekali, sekitar 25 gambar lamanya (di emulator Sinematik hanya sekitar satu gambar per detik)
+if 'macetpanjang' in sys.argv[1]:
+    ed('Rekam.kt',[('        rincian.ukur("tunggu perekam") { ','        rincian.ukur("tunggu perekam") { if (++ujiMacet == 14) { Log.i("KameraPro", "uji: perekam berhenti"); Thread.sleep(25_000); Log.i("KameraPro", "uji: perekam jalan lagi") }; ',1),('    private var sedang: Tugas? = null\n','    private var ujiMacet = 0\n    private var sedang: Tugas? = null\n',1)])
+    ed('Logika.kt',[('umur >= 700_000_000L','umur >= 90_000_000_000L',1)])
+    ed('Penstabil.kt',[('        slot += s\n        return s\n','        slot += s\n        Log.i("KameraPro", "uji: tempat ke-${slot.size}, merekam $merekam")\n        return s\n',1)])
+    if 'private fun pangkas()' in open(J+'Penstabil.kt').read(): ed('Penstabil.kt',[('        var lebih = slot.size - banyakSlot(u)\n','        var lebih = slot.size - banyakSlot(u)\n        if (lebih > 0) Log.i("KameraPro", "uji: pangkas $lebih")\n',1)])
+elif 'macet' in sys.argv[1]:
+    # perekam tertahan 350 ms berulang kali, seperti di V60 saat lensa lain dibuka
     if 'lama' in sys.argv[1]: ed('MesinGambar.kt',[('            rincian.ukur("tunggu perekam") { ','            rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var stabilMs = 0f\n','    private var ujiMacet = 0\n    private var stabilMs = 0f\n',1)])
     else: ed('Rekam.kt',[('        rincian.ukur("tunggu perekam") { ','        rincian.ukur("tunggu perekam") { if (++ujiMacet % 12 == 0) Thread.sleep(700); ',1),('    private var sedang: Tugas? = null\n','    private var ujiMacet = 0\n    private var sedang: Tugas? = null\n',1)])
 
