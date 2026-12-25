@@ -273,7 +273,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun redaman(m: Masukan, arah: Arah, perbesaran: Float): Redaman? {
         val besar = derauKini(m)
         if (besar <= 0f || m.tekstur == 0) return null
-        return Redaman(besar, pelukis.peta.untuk(m, m.stempel, m.tekstur, besar), jangkauan(arah, perbesaran), 8)
+        return Redaman(besar, pelukis.peta.untuk(m, m.stempel, m.tekstur, besar), jangkauan(arah, perbesaran), 8, m.koreksi.bayang)
     }
 
     /** Banyaknya bingkai yang dipotret lensa itu di antara dua gambar yang sampai, menurut kameranya. */

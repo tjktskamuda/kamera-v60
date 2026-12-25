@@ -28,6 +28,10 @@ private const val BIRU = 0.0722f
  * - Di tempat gelap seluruh gambar telefoto tertutup kabut keunguan, dan penguatannya ikut memperjelas kabut itu. [hr], [hg], [hb] adalah
  *   nilai hitamnya, dibuang paling dulu.
  * - [kontras] di bawah 1 mengangkat bagian yang redup tanpa mengangkat yang sudah terang.
+ *
+ * Bagian yang nyaris hitam hampir seluruhnya bintik. Bila kabutnya dipotong lurus dan pangkat kontrasnya dipakai apa adanya, selisih satu
+ * tingkat saja di sana menjadi puluhan tingkat, dan ultra-wide berubah menjadi hitam pekat bertabur titik merah dan biru. Jadi kabutnya
+ * dikurangkan melengkung ([tanpaKabut]) dan pangkatnya menjadi garis lurus di dekat hitam ([KAKI]).
  */
 data class Koreksi(val r: Float, val g: Float, val b: Float,
                    val rg: Float = 0f, val rb: Float = 0f, val gr: Float = 0f, val gb: Float = 0f, val br: Float = 0f, val bg: Float = 0f,
@@ -66,12 +70,23 @@ data class Koreksi(val r: Float, val g: Float, val b: Float,
         return ubah(satu(r), satu(g), satu(b), { it.coerceIn(-0.35f, 0.35f) }, { it.coerceIn(0f, HITAM_MAKS) }, kontras.coerceIn(KONTRAS_MIN, KONTRAS_MAKS))
     }
 
+    /**
+     * Koreksi yang mengangkat bagian gelap ikut membesarkan bintiknya, sampai empat kali. Sebanyak itulah terang di bagian gelap boleh
+     * dihaluskan lebih jauh (0..0,8), supaya bintik di telefoto dan ultra-wide tidak lebih kasar daripada di lensa utama.
+     */
+    val bayang: Float by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        fun layar(h: Float, g: Float, t: Float) = sqrt(terapkan(tanpaKabut((sqrt(h) + t).pow(2), h), g, kontras))
+        fun beda(h: Float, g: Float) = (layar(h, g, 0.07f) - layar(h, g, 0.01f)) / 0.06f
+        val besar = MERAH * beda(hr, r) + HIJAU * beda(hg, g) + BIRU * beda(hb, b)
+        ((besar - 1.1f) * 1.1f).coerceIn(0f, 0.8f)
+    }
+
     /** Pencampur warnanya untuk GPU, kolom demi kolom. Dipakai sesudah penguatannya, dalam cahaya linear. */
     val campur: FloatArray by lazy(LazyThreadSafetyMode.PUBLICATION) { floatArrayOf(1 - rg - rb, gr, br, rg, 1 - gr - gb, bg, rb, gb, 1 - br - bg) }
 
     /** Terapkan pada satu titik linear di [o] mulai [i]. Urutannya sama dengan SAMAKAN di Gl.kt. */
     fun pada(o: FloatArray, i: Int) {
-        fun satu(v: Float, h: Float, g: Float) = terapkan(maxOf(0f, (v - h) / (1 - h)), g, kontras)
+        fun satu(v: Float, h: Float, g: Float) = terapkan(tanpaKabut(v, h), g, kontras)
         val x = satu(o[i], hr, r); val y = satu(o[i + 1], hg, g); val z = satu(o[i + 2], hb, b)
         o[i] = (x + rg * (y - x) + rb * (z - x)).coerceIn(0f, 1f)
         o[i + 1] = (y + gr * (x - y) + gb * (z - y)).coerceIn(0f, 1f)
@@ -97,8 +112,33 @@ data class Koreksi(val r: Float, val g: Float, val b: Float,
         fun terapkan(x: Float, g: Float) = g * x / (1f + (g - 1f) * x)
         fun terapkan(x: Float, g: Float, kontras: Float): Float {
             if (kontras == 1f) return terapkan(x, g)
-            val p = g * x.pow(kontras)
+            val p = g * x * (x + KAKI).pow(kontras - 1f)
             return p / (p + (1f - x).pow(kontras))
+        }
+
+        /** Di bawah ini (linear, 14 dari 255 di layar) kemiringan [kontras] tidak bertambah curam lagi. */
+        const val KAKI = 0.003f
+        /** Besar bintik di layar yang tersisa di bagian gelap; selebar itulah lengkung [tanpaKabut]. */
+        const val LUNAK = 0.02f
+
+        /** [x] linear tanpa kabut setebal [h]: jauh di atasnya sama dengan pengurangan biasa, mendekatinya melandai tanpa pernah terpotong. */
+        fun tanpaKabut(x: Float, h: Float): Float {
+            if (h <= 0f) return x
+            val d = (x - h) / (1f - h)
+            return minOf(1f, (d + sqrt(d * d + LUNAK * LUNAK * h)) / 2)
+        }
+
+        /** Kebalikan [terapkan]: nilai yang akan menjadi [y]. */
+        fun asal(y: Float, g: Float, kontras: Float): Float {
+            var a = 0f; var b = 1f
+            repeat(22) { val c = (a + b) / 2; if (terapkan(c, g, kontras) < y) a = c else b = c }
+            return (a + b) / 2
+        }
+
+        /** Kabut yang membuat [x] menjadi [l] setelah dibuang, lihat [tanpaKabut]. */
+        fun kabut(x: Float, l: Float): Float {
+            val t = maxOf(l, LUNAK * LUNAK / 2) // lengkungnya tidak pernah lebih rendah daripada ini
+            return ((x - t) / (1 - LUNAK * LUNAK / (4 * t))).coerceIn(0f, HITAM_MAKS)
         }
 
         /** Hanya menyamakan terang rata-ratanya (linear), untuk gambar yang terlalu berbeda untuk dicocokkan titik demi titik. */
@@ -193,14 +233,14 @@ class Cuplikan(val rgb: FloatArray) {
             for (y in 0 until T * PETAK) for (x in 0 until lebar) {
                 val p = (y * lebar + x) * 4
                 val q = (y / PETAK * L + x / PETAK) * 3
-                for (c in 0..2) o[q + c] += KUADRAT[isi.get(p + c).toInt() and 255]
+                for (c in 0..2) o[q + c] += (isi.get(p + c).toInt() and 255).toFloat()
             }
-            for (i in o.indices) o[i] /= PETAK * PETAK
+            // Dirata-rata seperti di layar, sama dengan peredam bintik. Rata-rata cahaya linearnya ikut menjumlahkan bintiknya, sehingga
+            // bagian gelap terbaca lebih terang daripada yang tampil dan kabutnya dibuang terlalu banyak.
+            for (i in o.indices) { val v = o[i] / (PETAK * PETAK * 255); o[i] = v * v }
             if (koreksi != Koreksi.NETRAL) for (i in o.indices step 3) koreksi.pada(o, i)
             return Cuplikan(o)
         }
-
-        private val KUADRAT = FloatArray(256) { val v = it / 255f; v * v }
     }
 }
 
@@ -277,11 +317,22 @@ object PencocokWarna {
         val t = tengah(terang, n)
         for (i in 0 until n) terang[i] = abs(terang[i] - t)
         val galat = tengah(terang, n)
-        val hitam = if (nGelap < 40) null else FloatArray(6) { if (it < 3) tengah(gelapX[it], nGelap) else tengah(gelapY[it - 3], nGelap) }
+        val hitam = if (nGelap < 40) null else yangTergelap(gelapX, gelapY, nGelap)
         val (koreksi, sisa) = suaikan(x3, y3, n, ingat, hitam)
         return if (sisa > 0.3f) (if (polos) null else HasilCocok(null, letak, true, galat, tajam)) else HasilCocok(koreksi.batasi(), letak, !polos, galat, tajam)
     }
 
+    /** Nilai tengah separuh yang tergelap menurut acuan [y]: tiga warna di [x], lalu tiga di [y]. Titiknya sama, jadi pasangannya tidak tertukar. */
+    private fun yangTergelap(x: Array<FloatArray>, y: Array<FloatArray>, n: Int): FloatArray {
+        val t = FloatArray(n) { MERAH * y[0][it] + HIJAU * y[1][it] + BIRU * y[2][it] }
+        val batas = tengah(t, n)
+        var m = 0
+        for (i in 0 until n) if (t[i] <= batas) { for (c in 0..2) { x[c][m] = x[c][i]; y[c][m] = y[c][i] }; m++ }
+        return FloatArray(6) { if (it < 3) tengah(x[it], m) else tengah(y[it - 3], m) }
+    }
+
+    /** Lebih gelap daripada ini (linear, 18 dari 255 di layar) hampir hanya berisi bintik. */
+    private const val GELAP_SEKALI = 0.005f
     /** Lebih gelap daripada ini (linear, 36 dari 255 di layar) dianggap hitam. */
     private const val GELAP = 0.02f
 
@@ -327,31 +378,32 @@ object PencocokWarna {
             // Kabut: yang tersisa di bagian hitam setelah nilai yang seharusnya dikurangkan
             if (hitam != null && putaran > 0) for (c in 0..2) {
                 val t = tuju(hitam, 3, c).coerceIn(0.0004f, 0.5f)
-                val u = (t / (1 - t) / g[c]).pow(1 / s)
-                val asli = u / (1 + u)
-                h[c] += (((hitam[c] - asli) / (1 - asli)).coerceIn(0f, Koreksi.HITAM_MAKS) - h[c]) * 0.7f
+                h[c] += (Koreksi.kabut(hitam[c], Koreksi.asal(t, g[c], s)) - h[c]) * 0.7f
             }
-            for (i in 0 until 3 * n) { val c = i % 3; bersih[i] = ((x[i] - h[c]) / (1 - h[c])).coerceIn(0.0006f, 0.98f); lx[i] = ln(bersih[i] / (1 - bersih[i])) }
-            for (i in 0 until n) for (c in 0..2) { val t = tuju(y, 3 * i, c).coerceIn(0.001f, 0.98f); lt[3 * i + c] = ln(t / (1 - t)) }
+            // Dengan [Koreksi.KAKI], log-peluang hasilnya = ln g + s·lx − kaki. Kakinya dipindah ke [lt], sehingga hubungannya tetap garis lurus.
+            for (i in 0 until 3 * n) { val c = i % 3; val b = Koreksi.tanpaKabut(x[i], h[c]).coerceIn(0.0003f, 0.98f); bersih[i] = b; lx[i] = ln((b + Koreksi.KAKI) / (1 - b)) }
+            for (i in 0 until n) for (c in 0..2) { val j = 3 * i + c; val t = tuju(y, 3 * i, c).coerceIn(0.001f, 0.98f); lt[j] = ln(t / (1 - t)) + ln(1 + Koreksi.KAKI / bersih[j]) }
             // Kontras: kemiringan yang sama untuk ketiga warna. Yang nyaris hitam tidak ikut, isinya bintik.
             var peragam = 0f; var ragam = 0f
             for (c in 0..2) {
                 var sw = 0f; var sx = 0f; var sy = 0f; var sxx = 0f; var sxy = 0f
                 for (i in c until 3 * n step 3) {
-                    if (lx[i] < -4.5f) continue
+                    if (bersih[i] < GELAP_SEKALI) continue
                     val e = if (putaran == 0) 0f else (lt[i] - ln(g[c]) - s * lx[i]) / 0.35f
                     val f = w[i / 3] / (1 + e * e)
                     sw += f; sx += f * lx[i]; sy += f * lt[i]; sxx += f * lx[i] * lx[i]; sxy += f * lx[i] * lt[i]
                 }
                 if (sw > 1e-3f) { peragam += sxy - sx * sy / sw; ragam += sxx - sx * sx / sw }
             }
-            s = ((peragam + dulu.kontras * TAHAN_KONTRAS) / (ragam + TAHAN_KONTRAS)).coerceIn(Koreksi.KONTRAS_MIN, Koreksi.KONTRAS_MAKS)
+            // Tembok polos tidak mengatakan apa-apa tentang kontras; adegan yang berisi gelap dan terang mengatakannya dengan jelas
+            val tahan = TAHAN_KONTRAS + 0.3f * exp(-ragam / 0.25f)
+            s = ((peragam + dulu.kontras * tahan) / (ragam + tahan)).coerceIn(Koreksi.KONTRAS_MIN, Koreksi.KONTRAS_MAKS)
             for (c in 0..2) {
                 petak.fill(0f)
                 var berat = 0f
                 for (i in 0 until n) {
                     val j = 3 * i + c
-                    val f = if (lx[j] < -5f) w[i] * 0.05f else w[i]
+                    val f = if (bersih[j] < GELAP_SEKALI) w[i] * 0.05f else w[i]
                     petak[((lt[j] - s * lx[j] + RENTANG) / (2 * RENTANG) * KOTAK).toInt().coerceIn(0, KOTAK - 1)] += f
                     berat += f
                 }
@@ -390,7 +442,7 @@ object PencocokWarna {
     }
 
     /** Penahan kontras: makin besar makin lama berubah dari yang diingat. */
-    private const val TAHAN_KONTRAS = 0.3f
+    private const val TAHAN_KONTRAS = 0.08f
     private const val TAHAN_CAMPUR = 0.03f
 
     /** Kira-kira 0,06 tinggi gambar lensa utama ([Sejajar.wajar]) pada 3x. */

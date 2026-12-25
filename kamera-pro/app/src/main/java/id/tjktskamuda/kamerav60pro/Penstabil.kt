@@ -247,7 +247,7 @@ class PelukisStabil {
         for (l in lapisan) {
             val besar = derau(l.gambar)
             val perbesaran = maxOf(lebar, tinggi) / (l.gambar.asal.lebar * l.bagianY * h[n + 5] / h[n + 2])
-            val r = if (besar > 0f) Redaman(besar, peta(l.gambar, besar), jangkauan(arah, perbesaran), ketukan(arah)) else null
+            val r = if (besar > 0f) Redaman(besar, peta(l.gambar, besar), jangkauan(arah, perbesaran), ketukan(arah), l.koreksi.bayang) else null
             p.mulai(lebar, tinggi, arah)
             p.redam(r)
             p.tekstur(0, l.gambar.tekstur, "uGambar", android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES)

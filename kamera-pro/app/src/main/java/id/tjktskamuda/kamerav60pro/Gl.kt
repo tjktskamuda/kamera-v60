@@ -130,9 +130,10 @@ vec4 keluar(vec3 c, float alfa){
  * Terangnya dihaluskan dengan titik di dekatnya yang mirip, supaya tulisan dan tepinya tetap tegas. Bintik warnanya menggumpal lebih besar,
  * jadi warnanya diambil dari [PetaWarna], dari petak yang terang dan warnanya mirip.
  * uDerau = besar bintik di gambar ini. Pada gambar yang diperbesar gumpalannya ikut membesar, jadi jangkauannya (uJauh) dilebarkan.
+ * uBayang = seberapa banyak bagian yang gelap boleh mengambil terangnya dari peta itu juga, lihat [Koreksi.bayang].
  */
 const val REDAM = """
-uniform sampler2D uPeta; uniform float uDerau; uniform float uJauh; uniform int uKetuk;
+uniform sampler2D uPeta; uniform float uDerau; uniform float uJauh; uniform int uKetuk; uniform float uBayang;
 const vec3 TERANG = vec3(0.2126, 0.7152, 0.0722);
 vec3 bersih(vec2 s, vec3 c){
   vec2 d = uJauh/vec2(textureSize(uGambar, 0)); float y0 = dot(c, TERANG), ny = y0, wy = 1.0, wk = 1.0; vec3 nk = c - y0;
@@ -142,12 +143,13 @@ vec3 bersih(vec2 s, vec3 c){
     float w = exp(-0.16*b), v = exp(-0.04*b);
     ny += y*w; wy += w; nk += (q - y)*v; wk += v;
   }
-  float y = ny/wy; vec3 k = nk/wk, n = k*0.3; float w = 0.3; vec2 p = 0.8/vec2(textureSize(uPeta, 0));
+  float y = ny/wy; vec3 k = nk/wk, n = k*0.3; float w = 0.3, r = y*0.3; vec2 p = 0.8/vec2(textureSize(uPeta, 0));
   for (int i = 0; i < 9; i += 2) { // tengah dan keempat sudutnya
     vec3 m = texture(uPeta, s + vec2(float(i % 3 - 1), float(i/3 - 1))*p).rgb; vec2 q = m.gb - 0.50049;
     vec3 v = vec3(q.x, -(0.2126*q.x + 0.0722*q.y)/0.7152, q.y), e = (v - k)/uDerau;
-    float a = (m.r - y)/uDerau, b = exp(-0.3*a*a - 0.1*dot(e, e)); n += v*b; w += b;
+    float a = (m.r - y)/uDerau, b = exp(-0.3*a*a - 0.1*dot(e, e)); n += v*b; r += m.r*b; w += b;
   }
+  y = mix(y, r/w, uBayang*(1.0 - smoothstep(0.1, 0.3, y)));
   return clamp(y + n/w, 0.0, 1.0);
 }
 """
@@ -212,7 +214,7 @@ class PetaWarna {
 }
 
 /** Bintik pada satu gambar: besarnya, [PetaWarna]-nya, dan cara menghaluskannya. */
-class Redaman(val derau: Float, val peta: Int, val jauh: Float, val ketuk: Int)
+class Redaman(val derau: Float, val peta: Int, val jauh: Float, val ketuk: Int, val bayang: Float)
 
 /** [r] null = gambarnya sudah bersih. Petanya selalu dipasang karena satu unit tidak boleh dipakai dua jenis tekstur. */
 fun Program.redam(r: Redaman?) {
@@ -220,15 +222,16 @@ fun Program.redam(r: Redaman?) {
     GLES30.glUniform1f(u("uDerau"), r?.derau ?: 0f)
     GLES30.glUniform1f(u("uJauh"), r?.jauh ?: 1f)
     GLES30.glUniform1i(u("uKetuk"), r?.ketuk ?: 0)
+    GLES30.glUniform1f(u("uBayang"), r?.bayang ?: 0f)
 }
 
 /** Samakan warna satu lensa dengan lensa utama; hitungannya sama dengan [Koreksi.pada]. */
 const val SAMAKAN = """
 uniform vec3 uKoreksi; uniform mat3 uCampur; uniform vec3 uHitam; uniform float uKontras;
 vec3 samakan(vec3 c){
-  vec3 l = clamp((c*c - uHitam)/(1.0 - uHitam), 0.0, 1.0);
+  vec3 d = (c*c - uHitam)/(1.0 - uHitam), l = min((d + sqrt(d*d + ${Koreksi.LUNAK * Koreksi.LUNAK}*uHitam))*0.5, 1.0);
   if (uKontras == 1.0) l = uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l);
-  else { vec3 p = uKoreksi*pow(l, vec3(uKontras)); l = p/(p + pow(1.0 - l, vec3(uKontras))); }
+  else { vec3 p = uKoreksi*l*pow(l + ${Koreksi.KAKI}, vec3(uKontras - 1.0)); l = p/(p + pow(1.0 - l, vec3(uKontras))); }
   return sqrt(clamp(uCampur*l, 0.0, 1.0));
 }
 """
