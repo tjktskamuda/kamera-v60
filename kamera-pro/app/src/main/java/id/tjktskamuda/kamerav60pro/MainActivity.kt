@@ -2164,7 +2164,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     val h = try { ujiBayangan(u, c) } catch (e: Exception) { Log.w("KameraPro", "Uji bayangan $c", e); HasilBayangan(l, c, null, 0, 0, "gagal, ${e.message}") }
                     Log.i("KameraPro", "Uji bayangan ${h.baris()}")
                     hasil += h
-                    if (p == Peran.UTAMA && c == CaraRedam.LAMA && h.nilai?.bersih == true && h.iso < 1000) pesan = "Ruangannya terlalu terang (ISO ${h.iso}). Redupkan dulu, lalu ulangi."
+                    // Di tempat terang bintiknya terlalu sedikit, dan kameranya memang tidak mencampur
+                    if (p == Peran.UTAMA && c == CaraRedam.LAMA && h.nilai?.bersih != false && h.iso in 1 until 1000 && "bergerak" !in h.catatan) pesan = "Ruangannya terlalu terang (ISO ${h.iso}). Redupkan dulu, lalu ulangi."
                     if (pesan != null || (c != CaraRedam.LAMA && h.nilai?.bersih == true)) break
                 }
             }
