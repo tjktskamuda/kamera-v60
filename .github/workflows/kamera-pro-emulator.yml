@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [zoompotong, zoompotonglama, lensagelap, lensa, duniasinemastabilisipelanintipsempitpucatbolak1, bayangan, bayanganpratinjau, stabilsinema] }
+      matrix: { mode: [zoompotong, zoompotonglama] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

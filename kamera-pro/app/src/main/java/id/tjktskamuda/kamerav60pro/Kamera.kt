@@ -917,6 +917,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
         val z = if (k !== aktif) 1f else if (foto) s.zoom else zoomUntuk(k, s)
         if (!foto && k === aktif) {
+            if (kotlin.math.abs(z / zoomKirim - 1f) > 0.1f) mesin.buku.tulis("kamera diminta memotong ${"%.1f".format(java.util.Locale.ROOT, z)}x")
             zoomKirim = z
             val akhir = zoomKameraAkhir(s.zoom, longgar)
             mesin.zoomTunggu = if (z < akhir * 0.998f) akhir * SELA_ZOOM * k.zoomDasar else Float.MAX_VALUE

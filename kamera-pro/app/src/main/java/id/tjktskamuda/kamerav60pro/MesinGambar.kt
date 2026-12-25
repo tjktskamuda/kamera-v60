@@ -1122,7 +1122,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         tampilKini = tampil
         val bergerak = !gerakZoom.selesai(t)
         mulaiZoom?.let { (jam, awal) ->
-            if (abs(tampil / awal - 1f) > 0.01f) { mulaiZoom = null; buku.tulis("zoom ${"%.1f ke %.1f".format(java.util.Locale.ROOT, awal, gerakZoom.tujuan)}, bergerak ${SystemClock.elapsedRealtime() - jam} ms sesudah diminta") }
+            if (abs(gerakZoom.tujuan / awal - 1f) < 0.05f) mulaiZoom = null // berbalik sebelum sempat bergerak
+            else if (abs(tampil / awal - 1f) > 0.01f) { mulaiZoom = null; buku.tulis("zoom ${"%.1f ke %.1f".format(java.util.Locale.ROOT, awal, gerakZoom.tujuan)}, bergerak ${SystemClock.elapsedRealtime() - jam} ms sesudah diminta") }
         }
         if (zoomBergerak && !bergerak || tampil >= zoomTunggu) { zoomTunggu = Float.MAX_VALUE; zoomTenang?.invoke() }
         zoomBergerak = bergerak
