@@ -1663,7 +1663,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val langkah = irama?.langkah ?: return emptyList()
         val st = penstabil ?: return emptyList()
         val kosong = Math.round((slot.waktu - j.waktu).toDouble() / langkah).toInt() - 1
-        if (perekam == null || beku != null || kosong !in 1..20) return emptyList()
+        if (perekam == null || beku != null || kosong !in 1..30) return emptyList() // satu detik; penstabil mengingat 64 bingkai
         return susunIsian(kosong, j.tampil, slot.tampil, j.letak.ruang, l.ruang).mapIndexed { i, p ->
             Penstabil.Pengisi(p.dariBaru, if (p.dariBaru) l else j.letak, p.besar, j.letak.tampil + (l.tampil - j.letak.tampil) * p.x, j.waktu + ((slot.waktu - j.waktu) * p.x.toDouble()).toLong(),
                 st.geser(j.letak, l, p.x, p.dariBaru, kosong - i), if (p.cadangan == null) null else if (p.dariBaru) j.letak else l)
