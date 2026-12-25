@@ -805,4 +805,12 @@ class LogikaTest {
         assertTrue("tepinya tidak boleh ikut tampil", z / POTONG_STABIL < 1f)
         assertEquals(0.5f, bagianTampil(1f, 2f, 1 / MENDAHULUI), 1e-6f)
     }
+
+    /** 6.4 berhenti sendiri di sini: selagi zoom meminjam tepi, sisa gambarnya menjadi minus dan coerceIn menolak rentang terbalik. */
+    @Test fun sisaGeserTidakPernahMinus() {
+        for (t in listOf(0.5f, 0.99f, 1f, 1.05f, 1.07f, 1 / MENDAHULUI, 1.2f)) { val s = sisaGeser(t); assertTrue("$t $s", s >= 0.03f - 1e-6f); 0.01f.coerceIn(-s, s) }
+        assertEquals(0.28f, sisaGeser(0.5f), 1e-6f)
+        // Yang dipotong penstabil lebih lebar daripada geseran terbesar, jadi tepinya tidak terlihat
+        assertTrue(1 / POTONG_STABIL / MENDAHULUI + 2 * sisaGeser(1 / MENDAHULUI) < 1f)
+    }
 }

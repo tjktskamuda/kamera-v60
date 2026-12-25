@@ -1,8 +1,14 @@
 package id.tjktskamuda.kamerav60pro
 
 import android.annotation.TargetApi
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.PerformanceHintManager
+import android.util.Log
+import java.io.File
+import java.io.IOException
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -28,9 +34,48 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
         if (baris.size < BATAS) baris += "%.2f %s".format(Locale.ROOT, (jam() - mula) / 1e9, isi) else terbuang++
     }
 
+    /** Kejadian-kejadian terakhir saja. */
+    @Synchronized fun ekor(n: Int) = baris.takeLast(n).joinToString("\n")
+
     @Synchronized fun isi() = baris.joinToString("\n") + if (terbuang > 0) "\n($terbuang baris lagi tidak dimuat)" else ""
 
     private companion object { const val BATAS = 700 }
+}
+
+/**
+ * Kalau aplikasi berhenti sendiri, sebabnya disimpan di HP dan ikut tersalin bersama catatan rekaman berikutnya. Yang disimpan hanya nama
+ * kesalahannya, letaknya di kode, dan catatan rekaman terakhir.
+ */
+class CatatanKeluar(private val ctx: Context, private val versi: String) {
+    private val berkas = File(ctx.filesDir, "keluar.txt")
+    /** Dibaca sekali saat aplikasi dibuka; null = tidak pernah berhenti sendiri. */
+    val lalu: String? = try { berkas.takeIf { it.exists() }?.readText()?.take(6000) } catch (e: IOException) { null }
+
+    /** @param ekor kejadian terakhir sebelum berhenti */
+    fun pasang(ekor: () -> String) {
+        val bawaan = Thread.getDefaultUncaughtExceptionHandler().let { if (it is Penangkap) it.bawaan else it }
+        Thread.setDefaultUncaughtExceptionHandler(Penangkap(bawaan) { utas, e ->
+            berkas.writeText("$versi, ${Date()}, utas ${utas.name}\n${Log.getStackTraceString(e).lineSequence().take(30).joinToString("\n")}\n${ekor()}")
+        })
+    }
+
+    private class Penangkap(val bawaan: Thread.UncaughtExceptionHandler?, val simpan: (Thread, Throwable) -> Unit) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(utas: Thread, e: Throwable) {
+            try { simpan(utas, e) } catch (_: Throwable) { }
+            bawaan?.uncaughtException(utas, e)
+        }
+    }
+
+    /** Berhenti yang tidak bisa ditangkap dari dalam: kesalahan di kode C++, memori habis, atau aplikasinya tidak menyahut. */
+    fun dariSistem(): String = try {
+        ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8).filter { it.reason in SEBAB }.take(3)
+            .joinToString("") { "${Date(it.timestamp)}: ${SEBAB[it.reason]}, ${it.description ?: "tanpa keterangan"}, memori ${it.pss / 1024} MB\n" }
+    } catch (e: RuntimeException) { "" }
+
+    private companion object {
+        val SEBAB = mapOf(ApplicationExitInfo.REASON_CRASH to "kesalahan", ApplicationExitInfo.REASON_CRASH_NATIVE to "kesalahan di C++", ApplicationExitInfo.REASON_ANR to "tidak menyahut",
+            ApplicationExitInfo.REASON_LOW_MEMORY to "memori habis", ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "terlalu berat")
+    }
 }
 
 /** Menempatkan utas di inti prosesor yang cepat, lihat cpp/prosesor.cpp. */

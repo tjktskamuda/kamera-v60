@@ -40,6 +40,12 @@ mulai(); foto('01-foto')
 def rekamlayar(n,aksi,dur=9):
     p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {dur} --size 540x1196 --bit-rate 8000000 /sdcard/{n}.mp4'])
     time.sleep(1.2); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
+import atexit
+def simpanlog(): # juga saat uji terhenti di tengah jalan karena aplikasinya keluar sendiri
+    if os.path.exists(f'{O}/crash.txt'): return
+    log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|kamerav60pro|FATAL|ANR in',l))[-300000:])
+    i=log.find('FATAL EXCEPTION'); open(f'{O}/crash.txt','w').write(log[i:i+4000] if i>=0 else '')
+atexit.register(simpanlog)
 def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
 if MODE.startswith('hadang'):
     s(f'am force-stop {A}'); s(f'am start -W -n {A}/.UjiActivity'); time.sleep(50); print(s('logcat -d -s UjiHadang'))
@@ -107,8 +113,12 @@ elif MODE.startswith('zoompotong'): # 3x dipotong dari lensa utama; bolak-balik 
         a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); tap(a); time.sleep(3); tap(c); time.sleep(4); rana(4)
         for d in (.5,.6,.7,.8,.9,1.0,1.2,1.5,2.5): tap(a); time.sleep(d); tap(c); time.sleep(2)
         tap(a); time.sleep(3); foto('70-'+m); tap(c); time.sleep(2); rana(8); foto('71-'+m)
-elif MODE=='lensasinggah': # 3x ke 0,6x dan sebaliknya lewat lensa utama, juga saat berubah pikiran di tengah jalan
-    for m in ('Video','Sinematik'):
+elif MODE.endswith('keluar'): # aplikasinya sengaja dibuat berhenti sendiri; catatannya harus ada saat dibuka lagi
+    ketuk('Sinematik',14); a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
+    for i in range(4): tap(a); time.sleep(6); tap(c); time.sleep(6)
+    foto('87-sesudah'); s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(7); ketuk('Video',7); ketuk('Pengaturan',3); s('input swipe 500 1900 500 500 300'); time.sleep(1); s('input swipe 500 1900 500 500 300'); time.sleep(1); foto('88-setelan'); ketuk('Salin catatan rekaman',2); foto('89-salin')
+elif MODE.startswith('lensasinggah'): # 3x ke 0,6x dan sebaliknya lewat lensa utama, juga saat berubah pikiran di tengah jalan
+    for m in ('Sinematik','Video'):
         ketuk(m,14 if m=='Sinematik' else 7); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); u=cari('Lensa Ultra-wide'); print(m,a,c,u)
         for i in range(2): tap(a); time.sleep(5); tap(c); time.sleep(4)
         rana(4); tap(a); time.sleep(6); tap(u); time.sleep(.6); foto(f'80-{m}-berangkat'); time.sleep(8); foto(f'81-{m}-ultra'); tap(a); time.sleep(9); foto(f'82-{m}-tele'); tap(c); time.sleep(5)
