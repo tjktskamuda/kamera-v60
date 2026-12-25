@@ -87,6 +87,8 @@ elif MODE.startswith('dunia'):
             if r==0: a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); bolak()
         foto('09-dibuka-lagi')
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
+    if 'hangat' in MODE:
+        for i in range(4): tap(a); time.sleep(12); foto(f'2{i}'); tap(c); time.sleep(8)
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
     if 'bolak' in MODE:
         for w in (1.2,.9,1.6,1.1): tap(a); time.sleep(w); tap(c); time.sleep(2.5)

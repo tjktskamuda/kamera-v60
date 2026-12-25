@@ -841,7 +841,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
                     // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
                     mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
-                    mesin.buku.tulis("${kamera.keadaanRedam}, ${kamera.keadaanSiaga}, 3x dari ${if (penilaiTele.redup) "lensa utama" else "telefoto"} (gelap ${"%.1f".format(java.util.Locale.ROOT, gelapUtama)}, batas ${"%.1f".format(java.util.Locale.ROOT, penilaiTele.batas)})")
+                    mesin.buku.tulis("${kamera.keadaanRedam}, ${kamera.keadaanSiaga}, 3x dari ${if (penilaiTele.redup) "lensa utama" else "telefoto"}, gelap ${"%.1f".format(java.util.Locale.ROOT, gelapUtama)}")
                     try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
                     return r
                 }
