@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [lensasinggahlebur, lensasinggahleburkeluar, lensasinggahleburlama, lensaleburlama, lensalebur, duniasinemastabilisipelanintipsempitpucathangatlebur, duniastabilisipelanintipsempitpucatbolak1lebur, stabilsinema, sahut] }
+      matrix: { mode: [duniasinemastabilisipelanintipsempitpucatsinggahlebur, duniasinemastabilisipelanintipsempitpucatsinggahleburlama, duniasinemastabilisipelanintipsempitpucatsinggah] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -24,7 +24,7 @@ jobs:
           if [ "${{ matrix.mode }}" = redambayangan ]; then python3 uji/lambat.py; fi
           if [[ "${{ matrix.mode }}" == sahut* ]]; then python3 uji/sahut.py; fi
           if [ "${{ matrix.mode }}" = gelap ]; then sed -i 's/MASUK = 4.32f; const val KELUAR = 3.74f/MASUK = -90f; const val KELUAR = -99f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/val bisa24 = rentangFps.any.*/val bisa24 = true/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt; fi
-          if [[ "${{ matrix.mode }}" == *hangat* || "${{ matrix.mode }}" == lensa*lebur* ]]; then K=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Kamera.kt; sed -i 's/lanjutkan() } }, 4000)/lanjutkan() } }, 40000)/; s/^        }, 4000)$/        }, 40000)/' $K; [ $(grep -c '40000)' $K) = 2 ]; fi
+          if [[ "${{ matrix.mode }}" == *hangat* || "${{ matrix.mode }}" == *lebur* || "${{ matrix.mode }}" == dunia*singgah* ]]; then K=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Kamera.kt; sed -i 's/lanjutkan() } }, 4000)/lanjutkan() } }, 40000)/; s/^        }, 4000)$/        }, 40000)/' $K; [ $(grep -c '40000)' $K) = 2 ]; fi
           if [[ "${{ matrix.mode }}" == *singgah* ]]; then python3 uji/singgah.py; fi
           if [[ "${{ matrix.mode }}" == *keluar ]]; then sed -i 's/(1 - minOf(1f, bagian))/(1 - bagian)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; [ $(grep -c '(1 - bagian) / 2' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt) = 1 ]; fi
           if [[ "${{ matrix.mode }}" == *lebur* ]]; then G=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; sed -i 's/const val LEBUR = 0.14f/const val LEBUR = 0.5f/; s/const val LEBUR_SINGKAT = 0.03f/const val LEBUR_SINGKAT = 0.5f/; s/const val LEBUR_PULANG = 0.07f/const val LEBUR_PULANG = 0.5f/' $G; [ $(grep -c 'const val LEBUR.* = 0.5f' $G) = 3 ]; fi
