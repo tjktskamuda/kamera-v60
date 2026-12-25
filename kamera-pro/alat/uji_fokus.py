@@ -159,4 +159,34 @@ for nama, a, b in (("1x", 40, 60), ("3x", 110, 128), ("zoom keluar", 141, 160), 
     v = np.array([H[j] for j in range(a, b)])
     print(f"meja di depan, {nama}: kabur tembok {v[:, 0].min():.0f} (bagian terlemah {v[:, 1].min():.0f}) dari 127, benda yang ikut kabur {v[:, 2].max():.1f}%")
     assert v[:, 0].min() > 70 and v[:, 1].min() > 25 and v[:, 2].max() < 8, "blurnya hilang, atau bendanya ikut kabur"
+
+# Kipas kecil di tembok jauh. Di 1x model menghabiskan rentangnya untuk gorden dan plafon yang lebih dekat, jadi kipasnya nyaris serata temboknya; di 3x
+# kipasnya yang paling dekat. Saat zoom keluar petanya berganti ke yang diingat, dan kipasnya tidak boleh ikut kabur karena angkanya beda.
+def kamar(z):
+    v = np.clip(((yy + .5 - T / 2) / z + T / 2) * 3, 0, BT - 1).astype(int); u = np.clip(((xx + .5 - L / 2) / z + L / 2) * 3, 0, BL - 1).astype(int)
+    m = ((u - BL * 0.47) / (BL * 0.09)) ** 2 + ((v - BT * 0.48) / (BT * 0.06)) ** 2 < 1
+    gorden = u > BL * 0.75
+    g = np.where(m, 255 - dunia[v, u] * 0.8, dunia[v, u]).astype(np.uint8)
+    d = np.where(m, 3.0, 1.0) if z > 1.8 else np.where(gorden, 9.0, np.where(m, 1.4, 1.0 + 14.0 * np.clip(0.42 - v / BT, 0, 1) + 5.0 * np.clip(v / BT - 0.6, 0, 1)))
+    return np.dstack([g, g, g, np.full_like(g, 255)]), m, d.astype(np.float32)
+lib.fokus_ulang(f)
+minta, kabur, latar = None, [], []
+for j in range(200):
+    z = 3 ** (np.clip((j - 50) / 20, 0, 1) - np.clip((j - 130) / 20, 0, 1))
+    rgba, m, d = kamar(z)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_zoom(f, z)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 24: # di V60 bisa 0,9 detik selagi dua lensa menyala
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta:
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    k = np.abs(keluar[..., 0].astype(int) - 128)
+    if j >= 126: kabur.append(np.mean(k[m])); latar.append(np.mean(k[~m]))
+print(f"kipas jauh, zoom keluar: kipasnya kabur paling banyak {max(kabur):.0f} dari 127, latarnya dari {latar[0]:.0f} memudar paling cepat {max(-np.diff(latar)):.0f} per gambar")
+assert latar[0] > 60, "di 3x latarnya seharusnya kabur"
+assert max(kabur) < 10, "objeknya ikut kabur saat petanya berganti"
+assert max(-np.diff(latar)) < 45, "blurnya berkedip"
 print("lulus")

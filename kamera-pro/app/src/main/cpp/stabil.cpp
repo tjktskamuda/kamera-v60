@@ -95,6 +95,8 @@ struct Bingkai {
     // gambar yang dipinjamnya. Lihat [stabil_geser].
     float gx = 0, gy = 0, gxGanti = 0, gyGanti = 0;
     int asal = 0;          // gambarnya milik bingkai sekian nomor sesudah ini, 0 = sebelumnya
+    int asalGanti = 0;     // demikian juga gambar cadangannya
+    float oxGanti = 0, oyGanti = 0; // geseran gambar cadangan yang tidak terbaca giroskop
 };
 
 constexpr int LAMPAUNYA = 48;              // cukup untuk 0,5 detik pada 60 bingkai/detik
@@ -230,7 +232,7 @@ struct Stabil {
         b.sensorAsli = b.sensor;
         b.fokus = s;
         b.hx *= s; b.hy *= s; b.lx *= s; b.ly *= s; b.sensor *= s;
-        b.ox = sisaX; b.oy = sisaY;
+        b.ox = b.oxGanti = sisaX; b.oy = b.oyGanti = sisaY;
         cincin[b.id % NB] = b;
         akhirId = b.id;
     }
@@ -459,6 +461,7 @@ struct Stabil {
         if (b.adaGanti && pakai(h, b) > 0.985f) {
             g.t = b.tGanti;
             g.gx = b.gxGanti; g.gy = b.gyGanti;
+            g.ox = b.oxGanti; g.oy = b.oyGanti;
             g.hx = b.luasGanti[0]; g.hy = b.luasGanti[1]; g.lx = b.luasGanti[2]; g.ly = b.luasGanti[3];
             Hasil lain;
             isi(g, khayal(akhir), ax, ay, lain);
@@ -574,11 +577,13 @@ struct Stabil {
         std::lock_guard<std::mutex> k(kunci);
         for (int64_t i = std::max<int64_t>({0, id - NB / 2, akhirId - NB + 1}); i < id; i++) {
             Bingkai& p = cincin[i % NB];
-            if (p.id == i && p.asal > 0 && i + p.asal == id && p.lensa == b.lensa) { p.ox = sisaX; p.oy = sisaY; }
+            if (p.id != i || p.lensa != b.lensa) continue;
+            if (p.asal > 0 && i + p.asal == id) { p.ox = sisaX; p.oy = sisaY; }
+            if (p.asalGanti > 0 && i + p.asalGanti == id) { p.oxGanti = sisaX; p.oyGanti = sisaY; }
         }
         for (int64_t i = std::max(id, akhirId - NB + 1); i <= akhirId; i++) {
             Bingkai& p = cincin[i % NB];
-            if (p.id == i && p.lensa == b.lensa) { p.ox = sisaX; p.oy = sisaY; } // yang lebih baru memakai ini sampai diukur sendiri
+            if (p.id == i && p.lensa == b.lensa) { p.ox = p.oxGanti = sisaX; p.oy = p.oyGanti = sisaY; } // yang lebih baru memakai ini sampai diukur sendiri
         }
     }
 
@@ -775,14 +780,14 @@ void stabil_ganti(void* a, int64_t id, double waktu, const float* f) {
 
 /**
  * Bingkai pengisi: isi gambar yang dipinjamnya digeser (x, y) tangen, dan gambar cadangannya (hx, hy). [asal] = gambarnya milik bingkai
- * sekian nomor sesudah ini, supaya sisa goyangannya ikut yang itu; 0 = dari bingkai sebelumnya.
+ * sekian nomor sesudah ini, supaya sisa goyangannya ikut yang itu; 0 = dari bingkai sebelumnya. [asalGanti] sama, untuk cadangannya.
  */
-void stabil_geser(void* a, int64_t id, float x, float y, float hx, float hy, int asal) {
+void stabil_geser(void* a, int64_t id, float x, float y, float hx, float hy, int asal, int asalGanti) {
     Stabil& s = ((Alat*) a)->s;
     std::lock_guard<std::mutex> k(s.kunci);
     Bingkai* b = const_cast<Bingkai*>(s.cari(id));
     if (!b) return;
-    b->gx = x * b->fokus; b->gy = y * b->fokus; b->gxGanti = hx * b->fokus; b->gyGanti = hy * b->fokus; b->asal = asal;
+    b->gx = x * b->fokus; b->gy = y * b->fokus; b->gxGanti = hx * b->fokus; b->gyGanti = hy * b->fokus; b->asal = asal; b->asalGanti = asalGanti;
 }
 
 // jalur 0 = layar, 1 = rekaman. o: 9 matriks 3x3 (baris demi baris), lalu {sapu, hx, hy, sisi, ax, ay, memakai gambar cadangan}
@@ -854,7 +859,7 @@ JNIEXPORT void JNICALL FN(ganti)(JNIEnv* env, jobject, jlong a, jlong id, jdoubl
     const float f[4] = {hx, hy, lx, ly};
     stabil_ganti((void*) a, id, waktu, f);
 }
-JNIEXPORT void JNICALL FN(geser)(JNIEnv*, jobject, jlong a, jlong id, jfloat x, jfloat y, jfloat hx, jfloat hy, jint asal) { stabil_geser((void*) a, id, x, y, hx, hy, asal); }
+JNIEXPORT void JNICALL FN(geser)(JNIEnv*, jobject, jlong a, jlong id, jfloat x, jfloat y, jfloat hx, jfloat hy, jint asal, jint asalGanti) { stabil_geser((void*) a, id, x, y, hx, hy, asal, asalGanti); }
 JNIEXPORT void JNICALL FN(ulang)(JNIEnv*, jobject, jlong a, jint jalur) { stabil_ulang((void*) a, jalur); }
 JNIEXPORT void JNICALL FN(petakan)(JNIEnv* env, jobject, jlong a, jfloatArray p, jboolean balik) {
     float t[2];

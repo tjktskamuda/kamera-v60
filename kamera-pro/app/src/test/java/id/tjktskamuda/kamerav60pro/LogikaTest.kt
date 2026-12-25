@@ -760,6 +760,10 @@ class LogikaTest {
         a.terima(Sejajar(-0.012f, 0.039f, 1.001f), true); assertTrue(a.sepakat); assertTrue(a.letak!!.jarak(benar) < 0.005f)
         a.terima(lama, true); assertTrue("yang sudah sepakat tidak goyah oleh satu ukuran", a.letak!!.jarak(benar) < 0.005f)
         val b = PenilaiLetak(null); b.terima(lama, true); b.terima(benar, true); assertEquals("yang terbaru selama belum ada yang sepakat", benar, b.letak)
+        // Skala kedua lensa hampir tetap: satu ukuran yang skalanya janggal belum dipercaya, dua yang sepakat baru dipercaya
+        val aneh = Sejajar(-0.003f, 0.009f, 0.95f)
+        for (d in listOf(PenilaiLetak(null), PenilaiLetak(null, 0.99f))) { d.terima(aneh, true); assertNull(d.letak); d.terima(aneh, true); assertTrue(d.terukur) }
+        val e = PenilaiLetak(null, 0.99f); e.terima(aneh, true); e.terima(Sejajar(-0.008f, 0.007f, 0.998f), true); assertEquals(0.998f, e.letak!!.skala, 1e-5f)
         val c = PenilaiLetak(lama); c.terima(Sejajar(0.2f, 0f, 1f), true); assertEquals("tidak mungkin untuk dua lensa di HP", lama, c.letak); assertFalse(c.terukur)
     }
 
@@ -780,6 +784,18 @@ class LogikaTest {
                 for (baru in listOf(false, true)) { val g = GeserIsian(0f, a, 0f, b, x, baru, 0)
                     // Letak isi yang terlihat = letak pada gambar yang dipinjam dikurangi geserannya
                     assertEquals(a + (b - a) * x, (if (baru) b else a) - g.y1, 1e-6f); assertEquals(a + (b - a) * x, (if (baru) a else b) - g.y2, 1e-6f); assertEquals(0f, g.x1, 0f) } } }
+    }
+
+    /** Gambar cadangan pengisi: zoomnya harus sama besar di layar, dan yang tidak cukup lebar tidak boleh dipakai. */
+    @Test fun pengisiPunyaCadangan() {
+        susunIsian(3, 2f, 1f, 0.9f, 0.9f).forEach { p ->
+            val zoom = 2f * Math.pow(0.5, p.x.toDouble()).toFloat()
+            val c = if (p.dariBaru) 2f else 1f // zoom gambar di sisi satunya
+            if (zoom / c < 0.9f) assertNull("gambar 2x tidak bisa menutupi tampilan $zoom", p.cadangan) else assertEquals(zoom / c, p.cadangan!!, 1e-5f)
+        }
+        assertTrue(susunIsian(4, 3f, 3f, 0.9f, 0.9f).all { it.cadangan == 1f })
+        val lama = GeserIsian(0f, 0f, 0f, 0f, 0.3f, false, 2); val baru = GeserIsian(0f, 0f, 0f, 0f, 0.7f, true, 1)
+        assertEquals("sisa goyangannya ikut pemilik gambarnya", listOf(0, 2, 1, 0), listOf(lama.asal, lama.asalCadangan, baru.asal, baru.asalCadangan))
     }
 
     @Test fun petakFokusMengikutiArahObjek() {

@@ -33,6 +33,10 @@ def gerakan(nama, t):
         y = 1.1 * np.sin(2 * np.pi * .95 * t) + getar(.35, 2, 7)
         p = 1.0 * np.sin(2 * np.pi * 1.9 * t + 1) + getar(.4, 2.5, 8)
         r = 1.3 * np.sin(2 * np.pi * .95 * t + 2) + getar(.3, 2, 6)
+    if nama == "tele": # memegang HP di 3x: tangan bergetar, dan sesekali tersentak saat tombol ditekan atau arahnya dibetulkan
+        y, p, r = getar(1.6, .3, 3), getar(1.6, .3, 3), getar(.6, .3, 3)
+        for m, a in ((2.0, 1.3), (4.2, -1.5), (6.1, 1.2), (8.3, -1.3), (10.4, 1.4)):
+            q = np.clip((t - m) / .16, 0, 1); y = y + a * q * q * (3 - 2 * q); p = p - a * .7 * q * q * (3 - 2 * q)
     if nama == "terbalik": r = r + 180 * np.sin(np.pi * np.clip((t - 2) / 8, 0, 1)) ** 2
     v = lambda a, s: Rot.from_rotvec(np.outer(np.radians(a), s))
     return v(y, [0, 0, 1]) * TEGAK * v(p, [1, 0, 0]) * v(r, [0, 0, 1])
@@ -178,9 +182,10 @@ def uji_sisa():
 # Kehilangan yang tersisa saat dua lensa berjalan: satu gambar di antara dua yang datang
 JARANG = "1" * 30 + "21" * 8 + "1" * 20 + "221" * 6 + "1" * 30 + "2" * 10 + "1" * 60 + "212" * 8 + "1" * 60
 
-def uji_isian(nama, jeda=JEDA, batas=(1, 5), geser=False):
+def uji_isian(nama, jeda=JEDA, batas=(1, 5), geser=False, luas=(SX, SY)):
     """Bingkai yang hilang diganti gambar tetangganya yang diputar menurut giroskop: arah pandangnya harus sama dengan rekaman lengkap.
-    [geser] = isi gambarnya sedang disejajarkan dengan lensa lain, bolak-balik sejauh sepersepuluh tinggi gambar dalam 0,6 detik."""
+    [geser] = isi gambarnya sedang disejajarkan dengan lensa lain, bolak-balik sejauh sepersepuluh tinggi gambar dalam 0,6 detik. [luas] = luas pandang gambarnya."""
+    SX, SY = luas
     S = np.zeros((400, 2), np.float32)
     if geser: S[:, 1] = SY * .1 * (1 - np.cos(np.arange(400) * np.pi / 18)); S[:, 0] = S[:, 1] * -.3
     def jalan(hilang):
@@ -198,7 +203,7 @@ def uji_isian(nama, jeda=JEDA, batas=(1, 5), geser=False):
                 lain = [j for j in ada if (j > n) != (dekat > n)]
                 jauh = min(lain, key=lambda j: abs(j - n)) if lain else dekat
                 if lain: lib.stabil_ganti(a, C.c_int64(n), C.c_double(.5 + jauh / 30), P(np.array([SX, SY, SX, SY], np.float32)))
-                if geser: lib.stabil_geser(a, C.c_int64(n), *map(C.c_float, (*(S[dekat] - S[n]), *(S[jauh] - S[n]))), max(0, dekat - n))
+                if geser: lib.stabil_geser(a, C.c_int64(n), *map(C.c_float, (*(S[dekat] - S[n]), *(S[jauh] - S[n]))), max(0, dekat - n), max(0, jauh - n))
             asal[-1] = (s, .5 + min(lain, key=lambda j: abs(j - n)) / 30) if n not in ada and lain else (s, s)
             if n >= 8:
                 assert lib.stabil_hitung(a, 1, C.c_int64(n - 8), 1, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
@@ -326,6 +331,7 @@ uji_isian("jalan", geser=True)
 uji_isian("sapu")
 uji_isian("toleh", batas=(3, 80)) # HP menoleh 90 piksel per bingkai: kadang gambar terdekat tidak memuat bagian yang harus tampil
 uji_isian("toleh", JARANG, (1, 12))
+uji_isian("tele", JARANG, (1, 12), luas=(.25 * 9 / 16, .25)) # Sinematik di 3x: ruang geraknya sempit, jadi pengisi butuh cadangan
 uji("diam", 1)
 uji("jalan", 1)
 uji("jalan", 1, tunda=8)

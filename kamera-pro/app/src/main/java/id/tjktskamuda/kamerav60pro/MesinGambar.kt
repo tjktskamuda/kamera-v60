@@ -566,7 +566,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         return letakLensa[kunci] ?: letakTersimpan.getOrPut(kunci) { Sejajar.baca(gerak.buku.baca("letak3_$kunci")) ?: Sejajar.PAS }.takeIf { it !== Sejajar.PAS }
     }
     private val letakTersimpan = HashMap<String, Sejajar>()
-    private fun penilai(a: Masukan, m: Masukan) = m.penilai ?: PenilaiLetak(letakDikenal(a, m)).also { m.penilai = it }
+    private fun penilai(a: Masukan, m: Masukan) = m.penilai ?: PenilaiLetak(letakDikenal(a, m), skalaDikenal(pasangan(a, m))).also { m.penilai = it }
+    /** Perbandingan besar kedua lensa, dirata-rata dari pergantian-pergantian sebelumnya. */
+    private val skalaPasangan = HashMap<String, Float?>()
+    private fun skalaDikenal(p: String) = skalaPasangan.getOrPut(p) { gerak.buku.baca("skala_$p")?.toFloatOrNull() }
 
     /** [s] = letak gambar [m] terhadap [a] yang baru terukur. Ukuran berulang dirata-rata supaya tujuannya tidak ikut bergetar. */
     private fun sejajarkanLensa(a: Masukan, m: Masukan, s: Sejajar, yakin: Boolean) {
@@ -582,6 +585,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (lalu != null && !m.terukur && lalu.jarak(k) > 0.01f) buku.tulis("letak ${lalu.ringkas} diperbaiki menjadi ${k.ringkas}")
         val p = pasangan(a, m)
         letakTerakhir.catat(p, k, SystemClock.elapsedRealtime(), jarakFokus)
+        if (n.sepakat && !n.tercatat) {
+            n.tercatat = true
+            val baru = skalaDikenal(p)?.let { it + (k.skala - it) * 0.3f } ?: k.skala
+            skalaPasangan[p] = baru
+            gerak.buku.tulis("skala_$p", baru.toString())
+        }
         if (n.sepakat) for (l in listOf(a.lensa, m.lensa)) {
             val kunci = kunciLetak(p, l)
             letakLensa[kunci] = k
@@ -768,7 +777,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             m.penampung?.lupakan()
             m.intip?.lupakan()
             buangSisa(m)
-            buku.tulis("bangunkan lensa ${m.lensa}")
+            // Jarak yang dilaporkan lensa lain untuk benda yang sama: dari pasangannya kelak diketahui kapan bendanya terlalu dekat untuk telefoto
+            val fokus = kini?.lensa?.let { l -> jarakFokus[l]?.let { ", L$l berfokus di %.2f dpt".format(java.util.Locale.ROOT, it) } } ?: ""
+            buku.tulis("bangunkan lensa ${m.lensa}$fokus")
             mulaiTunggu(m)
             bisa = true
         }
@@ -1423,7 +1434,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val r = zoom / s.tampil
             val q = zoom / (lain ?: s).tampil
             p.tahan(s.letak.untuk(r, saat), a.waktu + (b.waktu - a.waktu) * i / (kosong + 1), s.lapisan.map { it.untuk(r) },
-                lain?.letak?.untuk(q, saat), lain?.lapisan?.map { it.untuk(q) }, p.geser(a.letak, b.letak, x, s === b, if (s === b) kosong + 1 - i else 0))
+                lain?.letak?.untuk(q, saat), lain?.lapisan?.map { it.untuk(q) }, p.geser(a.letak, b.letak, x, s === b, kosong + 1 - i))
             diisi++
         }
     }
@@ -1652,10 +1663,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val langkah = irama?.langkah ?: return emptyList()
         val st = penstabil ?: return emptyList()
         val kosong = Math.round((slot.waktu - j.waktu).toDouble() / langkah).toInt() - 1
-        if (perekam == null || beku != null || kosong !in 1..20) return emptyList()
+        if (perekam == null || beku != null || kosong !in 1..30) return emptyList() // satu detik; penstabil mengingat 64 bingkai
         return susunIsian(kosong, j.tampil, slot.tampil, j.letak.ruang, l.ruang).mapIndexed { i, p ->
             Penstabil.Pengisi(p.dariBaru, if (p.dariBaru) l else j.letak, p.besar, j.letak.tampil + (l.tampil - j.letak.tampil) * p.x, j.waktu + ((slot.waktu - j.waktu) * p.x.toDouble()).toLong(),
-                st.geser(j.letak, l, p.x, p.dariBaru, if (p.dariBaru) kosong - i else 0))
+                st.geser(j.letak, l, p.x, p.dariBaru, kosong - i), if (p.cadangan == null) null else if (p.dariBaru) j.letak else l)
         }
     }
 
