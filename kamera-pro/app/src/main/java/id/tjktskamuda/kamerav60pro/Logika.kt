@@ -175,6 +175,23 @@ class GerakZoom(awal: Float = 1f) {
 }
 
 /**
+ * Zoom yang dikerjakan kamera sendiri; sisanya dipotong di GPU. Kamera memotong dari sensornya, jadi lebih tajam daripada memotong
+ * alirannya, tetapi permintaannya baru terlihat 6 sampai 7 gambar kemudian. Kalau kamera memotong sepenuhnya, zoom keluar harus menunggu
+ * selama itu, dan melompat bila permintaannya masih di jalan. Karena itu kamera selalu mengirim gambar [longgar] kali lebih lebar daripada
+ * yang tampil. Aliran 2304 titik dari sensor 4096 titik tidak kehilangan ketajaman selama kelonggarannya di bawah 1,78 kali zoomnya.
+ *
+ * @param ingin zoom yang dituju, [tampil] zoom yang sedang terlihat; keduanya terhadap lensa ini
+ */
+fun zoomKamera(ingin: Float, tampil: Float, longgar: Float): Float = minOf(zoomKameraAkhir(ingin, longgar), maxOf(1f, tampil / SELA_ZOOM))
+/** [zoomKamera] sesudah gerakannya selesai. */
+fun zoomKameraAkhir(ingin: Float, longgar: Float): Float = maxOf(1f, ingin / longgar)
+const val LONGGAR = 1.5f
+/** Di tempat redup potongan sensor hanya menambah bintik yang muncul mendadak, bukan ketajaman. Sampai 3x kameranya tidak diminta apa-apa. */
+const val LONGGAR_REDUP = 3f
+/** Selagi zoom masuk, kamera sudah boleh menyempit asal yang tampil sekian kali lebih sempit lagi, supaya masih bisa berbalik. */
+const val SELA_ZOOM = 1.25f
+
+/**
  * Zoom keluar ke lensa yang lebih lebar boleh dimulai sebelum lensa itu siap, dengan meminjam sebagian ruang gerak penstabil: sampai
  * sekian kali zoom terlebar lensa yang sedang tampil. Harus tetap lebih besar daripada 1 / [POTONG_STABIL], supaya tepi gambarnya tidak terlihat.
  */
@@ -610,10 +627,12 @@ class PenilaiTele {
     /** 3x memakai lensa utama. */
     var redup = false
         private set
-    private var batas = AWAL
+    var batas = VIDEO
+        private set
     private var sejak = 0L
 
-    fun ulang() { redup = false; batas = AWAL; sejak = 0L }
+    /** @param awal [VIDEO] atau [FOTO] */
+    fun ulang(awal: Float) { redup = false; batas = awal; sejak = 0L }
 
     /** Telefoto terbukti jauh lebih gelap daripada lensa utama pada kegelapan ini. */
     fun tolak(gelap: Float) { batas = minOf(batas, gelap - 0.3f); redup = true; sejak = 0L }
@@ -630,7 +649,13 @@ class PenilaiTele {
     }
 
     companion object {
-        const val AWAL = 6.2f
+        /**
+         * Di tempat redup 3x dari lensa utama lebih halus: tidak ada lensa yang berganti, jadi zoomnya langsung bergerak ke dua arah dan
+         * tidak ada gambar yang hilang. Telefoto baru dipakai bila cahayanya cukup. Kira-kira ISO 1400 pada 1/30 detik.
+         */
+        const val VIDEO = 5.4f
+        /** Foto lebih mementingkan ketajaman. */
+        const val FOTO = 7f
         /** Selisih cahaya telefoto terhadap lensa utama (EV) karena bukaannya. */
         const val EV_TELE = 1f
         /** Koreksi terang sekuat ini masih wajar; di atasnya bintiknya ikut membesar dan yang nyaris hitam tetap hitam. */

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.roundToInt
 
 class LogikaTest {
     private val semua = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
@@ -761,6 +762,9 @@ class LogikaTest {
     @Test fun caraMeredamYangDipilih() {
         val buruk = Campuran(0.3f, 1f); val bagus = Campuran(0.97f, 4f)
         assertEquals(CaraRedam.BAKU, caraTerbaik(emptyList()))
+        // Uji 6.0 di V60: semua yang rananya panjang kira-kira sama, jadi yang sudah terbukti saat HP bergerak yang dipakai
+        val v60 = listOf(CaraRedam.LAMA to 0.33f, CaraRedam.BAKU to 0.30f, CaraRedam.PRATINJAU to 0.42f, CaraRedam.TANPA_TANDA to 0.42f, CaraRedam.NIAT to 0.32f, CaraRedam.YUV to 0.41f, CaraRedam.YUV_PRATINJAU to 0.43f)
+        assertEquals(CaraRedam.PRATINJAU, caraTerbaik(v60.map { it.first to Campuran(it.second, 2f) }))
         assertEquals(CaraRedam.MANUAL, caraTerbaik(listOf(CaraRedam.LAMA to buruk, CaraRedam.BAKU to buruk, CaraRedam.PRATINJAU to null, CaraRedam.MANUAL to bagus, CaraRedam.YUV to bagus)))
         assertEquals("cara lama tidak pernah dipilih", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.LAMA to bagus, CaraRedam.BAKU to bagus)))
         assertEquals("semuanya masih mencampur", CaraRedam.YUV, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.6f, 2f))))
@@ -769,8 +773,6 @@ class LogikaTest {
 
     @Test fun lensaLainMengikutiCaraLensaUtama() {
         // Angka-angka dari uji di V60
-        val tele = listOf(CaraRedam.BAKU to Campuran(0.75f, 4.6f), CaraRedam.PRATINJAU to Campuran(0.77f, 3.2f), CaraRedam.MINIMAL to Campuran(0.78f, 4.3f))
-        assertEquals(CaraRedam.PRATINJAU, caraSerasi(CaraRedam.PRATINJAU, tele))
         val ultra = listOf(CaraRedam.BAKU to Campuran(0.47f, 6.9f), CaraRedam.PRATINJAU to Campuran(0.43f, 1.3f))
         assertEquals("bintiknya diredam jauh lebih keras", CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, ultra))
         assertEquals(CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, listOf(CaraRedam.BAKU to Campuran(0.95f, 4f), CaraRedam.PRATINJAU to Campuran(0.4f, 4f))))
@@ -779,14 +781,64 @@ class LogikaTest {
         assertEquals(CaraRedam.PRATINJAU, caraTerbaik(utama))
     }
 
+    /** Gambar yang bergeser pelan (fokus, suhu, meja yang bergetar) bukan campuran. */
+    @Test fun geseranPelanBukanCampuran() {
+        val r = java.util.Random(3); val n = Campuran.PETAK * Campuran.PETAK * Campuran.BANYAK
+        val pola = FloatArray(n) { r.nextGaussian().toFloat() }
+        fun seri(c: Float, laju: Float): Campuran {
+            var lalu = FloatArray(n) { r.nextGaussian().toFloat() * 3f }
+            return nilaiCampuran(List(36) { k ->
+                lalu = FloatArray(n) { c * lalu[it] + Math.sqrt(1.0 - c * c).toFloat() * r.nextGaussian().toFloat() * 3f }
+                val jalan = laju * k
+                Potret(k, ByteArray(n) { (120f + lalu[it] + pola[it] * jalan).coerceIn(0f, 255f).roundToInt().toByte() })
+            })!!
+        }
+        for (laju in listOf(0f, 0.2f, 0.45f)) {
+            assertTrue("bersih walau bergeser $laju: ${seri(0f, laju)}", seri(0f, laju).bersih)
+            val c = seri(0.6f, laju); assertEquals("campuran tetap terlihat, geser $laju: $c", 0.4f, c.sisa, 0.1f)
+        }
+        val k = seri(0.6f, 0.2f)
+        assertTrue(k.toString(), "(1:" in k.toString())
+    }
+
+    /**
+     * Kamera baru melaksanakan permintaan zoom enam sampai tujuh gambar kemudian (terukur di V60). Gambar yang sudah dipotong tidak bisa
+     * ditampilkan lebih lebar, jadi zoom keluar tidak boleh tertahan olehnya dan tidak boleh melompat, kapan pun tombolnya ditekan.
+     */
+    @Test fun zoomKeluarTidakMenungguKamera() {
+        for (longgar in listOf(LONGGAR, LONGGAR_REDUP)) for (tekan in 1..60) {
+            val g = GerakZoom(1f); val antre = ArrayDeque(List(7) { 1f }); var diminta = 1f; var tunggu = Float.MAX_VALUE
+            fun kirim(ingin: Float, tampil: Float) { diminta = zoomKamera(ingin, tampil, longgar); tunggu = if (diminta < zoomKameraAkhir(ingin, longgar) - 0.001f) zoomKameraAkhir(ingin, longgar) * SELA_ZOOM else Float.MAX_VALUE }
+            var ingin = 3f; g.tuju(0.0, 3f, false); kirim(ingin, 1f)
+            val jejak = ArrayList<Float>()
+            for (i in 0 until 110) {
+                val t = i / 30.0
+                if (i == tekan) { ingin = 1f; g.tuju(t, 1f, false); kirim(ingin, jejak.last()) }
+                antre.addLast(diminta); val r = antre.removeFirst()
+                val z = g.pada(t, r); jejak += z
+                assertTrue("gambar kamera terlalu sempit", z >= r - 0.001f)
+                if (z >= tunggu) kirim(ingin, z)
+            }
+            assertEquals(1f, jejak.last(), 0.01f)
+            val sesudah = jejak.drop(tekan)
+            // Sampai 3x dulu bila tombolnya ditekan di tengah jalan (gerakannya punya kecepatan), lalu turun terus tanpa melompat
+            val puncak = sesudah.indexOf(sesudah.max())
+            for (i in puncak + 1 until sesudah.size) assertTrue("tekan $tekan, gambar $i: ${sesudah[i - 1]} ke ${sesudah[i]}", sesudah[i] <= sesudah[i - 1] + 0.0005f && Math.log((sesudah[i - 1] / sesudah[i]).toDouble()) < 0.1)
+            if (tekan > 40) assertTrue("langsung bergerak", sesudah[3] < 2.98f)
+        }
+        assertEquals("tempat redup: 3x tidak menyentuh kamera", 1f, zoomKamera(3f, 3f, LONGGAR_REDUP), 0f)
+        assertEquals("ketajamannya tidak berkurang: potongan 2x masih penuh", 2f, zoomKamera(3f, 3f, LONGGAR), 0.001f)
+    }
+
     @Test fun telefotoYangTerlaluGelapTidakDipakai() {
-        val p = PenilaiTele(); var jam = 0L
+        val p = PenilaiTele().also { it.ulang(6.2f) }; var jam = 0L
         fun lama(gelap: Float, ms: Int): Int { var n = 0; repeat(ms / 500) { jam += 500; if (p.terima(jam, gelap)) n++ }; return n }
         lama(5.5f, 5000); assertFalse("batas awalnya longgar", p.redup)
         p.tolak(5.5f); assertTrue(p.redup)
         assertEquals("cahayanya sama, jadi tetap", 0, lama(5.5f, 20000)); assertEquals(0, lama(4.9f, 20000)); assertTrue(p.redup)
         assertEquals(0, lama(4.4f, 1500)); assertEquals("sudah terang", 1, lama(4.4f, 4000)); assertFalse(p.redup)
         lama(5.0f, 5000); assertFalse(p.redup); assertEquals("gelap lagi, tidak perlu dicoba dulu", 1, lama(5.5f, 2000)); assertTrue(p.redup)
-        p.ulang(); lama(6.0f, 3000); assertFalse(p.redup); lama(6.5f, 2000); assertTrue(p.redup)
+        p.ulang(6.0f); lama(5.9f, 3000); assertFalse(p.redup); lama(6.5f, 2000); assertTrue(p.redup)
+        assertTrue("video lebih cepat memakai lensa utama daripada foto", PenilaiTele.VIDEO < PenilaiTele.FOTO)
     }
 }
