@@ -96,4 +96,33 @@ for nama, orang, besar, luput in (("tanpa topeng", None, 1, ()), ("dikira orang"
     assert np.mean(latar) > 60 and np.min(latar) > 40, "efeknya padam, bukan petanya yang benar"
     assert np.mean(sobek) < 2 and np.max(sobek) < 6, "peta sobek pada pola berulang"
     assert all(diakui) if orang is False else not any(diakui), "salah membedakan orang dari benda"
+# Lensa 3x berganti ke 1x: sebagian besar gambarnya belum pernah dilihat model. Lemari di bawah gambar 3x bergeser ke tengah, tetapi
+# fokusnya tidak boleh ikut berpindah ke sana sebelum hasil model yang baru datang; kalau tidak, seluruh temboknya mendadak kabur.
+acak = np.random.default_rng(5)
+def halusi(a, n):
+    for _ in range(n): a = (np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1) + 2 * a) / 6
+    return a
+BT, BL = 3 * T, 3 * L
+dunia = halusi(acak.normal(0, 1, (BT, BL)), 4); dunia = np.clip(120 + dunia / dunia.std() * 38, 0, 255)
+def lihat(z):
+    v = np.clip(((yy + .5 - T / 2) / z + T / 2) * 3, 0, BT - 1).astype(int); u = np.clip(((xx + .5 - L / 2) / z + L / 2) * 3, 0, BL - 1).astype(int)
+    lemari = (v > BT * 0.56) & (v < BT * 0.8) & (abs(u - BL * 0.45) < BL * 0.2)
+    g = np.where(lemari, 255 - dunia[v, u] * 0.8, dunia[v, u]).astype(np.uint8)
+    return np.dstack([g, g, g, np.full_like(g, 255)]), lemari, np.where(lemari, 3.0, 1.0).astype(np.float32)
+lib.fokus_ulang(f)
+minta, tembok = None, []
+for j in range(90):
+    z = 3 ** (1 - np.clip((j - 45) / 20, 0, 1))
+    rgba, lemari, d = lihat(z)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 9:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta and j < 36:
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    if j > 40: tembok.append(np.median(np.abs(keluar[..., 0].astype(int) - 128)[~lemari & (yy < T * 0.5)]))
+print(f"ganti lensa 3x ke 1x: kabur tembok yang difokuskan sebelum {np.mean(tembok[:5]):.0f}, sesudahnya terburuk {np.max(tembok[25:]):.0f} dari 127")
+assert np.mean(tembok[:5]) < 20 and np.max(tembok) < 40, "fokus berpindah karena jarak yang baru tebakan"
 print("lulus")

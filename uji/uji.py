@@ -116,7 +116,7 @@ elif MODE.startswith('lensa'):
     print(s(f'run-as {A} cat shared_prefs/setelan.xml')[-300:]); print(s('dumpsys media.camera | grep -iE "Device [0-9]+ is (open|closed)|Active Camera Clients" -A3')[:600])
 elif 'bayangan' in MODE:
     ketuk('Sinematik' if 'sinema' in MODE else 'Video',10); ketuk('Pengaturan',2); s('input swipe 500 1800 500 900 300'); time.sleep(1); foto('70-setelan'); ketuk('Uji bayangan',2); foto('71-petunjuk'); ketuk('Mulai',3); foto('72-berjalan')
-    for i in range(50):
+    for i in range(110):
         time.sleep(5)
         if i==5: foto('73-tengah')
         if cari('Salin hasil'): break

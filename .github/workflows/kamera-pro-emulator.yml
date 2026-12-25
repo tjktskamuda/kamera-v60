@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [bayangan, bayangansinema, redambayangan] }
+      matrix: { mode: [bayangan, bayangansinema, duniasinemastabilisipelanintipsempitpucatbolak1, stabilsinema, orang, baliksinema, lensa, sahut] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

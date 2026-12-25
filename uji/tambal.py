@@ -95,4 +95,7 @@ object UjiBintik {
 }
 '''
     open(J+'Gl.kt','w').write(s)
+    if mode.startswith('bayangan'): # emulator hanya sanggup beberapa gambar per detik: tunggu lebih lama, dan hitung urutannya, bukan jamnya
+        ed('MesinGambar.kt',[('siap.await(banyak * 1000L / fps + 3000,','siap.await(90_000L,'),('Potret(Math.round((m.stempel - p.mula) * p.fps / 1e9).toInt(),','Potret(p.isi.size,')])
+        ed('MainActivity.kt',[('tungguUji(u, 7000)','tungguUji(u, 60_000)')])
     if mode.startswith('bayangan'): ed('Kamera.kt',[('        b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)\n','        b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)\n        if (k === aktif) UjiBintik.campur = if (k.lensa.peran == Peran.UTAMA && k.redam != CaraRedam.MANUAL) 0.7f else 0f\n')])
