@@ -86,9 +86,6 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     val titikPajanan = c[CC.CONTROL_MAX_REGIONS_AE] ?: 0
     val manual = c[CC.REQUEST_AVAILABLE_CAPABILITIES]?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
     val rentangIso: Range<Int> = c[CC.SENSOR_INFO_SENSITIVITY_RANGE] ?: Range(100, 100)
-    /** Penguatan sesudah sensor, 100 = tidak ada. */
-    val rentangPenguat: Range<Int>? = c[CC.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE]
-    val modeAdegan: Set<Int> = c[CC.CONTROL_AVAILABLE_SCENE_MODES]?.toSet().orEmpty()
     val rentangRana: Range<Long> = c[CC.SENSOR_INFO_EXPOSURE_TIME_RANGE] ?: Range(1_000_000L, 1_000_000L)
     val rentangEv: Range<Int> = c[CC.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
     val langkahEv: Float = c[CC.CONTROL_AE_COMPENSATION_STEP]?.toFloat() ?: 0f

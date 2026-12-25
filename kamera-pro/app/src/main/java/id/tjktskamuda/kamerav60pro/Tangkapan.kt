@@ -70,7 +70,7 @@ class Pompa(private val h: Handler) {
  * Untuk siapa aliran kamera ditandai. Sebagian HP menjalankan kameranya dengan jalur video bila alirannya ditandai juga untuk perekam,
  * dan dengan jalur lain lagi bila isinya bisa dibaca aplikasi (YUV). Pengolahannya bisa berbeda di tiap jalur.
  */
-enum class JenisAliran { LAYAR, VIDEO, YUV }
+enum class JenisAliran { LAYAR, VIDEO }
 
 /**
  * Gambar dari satu lensa. Berbeda dengan SurfaceTexture, beberapa gambar bisa ditahan sekaligus, sehingga penstabil bisa
@@ -81,7 +81,7 @@ enum class JenisAliran { LAYAR, VIDEO, YUV }
  * hilang. [masuk] dipanggil di utas gambar selama masih ada yang menunggu, dan setiap kali harus mengambil atau membuangnya.
  */
 class Penampung(val lebar: Int, tinggi: Int, val maks: Int, jenis: JenisAliran, private val pompa: Pompa, val masuk: () -> Unit) {
-    private val pembaca = ImageReader.newInstance(lebar, tinggi, if (jenis == JenisAliran.YUV) ImageFormat.YUV_420_888 else ImageFormat.PRIVATE, maks,
+    private val pembaca = ImageReader.newInstance(lebar, tinggi, ImageFormat.PRIVATE, maks,
         HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or if (jenis == JenisAliran.VIDEO) HardwareBuffer.USAGE_VIDEO_ENCODE else 0L)
     private class Datang(val gambar: Image, val saat: Long)
     private val antrean = Antrean<Datang>(maks, { it.gambar.close() }) {

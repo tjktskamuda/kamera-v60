@@ -108,8 +108,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var sejajar = Sejajar.PAS
         var bobot = 0f
         var terukur = false
-        /** Rata-rata letak yang terukur selama pergantian ini. */
-        var ukuran: Sejajar? = null
+        /** Letaknya terhadap lensa sebelumnya selama pergantian ini. */
+        var penilai: PenilaiLetak? = null
         /** Letak yang sedang dituju lensa ini supaya cocok dengan penggantinya yang lebih sempit. */
         var tuju: Sejajar? = null
             set(v) { if (v == null) menuju = false; field = v }
@@ -132,7 +132,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             awal = if (patokan) Koreksi.NETRAL else cocok
             cocok = awal; koreksi = awal
             tiba = 0L; datang = 0L; bertumpuk = false; umurSejajar = 0f; sendiri = 0L; diminta = 0L; dilepas = false
-            sejajar = Sejajar.PAS; bobot = 0f; terukur = false; ukuran = null; tuju = null
+            sejajar = Sejajar.PAS; bobot = 0f; terukur = false; penilai = null; tuju = null
             menyatu = true; dariSiaga = true
         }
 
@@ -487,7 +487,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** [m] belum terlihat dan masih jauh lebih gelap daripada lensa yang tampil. Ditunggu sampai 1,5 detik, barangkali pajanannya menyusul. */
     private fun masihGelap(a: Acuan, m: Masukan) = m === calon && pudar == 0f && (a.kali > PenilaiTele.KALI || a.kali == 0f) &&
-        SystemClock.elapsedRealtime() - m.sejak < if (a.kali == 0f) 900 else 1500
+        SystemClock.elapsedRealtime() - m.sejak < if (a.kali == 0f) 900 else if (m.besar < 1f) 500 else 1500 // ultra-wide tidak punya pengganti
 
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
         val tebak = m.intip != null && m.nada == null && m.gambar?.asal === m.intip
@@ -527,33 +527,40 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         }
     }
 
+    /** Jarak fokus terakhir yang dilaporkan lensa yang tampil, dalam diopter. */
+    @Volatile var jarakFokus = 0f
+    private var kelompok = 0
+    private var kelompokUntuk: Pair<Masukan, Long>? = null
+
     /**
-     * Geseran lensa yang lebih lebar supaya cocok dengan lensa yang lebih sempit. Letaknya hampir tidak pernah berubah, jadi yang
-     * terakhir terukur dengan yakin diingat dan berlaku untuk dua arah. Dengan begitu pergantian berikutnya sudah pas sejak gambar pertama,
-     * juga bila tidak sempat diukur lagi.
+     * Geseran lensa yang lebih lebar supaya cocok dengan lensa yang lebih sempit. Yang terakhir terukur dengan yakin diingat dan berlaku
+     * untuk dua arah, supaya pergantian berikutnya sudah pas sejak gambar pertama. Dua lensanya melihat dari tempat yang sedikit berbeda,
+     * jadi catatannya dipisah menurut jarak benda ([kelompokJarak]), dan tetap diperiksa pada setiap pergantian ([PenilaiLetak]).
      */
     private val letakLensa = HashMap<String, Sejajar>()
-    private fun pasangan(a: Masukan, m: Masukan) = listOf(a, m).sortedBy { it.besar }
-        .joinToString { "%s %.2f %.3f".format(java.util.Locale.ROOT, it.lensa, it.besar, it.rasio) }
-    /** Yang pernah terukur, juga dari pemakaian sebelumnya: letak lensa di badan HP tidak pernah berubah. */
-    private fun letakDikenal(kunci: String): Sejajar? = letakLensa[kunci] ?: letakTersimpan.getOrPut(kunci) { Sejajar.baca(gerak.buku.baca("letak_$kunci")) ?: Sejajar.PAS }.takeIf { it !== Sejajar.PAS }
+    private fun pasangan(a: Masukan, m: Masukan): String {
+        val untuk = m to m.diminta
+        if (kelompokUntuk != untuk) { kelompokUntuk = untuk; kelompok = kelompokJarak(jarakFokus) } // tidak berubah selama satu pergantian
+        return listOf(a, m).sortedBy { it.besar }.joinToString { "%s %.2f %.3f".format(java.util.Locale.ROOT, it.lensa, it.besar, it.rasio) } + " j$kelompok"
+    }
+    private fun letakDikenal(kunci: String): Sejajar? = letakLensa[kunci] ?: letakTersimpan.getOrPut(kunci) { Sejajar.baca(gerak.buku.baca("letak2_$kunci")) ?: Sejajar.PAS }.takeIf { it !== Sejajar.PAS }
     private val letakTersimpan = HashMap<String, Sejajar>()
+    private fun penilai(a: Masukan, m: Masukan) = m.penilai ?: PenilaiLetak(letakDikenal(pasangan(a, m))).also { m.penilai = it }
 
-    /** Pakai [s], letak gambar [m] terhadap [a]. Ukuran berulang dirata-rata supaya tujuannya tidak ikut bergetar. */
+    /** [s] = letak gambar [m] terhadap [a] yang baru terukur. Ukuran berulang dirata-rata supaya tujuannya tidak ikut bergetar. */
     private fun sejajarkanLensa(a: Masukan, m: Masukan, s: Sejajar) {
         val banding = a.besar / m.besar
         val ini = if (banding < 1f) s.kebalikan(banding * m.rasio / a.rasio, banding) else s
+        // Letak yang salah membuat gambarnya melompat dan berbayang, lebih buruk daripada tidak disejajarkan
+        val n = penilai(a, m); val lalu = n.letak
+        n.terima(ini)
+        Log.i("KameraPro", "Letak ${a.lensa}-${m.lensa} j$kelompok: ${ini.ringkas}${if (n.terukur) "" else ", belum pasti"}")
+        val k = n.letak
+        if (k == null) { if (lalu != null) { buku.tulis("letak ${lalu.ringkas} terbantah, terukur ${ini.ringkas}"); pasangLetak(a, m, Sejajar.PAS) }; return }
+        if (!n.terukur) return
         val kunci = pasangan(a, m)
-        val lalu = m.ukuran ?: letakDikenal(kunci)
-        // Satu ukuran bisa keliru, misalnya karena benda bergerak. Baru dipercaya bila dua ukuran berturut-turut sepakat dan
-        // selisihnya wajar; letak yang salah membuat gambarnya melompat dan berbayang, lebih buruk daripada tidak disejajarkan.
-        val sepakat = lalu != null && layakDiingat(lalu, ini)
-        Log.i("KameraPro", "Letak ${a.lensa}-${m.lensa}: ${ini.ringkas}${if (sepakat) "" else ", belum pasti"}")
-        if (lalu == null || !sepakat) { m.ukuran = ini; return }
-        val k = lalu.menuju(ini, 0.5f)
-        m.ukuran = k
         letakLensa[kunci] = k
-        if ((letakTersimpan[kunci] ?: Sejajar.PAS).jarak(k) > 0.002f) { letakTersimpan[kunci] = k; gerak.buku.tulis("letak_$kunci", k.tulis()) }
+        if ((letakTersimpan[kunci] ?: Sejajar.PAS).jarak(k) > 0.002f) { letakTersimpan[kunci] = k; gerak.buku.tulis("letak2_$kunci", k.tulis()) }
         m.terukur = true
         pasangLetak(a, m, k)
     }
@@ -1008,7 +1015,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 gerakZoom.lompat(gerakZoom.tujuan)
             } else {
                 calon = m
-                kini?.let { a -> mulaiSamakan(a, m); letakDikenal(pasangan(a, m))?.let { pasangLetak(a, m, it) } }
+                kini?.let { a -> mulaiSamakan(a, m); penilai(a, m).letak?.let { pasangLetak(a, m, it) } }
             }
         }
         rincian.ukur("samakan") { samakan(m) }
@@ -1061,7 +1068,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         siapkanRuang(a, berikut, dt)
         // Letak yang sudah dikenal dipakai sejak lensanya diminta, jadi geserannya selesai selagi zoomnya masih berjalan
         if (berikut != null && a.tuju == null && a.besar < berikut.besar && berikut.lensa != a.lensa && berikut !== tanpaLetak) {
-            a.tuju = letakDikenal(pasangan(a, berikut))
+            a.tuju = penilai(a, berikut).letak
             if (a.tuju == null) tanpaLetak = berikut
         }
         if (berikut != null) a.dekatiTujuan(dt)
@@ -1081,9 +1088,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Selama yang datang baru gambar kecil, bebannya ringan dan boleh lebih sabar.
             val sabar = if (b.lewatKecil) 900 else if (stabil != null || perekam != null) 700 else if (a.masihJalan) 1400 else 900
             // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera menyahut
-            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > 150
+            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > 250
+            // Letak yang diingat terbantah: tunggu ukuran kedua sebentar, lalu tampil tanpa disejajarkan dan tanpa lebur
+            val letak = b.terukur || penilai(a, b).letak != null
+            val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > 500
             val warnaSiap = acuan?.let {
-                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && (b.terukur || (b.dariSiaga && letakDikenal(pasangan(a, b)) != null)) && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
+                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && letakSiap && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
             } ?: true
             val siap = acuan?.let { it.untuk === b && b.lensa != a.lensa && masihGelap(it, b) } != true && ((pajananSiap && umur > 60) || umur > (if (b.lewatKecil) 600 else 300)) && (warnaSiap || umur > sabar)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
@@ -1097,18 +1107,18 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (pudar > 0f) batas = maxOf(batas, sasaran)
             if (siap && ruangSiap && tampil >= tersempit(b) * 0.997f) {
                 // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama
-                if (pudar == 0f) lamaLebur = if ((b.terukur || letakDikenal(pasangan(a, b)) != null) && lajuHp(b) < 0.02f) LEBUR else LEBUR_SINGKAT
+                if (pudar == 0f) lamaLebur = if (letak && lajuHp(b) < 0.02f) LEBUR else LEBUR_SINGKAT
                 pudar += dt / lamaLebur
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
-                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letakDikenal(pasangan(a, b)) != null) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR) "" else ", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
+                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR) "" else ", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
             }
             if (pudar >= 1f) {
                 if (a === akanSiaga) parkir(a) else if (a.bertumpuk) pensiunkan(a) else hapus(a)
                 b.sendiri = SystemClock.elapsedRealtime()
                 catatanGanti = (catatanGanti + ("${a.lensa}>${b.lensa} ${if (b.dariSiaga) "siaga" else if (b.lewatKecil) "ringan" else if (a.bertumpuk) "tumpuk" else "urut"} ${b.sejak - b.diminta}+$umur ms" +
-                    (if (b.terukur) "" else if (letakDikenal(pasangan(a, b)) != null) ", letak diingat" else ", letak tak terukur") + (if (perekam != null) ", hilang ${hilang - hilangAwal}" else ""))).takeLast(4)
+                    (if (b.terukur) "" else if (letak) ", letak diingat" else ", letak tak terukur") + (if (perekam != null) ", hilang ${hilang - hilangAwal}" else ""))).takeLast(4)
                 kini = b
                 calon = null
                 pudar = 0f
