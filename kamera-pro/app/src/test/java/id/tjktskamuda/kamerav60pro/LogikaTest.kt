@@ -731,4 +731,39 @@ class LogikaTest {
             assertTrue(p.besar >= 0.95f || a == b)
         }
     }
+
+    /** Kamera buatan: isi yang diam, terang yang berubah pelan, garis kedip lampu, bintik baru tiap gambar, lalu dicampur dengan gambar sebelumnya. */
+    private fun kameraBuatan(campur: Float, bintik: Float, hilang: Set<Int> = emptySet(), geser: Float = 0f): List<Potret> {
+        val r = java.util.Random(7); val n = Campuran.PETAK * Campuran.PETAK * Campuran.BANYAK
+        val isi = FloatArray(n) { 60f + 20f * kotlin.math.sin(it * 0.9f + 3f * (it / 64)) }
+        var lama: FloatArray? = null
+        return (0 until 30).mapNotNull { t ->
+            val baru = FloatArray(n) { isi[(it + (t * geser).toInt()) % n] + bintik * r.nextGaussian().toFloat() + t * 0.2f + 3f * kotlin.math.sin((it / 64) * 0.3f + t * 2.1f) }
+            val hasil = lama?.let { l -> FloatArray(n) { campur * l[it] + (1 - campur) * baru[it] } } ?: baru
+            lama = hasil
+            if (t in hilang) null else Potret(t, ByteArray(n) { hasil[it].toInt().coerceIn(0, 255).toByte() })
+        }
+    }
+
+    @Test fun campuranGambarLamaTerukur() {
+        for (b in listOf(1.5f, 4f, 9f)) {
+            val bersih = nilaiCampuran(kameraBuatan(0f, b))!!
+            assertEquals("tanpa campuran, bintik $b", 1f, bersih.sisa, 0.08f); assertTrue(bersih.bersih); assertEquals(b, bersih.bintik, b * 0.15f + 0.15f)
+        }
+        for (c in listOf(0.4f, 0.6f, 0.85f)) {
+            val k = nilaiCampuran(kameraBuatan(c, 5f, setOf(4, 5, 17)))!!
+            assertEquals("campuran $c", 1f - c, k.sisa, 0.12f); assertFalse(k.bersih)
+        }
+        assertNull("tanpa bintik tidak bisa dinilai", nilaiCampuran(kameraBuatan(0f, 0f, geser = 0f).map { p -> Potret(p.ke, ByteArray(p.terang.size) { 90 }) }))
+        assertNull(nilaiCampuran(emptyList()))
+    }
+
+    @Test fun caraMeredamYangDipilih() {
+        val buruk = Campuran(0.3f, 1f); val bagus = Campuran(0.97f, 4f)
+        assertEquals(CaraRedam.BAKU, caraTerbaik(emptyList()))
+        assertEquals(CaraRedam.MANUAL, caraTerbaik(listOf(CaraRedam.LAMA to buruk, CaraRedam.BAKU to buruk, CaraRedam.PRATINJAU to null, CaraRedam.MANUAL to bagus, CaraRedam.YUV to bagus)))
+        assertEquals("cara lama tidak pernah dipilih", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.LAMA to bagus, CaraRedam.BAKU to bagus)))
+        assertEquals("semuanya masih mencampur", CaraRedam.YUV, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.6f, 2f))))
+        assertEquals("selisih kecil bukan alasan pindah", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.35f, 2f))))
+    }
 }

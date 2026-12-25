@@ -90,10 +90,9 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     val rentangEv: Range<Int> = c[CC.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
     val langkahEv: Float = c[CC.CONTROL_AE_COMPENSATION_STEP]?.toFloat() ?: 0f
     val modeWb: Set<Int> = c[CC.CONTROL_AWB_AVAILABLE_MODES]?.toSet().orEmpty()
-    /** Sakelar khusus pembuat chip untuk peredam bintik yang mencampur gambar sebelumnya. Tidak semua HP memberikannya. */
-    @Suppress("UNCHECKED_CAST")
-    val kunciTemporal = c.availableCaptureRequestKeys.firstOrNull { it.name == "org.codeaurora.qcamera3.temporal_denoise.enable" } as CaptureRequest.Key<Byte>?
-    val catatanDerau = "derau ${c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.joinToString("/") ?: "-"}" + c.availableCaptureRequestKeys.map { it.name }.filter { n -> listOf("denoise", "tnr", "mctf", "noise").any { it in n.lowercase() } && !n.startsWith("android.") }
+    /** Nama sakelar khusus pembuat chip dan pembuat HP. */
+    val sakelarChip: List<String> = c.availableCaptureRequestKeys.map { it.name }.filterNot { it.startsWith("android.") }
+    val catatanDerau = "derau ${c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.joinToString("/") ?: "-"}" + sakelarChip.filter { n -> listOf("denoise", "tnr", "mctf", "noise").any { it in n.lowercase() } }
         .joinToString("") { " $it" }
     val modeDerau: Set<Int> = c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.toSet().orEmpty()
     /** Mode tanpa peredam bintik, null bila lensa ini tidak menyediakannya. */

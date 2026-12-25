@@ -67,6 +67,12 @@ class Pompa(private val h: Handler) {
 }
 
 /**
+ * Untuk siapa aliran kamera ditandai. Sebagian HP menjalankan kameranya dengan jalur video bila alirannya ditandai juga untuk perekam,
+ * dan dengan jalur lain lagi bila isinya bisa dibaca aplikasi (YUV). Pengolahannya bisa berbeda di tiap jalur.
+ */
+enum class JenisAliran { LAYAR, VIDEO, YUV }
+
+/**
  * Gambar dari satu lensa. Berbeda dengan SurfaceTexture, beberapa gambar bisa ditahan sekaligus, sehingga penstabil bisa
  * menunda rekaman tanpa menyalin tiap bingkai 4K.
  *
@@ -74,10 +80,9 @@ class Pompa(private val h: Handler) {
  * ditimpa. Karena itu pengambilannya dikerjakan utas tersendiri, dan utas gambar boleh tertahan sebentar tanpa ada yang
  * hilang. [masuk] dipanggil di utas gambar selama masih ada yang menunggu, dan setiap kali harus mengambil atau membuangnya.
  */
-class Penampung(val lebar: Int, tinggi: Int, val maks: Int, untukVideo: Boolean, private val pompa: Pompa, val masuk: () -> Unit) {
-    // Ditandai juga untuk perekam, sebagian HP menjalankan kameranya dengan jalur video, bukan jalur pratinjau
-    private val pembaca = ImageReader.newInstance(lebar, tinggi, ImageFormat.PRIVATE, maks,
-        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or if (untukVideo) HardwareBuffer.USAGE_VIDEO_ENCODE else 0L)
+class Penampung(val lebar: Int, tinggi: Int, val maks: Int, jenis: JenisAliran, private val pompa: Pompa, val masuk: () -> Unit) {
+    private val pembaca = ImageReader.newInstance(lebar, tinggi, if (jenis == JenisAliran.YUV) ImageFormat.YUV_420_888 else ImageFormat.PRIVATE, maks,
+        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or if (jenis == JenisAliran.VIDEO) HardwareBuffer.USAGE_VIDEO_ENCODE else 0L)
     private class Datang(val gambar: Image, val saat: Long)
     private val antrean = Antrean<Datang>(maks, { it.gambar.close() }) {
         try { pembaca.acquireNextImage()?.let { Datang(it, System.nanoTime()) } } catch (e: IllegalStateException) { null }

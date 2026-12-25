@@ -93,6 +93,8 @@ struct Fokus {
     std::vector<float> px, py;                   // pergeseran per piksel: isi x berasal dari x + p di bingkai lalu
     std::vector<float> peta, sasaran, orang, sem; // kedalaman tampil, kedalaman tujuan, topeng orang, sementara
     std::vector<float> utuh;                     // permukaan yang menyambung dengan titik fokus
+    std::vector<uint8_t> asing;                  // lihat hitungAsing
+    float bagianAsing = 0;
     std::vector<uint8_t> terbuka, sejakMinta, tampung; // latar yang baru terbuka: bingkai ini, dan sejak model diminta
     std::vector<float> gx, gy, hx, hy;           // gabungan pergeseran sejak gambar untuk model diambil
     bool adaPeta = false, adaOrang = false, menunggu = false;
@@ -110,7 +112,7 @@ struct Fokus {
     Fokus() {
         kini.ukur(GL, GT); lalu.ukur(GL, GT); kiniK.ukur(KL, KT); laluK.ukur(KL, KT);
         for (auto* v : {&px, &py, &peta, &sasaran, &orang, &sem, &utuh, &gx, &gy, &hx, &hy}) v->assign(N, 0.f);
-        for (auto* v : {&terbuka, &sejakMinta, &tampung}) v->assign(N, 0);
+        for (auto* v : {&asing, &terbuka, &sejakMinta, &tampung}) v->assign(N, 0);
     }
 
     void ulang() {
@@ -376,6 +378,19 @@ struct Fokus {
     }
     void isi(std::vector<float>& m) { for (auto& q : isian) m[q.ke] = m[q.dari]; }
 
+    // Bagian gambar yang belum pernah dilihat model kedalaman, misalnya sesudah lensa 3x berganti ke 1x. Jaraknya baru tebakan dari tepi.
+    void hitungAsing() {
+        int n = 0;
+        for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
+            const float u = x + px[i], v = y + py[i];
+            const int a = (int) lroundf(u), b = (int) lroundf(v);
+            tampung[i] = a < 0 || b < 0 || a >= L || b >= T ? 1 : asing[b * L + a];
+            n += tampung[i];
+        }
+        std::swap(asing, tampung);
+        bagianAsing = float(n) / N;
+    }
+
     void geser(std::vector<float>& m) {
         for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) sem[i] = ambil(m.data(), x + px[i], y + py[i]);
         std::swap(m, sem);
@@ -443,6 +458,12 @@ struct Fokus {
         for (float& b : baru) b = jepit((b - atas) / lebar + 1, -0.2f, 1.3f);
         if (adaPeta && putus < 0.3f && objekHilang(baru) && ++ditahan <= 2) return;
         ditahan = 0;
+        bagianAsing = 0;
+        for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
+            const float u = x + gx[i], v = y + gy[i];
+            asing[i] = u < -0.5f || v < -0.5f || u > L - 0.5f || v > T - 0.5f;
+            bagianAsing += asing[i] / float(N);
+        }
         if (!putusSejakMinta) putus = 0;
         if (!adaPeta) { peta = baru; sasaran = baru; adaPeta = true; return; }
 
@@ -507,6 +528,7 @@ struct Fokus {
             }
             return;
         }
+        if (bagianAsing > 0.7f) return; // fokusnya jangan berpindah karena tebakan; hasil yang baru segera datang
         // Benda kecil di depan tembok: jarak di sekitar titik tengah terbagi dua kelompok. Kalau yang dekat cukup luas dan jelas
         // terpisah, itulah bendanya.
         float t[128] = {0}, semua = 0, isi = 0;
@@ -618,6 +640,7 @@ struct Fokus {
                 std::swap(gy, hy);
             }
             if (adaPeta) {
+                hitungAsing();
                 geser(peta); geser(utuh);
                 cariIsian(terbuka, sasaran);
                 isi(peta); isi(sasaran); isi(utuh);
