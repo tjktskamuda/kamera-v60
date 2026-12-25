@@ -453,7 +453,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         if (l.depan || ujian != null || !mesin.pajananSiap || manualAktif() || (rana.sibuk && !merekam)) return
         val p = kamera.pantauan
         val gelap = kegelapan(p.isoPenuh, p.rana) - if (l.peran == Peran.TELE) PenilaiTele.EV_TELE else 0f
-        if (merekam && kotlin.math.abs(gelap - pajananDicatat) > 0.4f) { pajananDicatat = gelap; mesin.buku.tulis("pajanan L${l.id}: ISO ${p.iso} x ${p.penguat}%, ${"%.1f".format(Locale.ROOT, p.rana / 1e6)} ms, gelap ${"%.1f".format(Locale.ROOT, gelap)}") }
+        if (merekam && kotlin.math.abs(gelap - pajananDicatat) > 0.4f) { pajananDicatat = gelap; mesin.buku.tulis("pajanan L${l.id}: ISO ${p.iso} x ${p.penguat}%, ${"%.1f".format(java.util.Locale.ROOT, p.rana / 1e6)} ms, gelap ${"%.1f".format(java.util.Locale.ROOT, gelap)}") }
         if (l.peran == Peran.ULTRA) return
         if (l.peran == Peran.UTAMA) gelapUtama = gelap
         if (penilaiTele.terima(SystemClock.elapsedRealtime(), gelap) && zoom >= 2.85f) terapkan()
