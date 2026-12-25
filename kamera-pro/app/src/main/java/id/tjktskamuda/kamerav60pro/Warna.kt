@@ -21,33 +21,40 @@ private const val BIRU = 0.0722f
  * Penguatan per warna dalam cahaya linear: x menjadi g·x / (1 + (g − 1)·x).
  * Hitam dan putih tetap di tempatnya, jadi bagian terang tidak terbakar.
  *
- * Penguatan saja tidak cukup, karena tiap lensa mencampur warnanya sendiri: bila tembok kuningnya dipaskan, benda abu-abu dan kulit di
- * telefoto V60 tetap kekuningan. Karena itu tiap warna juga meminjam sedikit dari dua warna lain ([rg] = merah dari hijau, dan
- * seterusnya). Yang dipinjam adalah selisihnya, jadi abu-abu dan putih tidak ikut berubah.
+ * Penguatan saja tidak cukup:
+ * - Tiap lensa mencampur warnanya sendiri: bila tembok kuningnya dipaskan, benda abu-abu dan kulit di telefoto V60 tetap kekuningan.
+ *   Karena itu tiap warna juga meminjam sedikit dari dua warna lain ([rg] = merah dari hijau, dan seterusnya). Yang dipinjam adalah
+ *   selisihnya, jadi abu-abu dan putih tidak ikut berubah.
+ * - Di tempat gelap seluruh gambar telefoto tertutup kabut keunguan, dan penguatannya ikut memperjelas kabut itu. [hr], [hg], [hb] adalah
+ *   nilai hitamnya, dibuang paling dulu.
+ * - [kontras] di bawah 1 mengangkat bagian yang redup tanpa mengangkat yang sudah terang.
  */
 data class Koreksi(val r: Float, val g: Float, val b: Float,
-                   val rg: Float = 0f, val rb: Float = 0f, val gr: Float = 0f, val gb: Float = 0f, val br: Float = 0f, val bg: Float = 0f) {
+                   val rg: Float = 0f, val rb: Float = 0f, val gr: Float = 0f, val gb: Float = 0f, val br: Float = 0f, val bg: Float = 0f,
+                   val hr: Float = 0f, val hg: Float = 0f, val hb: Float = 0f, val kontras: Float = 1f) {
     /** Penguatan terang keseluruhan. */
     val terang get() = exp(MERAH * ln(r) + HIJAU * ln(g) + BIRU * ln(b))
     val berarti get() = selisih(NETRAL) > 0.05f
 
     /** Perbedaan terbesar di antara ketiga warna (0,05 kira-kira 5%). */
-    fun selisih(k: Koreksi) = maxOf(abs(ln(r / k.r)), abs(ln(g / k.g)), abs(ln(b / k.b)),
-        maxOf(maxOf(abs(rg - k.rg), abs(rb - k.rb)), maxOf(abs(gr - k.gr), abs(gb - k.gb)), maxOf(abs(br - k.br), abs(bg - k.bg))) / 2)
+    fun selisih(k: Koreksi) = maxOf(maxOf(abs(ln(r / k.r)), abs(ln(g / k.g)), abs(ln(b / k.b))),
+        maxOf(maxOf(abs(rg - k.rg), abs(rb - k.rb)), maxOf(abs(gr - k.gr), abs(gb - k.gb)), maxOf(abs(br - k.br), abs(bg - k.bg))) / 2,
+        maxOf(maxOf(abs(hr - k.hr), abs(hg - k.hg), abs(hb - k.hb)) * 5, abs(kontras - k.kontras) / 2))
 
-    private fun denganCampur(r: Float, g: Float, b: Float, f: (Float) -> Float) = Koreksi(r, g, b, f(rg), f(rb), f(gr), f(gb), f(br), f(bg))
+    private fun ubah(r: Float, g: Float, b: Float, campur: (Float) -> Float, hitam: (Float) -> Float, kontras: Float) =
+        Koreksi(r, g, b, campur(rg), campur(rb), campur(gr), campur(gb), campur(br), campur(bg), hitam(hr), hitam(hg), hitam(hb), kontras)
 
     fun menuju(k: Koreksi, t: Float): Koreksi {
         fun c(a: Float, b: Float) = a + (b - a) * t
         return Koreksi(r * exp(ln(k.r / r) * t), g * exp(ln(k.g / g) * t), b * exp(ln(k.b / b) * t),
-            c(rg, k.rg), c(rb, k.rb), c(gr, k.gr), c(gb, k.gb), c(br, k.br), c(bg, k.bg))
+            c(rg, k.rg), c(rb, k.rb), c(gr, k.gr), c(gb, k.gb), c(br, k.br), c(bg, k.bg), c(hr, k.hr), c(hg, k.hg), c(hb, k.hb), c(kontras, k.kontras))
     }
 
     /** Sebagian saja: [bobotTerang] untuk terang, [bobotWarna] untuk rona (0..1). */
     fun sebagian(bobotTerang: Float, bobotWarna: Float): Koreksi {
         val t = ln(terang)
         fun satu(v: Float) = exp(t * bobotTerang + (ln(v) - t) * bobotWarna)
-        return denganCampur(satu(r), satu(g), satu(b)) { it * bobotWarna }
+        return ubah(satu(r), satu(g), satu(b), { it * bobotWarna }, { it * bobotTerang }, 1 + (kontras - 1) * bobotTerang)
     }
 
     /** Jangan percaya hasil yang tidak masuk akal. */
@@ -56,32 +63,43 @@ data class Koreksi(val r: Float, val g: Float, val b: Float,
         // Di tempat redup ultra-wide dan telefoto V60 lima sampai enam kali lebih gelap (linear) daripada lensa utama
         val terangAman = t.coerceIn(-2.1f, 2.1f)
         fun satu(v: Float) = exp(terangAman + (ln(v) - t).coerceIn(-0.7f, 0.7f))
-        return denganCampur(satu(r), satu(g), satu(b)) { it.coerceIn(-0.35f, 0.35f) }
+        return ubah(satu(r), satu(g), satu(b), { it.coerceIn(-0.35f, 0.35f) }, { it.coerceIn(0f, HITAM_MAKS) }, kontras.coerceIn(KONTRAS_MIN, KONTRAS_MAKS))
     }
 
     /** Pencampur warnanya untuk GPU, kolom demi kolom. Dipakai sesudah penguatannya, dalam cahaya linear. */
     val campur: FloatArray by lazy(LazyThreadSafetyMode.PUBLICATION) { floatArrayOf(1 - rg - rb, gr, br, rg, 1 - gr - gb, bg, rb, gb, 1 - br - bg) }
 
-    /** Terapkan pada satu titik linear di [o] mulai [i]. */
+    /** Terapkan pada satu titik linear di [o] mulai [i]. Urutannya sama dengan SAMAKAN di Gl.kt. */
     fun pada(o: FloatArray, i: Int) {
-        val x = terapkan(o[i], r); val y = terapkan(o[i + 1], g); val z = terapkan(o[i + 2], b)
+        fun satu(v: Float, h: Float, g: Float) = terapkan(maxOf(0f, (v - h) / (1 - h)), g, kontras)
+        val x = satu(o[i], hr, r); val y = satu(o[i + 1], hg, g); val z = satu(o[i + 2], hb, b)
         o[i] = (x + rg * (y - x) + rb * (z - x)).coerceIn(0f, 1f)
         o[i + 1] = (y + gr * (x - y) + gb * (z - y)).coerceIn(0f, 1f)
         o[i + 2] = (z + br * (x - z) + bg * (y - z)).coerceIn(0f, 1f)
     }
 
-    fun tulis() = listOf(r, g, b, rg, rb, gr, gb, br, bg).joinToString(";")
+    fun tulis() = listOf(r, g, b, rg, rb, gr, gb, br, bg, hr, hg, hb, kontras).joinToString(";")
+    val ringkas get() = "%.2f %.2f %.2f, hitam %.0f %.0f %.0f, kontras %.2f".format(java.util.Locale.ROOT, r, g, b, sqrt(hr) * 255, sqrt(hg) * 255, sqrt(hb) * 255, kontras)
 
     companion object {
         val NETRAL = Koreksi(1f, 1f, 1f)
+        /** Kabut paling tebal yang boleh dibuang: 69 dari 255 di layar. */
+        const val HITAM_MAKS = 0.073f
+        const val KONTRAS_MIN = 0.55f
+        const val KONTRAS_MAKS = 1.4f
 
         fun baca(s: String?): Koreksi? {
             val v = s?.split(';')?.mapNotNull { it.toFloatOrNull() }?.filter { it.isFinite() }
-            if (v == null || v.size != 3 && v.size != 9 || v[0] <= 0f || v[1] <= 0f || v[2] <= 0f) return null
-            return (if (v.size == 3) Koreksi(v[0], v[1], v[2]) else Koreksi(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])).batasi()
+            if (v == null || v.size != 3 && v.size != 13 || v[0] <= 0f || v[1] <= 0f || v[2] <= 0f) return null
+            return (if (v.size == 3) Koreksi(v[0], v[1], v[2]) else Koreksi(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12])).batasi()
         }
 
         fun terapkan(x: Float, g: Float) = g * x / (1f + (g - 1f) * x)
+        fun terapkan(x: Float, g: Float, kontras: Float): Float {
+            if (kontras == 1f) return terapkan(x, g)
+            val p = g * x.pow(kontras)
+            return p / (p + (1f - x).pow(kontras))
+        }
 
         /** Hanya menyamakan terang rata-ratanya (linear), untuk gambar yang terlalu berbeda untuk dicocokkan titik demi titik. */
         fun kasar(acuan: Float, baru: Float): Koreksi {
@@ -137,12 +155,23 @@ class Cuplikan(val rgb: FloatArray) {
         val y = (MERAH * rgb[3 * i] + HIJAU * rgb[3 * i + 1] + BIRU * rgb[3 * i + 2]).coerceIn(0.002f, 0.98f)
         ln(y / (1f - y))
     }
-    /** Titik yang jauh dari tepi, jadi aman dibandingkan walau letaknya sedikit meleset. */
+    /** Terang seperti di layar. */
+    private val akar = FloatArray(L * T) { i -> sqrt(MERAH * rgb[3 * i] + HIJAU * rgb[3 * i + 1] + BIRU * rgb[3 * i + 2]) }
+    private fun tepi(a: FloatArray, i: Int) = maxOf(abs(a[i] - a[i - 1]), abs(a[i] - a[i + 1]), abs(a[i] - a[i - L]), abs(a[i] - a[i + L]))
+    /**
+     * Titik yang jauh dari tepi, jadi aman dibandingkan walau letaknya sedikit meleset. Di bagian yang gelap bintik saja sudah mengubah
+     * [nada] banyak-banyak, jadi di sana yang dilihat selisihnya di layar.
+     */
     val tenang = BooleanArray(L * T) { i ->
         val x = i % L
         val y = i / L
-        x > 0 && y > 0 && x < L - 1 && y < T - 1 &&
-            maxOf(abs(nada[i] - nada[i - 1]), abs(nada[i] - nada[i + 1]), abs(nada[i] - nada[i - L]), abs(nada[i] - nada[i + L])) < 0.4f
+        x > 0 && y > 0 && x < L - 1 && y < T - 1 && (tepi(nada, i) < 0.4f || tepi(akar, i) < 0.045f)
+    }
+    /** Titik gelap yang tetangganya sama gelapnya. */
+    val gelapRata = BooleanArray(L * T) { i ->
+        val x = i % L
+        val y = i / L
+        x > 0 && y > 0 && x < L - 1 && y < T - 1 && maxOf(nada[i], maxOf(nada[i - 1], nada[i + 1]), maxOf(nada[i - L], nada[i + L])) < -3.6f
     }
     /** Terang rata-rata, linear. */
     val rata: Float get() { var s = 0f; for (i in 0 until L * T) s += MERAH * rgb[3 * i] + HIJAU * rgb[3 * i + 1] + BIRU * rgb[3 * i + 2]; return s / (L * T) }
@@ -184,7 +213,7 @@ data class Letak(val x: Float, val y: Float, val skala: Float) {
  * [pasti] = letaknya benar-benar terbaca dari gambar, bukan dianggap pas karena adegannya polos. [galat] = seberapa berbeda koreksi yang
  * diminta bagian gelap dan bagian terang; kecil bila satu koreksi memang cukup untuk semuanya.
  */
-class HasilCocok(val koreksi: Koreksi, val letak: Letak, val pasti: Boolean, val galat: Float)
+class HasilCocok(/** Null bila letaknya ketemu tetapi warnanya tidak bisa disamakan. */ val koreksi: Koreksi?, val letak: Letak, val pasti: Boolean, val galat: Float)
 
 object PencocokWarna {
     private const val L = Cuplikan.L
@@ -205,22 +234,31 @@ object PencocokWarna {
         val x3 = FloatArray(L * T * 3)
         val y3 = FloatArray(L * T * 3)
         val terang = FloatArray(L * T)
+        val gelapX = Array(3) { FloatArray(L * T) }
+        val gelapY = Array(3) { FloatArray(L * T) }
+        var nGelap = 0
         var n = 0
         val w = FloatArray(3)
         val p = FloatArray(3)
         for (y in 1 until T - 1) for (x in 1 until L - 1) {
             val i = y * L + x
-            if (!baru.tenang[i]) continue
             val u = (x - L / 2f) * letak.skala + L / 2f + letak.x
             val v = (y - T / 2f) * letak.skala + T / 2f + letak.y
-            if (u < 1f || v < 1f || u > L - 2.01f || v > T - 2.01f || !acuan.tenang[(v + 0.5f).toInt() * L + (u + 0.5f).toInt()]) continue
+            if (u < 1f || v < 1f || u > L - 2.01f || v > T - 2.01f) continue
+            val j = (v + 0.5f).toInt() * L + (u + 0.5f).toInt()
+            for (c in 0..2) p[c] = sampel(acuan.rgb, u, v, 3, c)
+            // Bagian yang hitam di acuan menunjukkan setebal apa kabut lensa baru. Tetangganya harus sama gelapnya, supaya bukan tepi benda.
+            if (maxOf(p[0], p[1], p[2]) < GELAP && acuan.gelapRata[j]) {
+                for (c in 0..2) { gelapX[c][nGelap] = baru.rgb[3 * i + c]; gelapY[c][nGelap] = p[c] }
+                nGelap++
+            }
+            if (!baru.tenang[i] || !acuan.tenang[j]) continue
             var aman = true
             for (c in 0..2) {
-                val a = sampel(acuan.rgb, u, v, 3, c)
+                val a = p[c]
                 val b = baru.rgb[3 * i + c]
                 // Yang nyaris hitam hanya berisi bintik, yang nyaris putih sudah terpotong
                 if (a < 0.003f || b < 0.003f || a > 0.92f || b > 0.92f) { aman = false; break }
-                p[c] = a
                 w[c] = ln(a / (1 - a)) - ln(b / (1 - b))
             }
             if (!aman) continue
@@ -228,20 +266,24 @@ object PencocokWarna {
             terang[n] = MERAH * w[0] + HIJAU * w[1] + BIRU * w[2]
             n++
         }
-        if (n < 120) return null
+        if (n < 120) return if (polos) null else HasilCocok(null, letak, true, 1f)
         val t = tengah(terang, n)
         for (i in 0 until n) terang[i] = abs(terang[i] - t)
         val galat = tengah(terang, n)
-        if (galat > 0.3f) return null
-        return HasilCocok(suaikan(x3, y3, n, ingat).batasi(), letak, !polos, galat)
+        val hitam = if (nGelap < 40) null else FloatArray(6) { if (it < 3) tengah(gelapX[it], nGelap) else tengah(gelapY[it - 3], nGelap) }
+        val (koreksi, sisa) = suaikan(x3, y3, n, ingat, hitam)
+        return if (sisa > 0.3f) (if (polos) null else HasilCocok(null, letak, true, galat)) else HasilCocok(koreksi.batasi(), letak, !polos, galat)
     }
 
-    /** Bobot tiap titik: semua rona ikut bersuara, seluas apa pun tembok di belakangnya. */
-    private fun bobotRona(x: FloatArray, n: Int, w: FloatArray) {
-        val isi = IntArray(144)
+    /** Lebih gelap daripada ini (linear, 36 dari 255 di layar) dianggap hitam. */
+    private const val GELAP = 0.02f
+
+    /** Bobot tiap titik: semua rona di acuan [y] ikut bersuara, seluas apa pun tembok di belakangnya. Rona bagian yang gelap hanya bintik. */
+    private fun bobotRona(y: FloatArray, n: Int, w: FloatArray) {
+        val isi = IntArray(145)
         fun petak(i: Int): Int {
-            val s = x[3 * i] + x[3 * i + 1] + x[3 * i + 2]
-            return minOf(11, (x[3 * i] / s * 12).toInt()) * 12 + minOf(11, (x[3 * i + 2] / s * 12).toInt())
+            val s = y[3 * i] + y[3 * i + 1] + y[3 * i + 2]
+            return if (s < 0.08f) 144 else minOf(11, (y[3 * i] / s * 12).toInt()) * 12 + minOf(11, (y[3 * i + 2] / s * 12).toInt())
         }
         for (i in 0 until n) isi[petak(i)]++
         var j = 0f
@@ -250,47 +292,79 @@ object PencocokWarna {
     }
 
     /**
-     * Cari [Koreksi] yang mengubah titik-titik [x] menjadi [y] (linear, tiga nilai per titik). Penguatan dan campuran warnanya dicari
-     * bergantian. Campurannya ditarik ke [ingat], supaya adegan yang hanya berisi satu warna tidak mengarang campuran sendiri.
+     * Cari [Koreksi] yang mengubah titik-titik [x] menjadi [y] (linear, tiga nilai per titik), dan seberapa jauh terangnya masih meleset.
+     * Kabut, kontras, penguatan, dan campuran warnanya dicari bergantian. Semuanya ditarik ke [ingat], supaya adegan yang hanya berisi satu
+     * warna tidak mengarang sendiri. [hitam] = nilai tengah bagian yang hitam: tiga warna di [x], lalu tiga di [y].
      */
-    private fun suaikan(x: FloatArray, y: FloatArray, banyak: Int, ingat: Koreksi): Koreksi {
+    private fun suaikan(x: FloatArray, y: FloatArray, banyak: Int, ingat: Koreksi, hitam: FloatArray?): Pair<Koreksi, Float> {
         // Seribu titik lebih dari cukup; sisanya hanya menambah waktu
         val langkah = maxOf(1, banyak / 1000)
         val n = banyak / langkah
         if (langkah > 1) for (i in 0 until n) for (c in 0..2) { x[3 * i + c] = x[3 * i * langkah + c]; y[3 * i + c] = y[3 * i * langkah + c] }
-        val w = FloatArray(n).also { bobotRona(x, n, it) }
-        val lx = FloatArray(3 * n) { ln(x[it] / (1 - x[it])) }
+        val w = FloatArray(n).also { bobotRona(y, n, it) }
+        val bersih = FloatArray(3 * n) // tanpa kabut
+        val lx = FloatArray(3 * n)
+        val lt = FloatArray(3 * n)
         val z = FloatArray(3 * n)
         val petak = FloatArray(KOTAK)
-        val g = FloatArray(3)
+        val g = floatArrayOf(1f, 1f, 1f)
         // Sedikit ditarik ke nol setiap kali, supaya bagian yang tidak pernah terukur tidak hanyut dari satu pergantian ke pergantian berikutnya
-        val m0 = Koreksi.NETRAL.menuju(ingat, 0.85f).campur
+        val dulu = Koreksi.NETRAL.menuju(ingat, 0.85f)
+        val m0 = dulu.campur
         val m = m0.copyOf() // kolom demi kolom, seperti Koreksi.campur
-        for (putaran in 0 until 6) {
+        var s = dulu.kontras
+        val h = floatArrayOf(dulu.hr, dulu.hg, dulu.hb)
+        for (putaran in 0 until 8) {
             val k = kebalikan(m)
+            fun tuju(y: FloatArray, i: Int, c: Int) = k[c] * y[i] + k[c + 3] * y[i + 1] + k[c + 6] * y[i + 2]
+            // Kabut: yang tersisa di bagian hitam setelah nilai yang seharusnya dikurangkan
+            if (hitam != null && putaran > 0) for (c in 0..2) {
+                val t = tuju(hitam, 3, c).coerceIn(0.0004f, 0.5f)
+                val u = (t / (1 - t) / g[c]).pow(1 / s)
+                val asli = u / (1 + u)
+                h[c] += (((hitam[c] - asli) / (1 - asli)).coerceIn(0f, Koreksi.HITAM_MAKS) - h[c]) * 0.7f
+            }
+            for (i in 0 until 3 * n) { val c = i % 3; bersih[i] = ((x[i] - h[c]) / (1 - h[c])).coerceIn(0.0006f, 0.98f); lx[i] = ln(bersih[i] / (1 - bersih[i])) }
+            for (i in 0 until n) for (c in 0..2) { val t = tuju(y, 3 * i, c).coerceIn(0.001f, 0.98f); lt[3 * i + c] = ln(t / (1 - t)) }
+            // Kontras: kemiringan yang sama untuk ketiga warna. Yang nyaris hitam tidak ikut, isinya bintik.
+            var peragam = 0f; var ragam = 0f
+            for (c in 0..2) {
+                var sw = 0f; var sx = 0f; var sy = 0f; var sxx = 0f; var sxy = 0f
+                for (i in c until 3 * n step 3) {
+                    if (lx[i] < -4.5f) continue
+                    val e = if (putaran == 0) 0f else (lt[i] - ln(g[c]) - s * lx[i]) / 0.35f
+                    val f = w[i / 3] / (1 + e * e)
+                    sw += f; sx += f * lx[i]; sy += f * lt[i]; sxx += f * lx[i] * lx[i]; sxy += f * lx[i] * lt[i]
+                }
+                if (sw > 1e-3f) { peragam += sxy - sx * sy / sw; ragam += sxx - sx * sx / sw }
+            }
+            s = ((peragam + dulu.kontras * TAHAN_KONTRAS) / (ragam + TAHAN_KONTRAS)).coerceIn(Koreksi.KONTRAS_MIN, Koreksi.KONTRAS_MAKS)
             for (c in 0..2) {
                 petak.fill(0f)
+                var berat = 0f
                 for (i in 0 until n) {
-                    val t = (k[c] * y[3 * i] + k[c + 3] * y[3 * i + 1] + k[c + 6] * y[3 * i + 2]).coerceIn(0.001f, 0.98f)
-                    petak[((ln(t / (1 - t)) - lx[3 * i + c] + RENTANG) / (2 * RENTANG) * KOTAK).toInt().coerceIn(0, KOTAK - 1)] += w[i]
+                    val j = 3 * i + c
+                    val f = if (lx[j] < -5f) w[i] * 0.05f else w[i]
+                    petak[((lt[j] - s * lx[j] + RENTANG) / (2 * RENTANG) * KOTAK).toInt().coerceIn(0, KOTAK - 1)] += f
+                    berat += f
                 }
-                var s = 0f
+                var j = 0f
                 var q = 0
-                while (q < KOTAK - 1 && s + petak[q] < 0.5f) s += petak[q++]
-                g[c] = exp(((q + ((0.5f - s) / maxOf(petak[q], 1e-6f)).coerceIn(0f, 1f)) / KOTAK * 2 - 1) * RENTANG)
+                while (q < KOTAK - 1 && j + petak[q] < berat / 2) j += petak[q++]
+                g[c] = exp(((q + ((berat / 2 - j) / maxOf(petak[q], 1e-6f)).coerceIn(0f, 1f)) / KOTAK * 2 - 1) * RENTANG)
             }
-            for (i in 0 until 3 * n) z[i] = Koreksi.terapkan(x[i], g[i % 3])
+            for (i in 0 until 3 * n) z[i] = Koreksi.terapkan(bersih[i], g[i % 3], s)
             for (c in 0..2) {
                 val d = (c + 1) % 3; val e = (c + 2) % 3
                 val d0 = m0[c + 3 * d]; val e0 = m0[c + 3 * e]
                 var a = m[c + 3 * d]; var b = m[c + 3 * e]
                 repeat(2) { // yang meleset jauh (benda dekat yang bergeser antar lensa) hampir tidak ikut menentukan
-                    var dd = 0.01f; var de = 0f; var ee = 0.01f; var dy = 0f; var ey = 0f
+                    var dd = TAHAN_CAMPUR; var de = 0f; var ee = TAHAN_CAMPUR; var dy = 0f; var ey = 0f
                     for (i in 0 until n) {
-                        val zc = z[3 * i + c]; val u = z[3 * i + d] - zc; val v = z[3 * i + e] - zc; val h = y[3 * i + c] - zc
-                        val skala = 1f / (y[3 * i + c] + 0.03f); val r = (h - a * u - b * v) * skala * 10f
+                        val zc = z[3 * i + c]; val u = z[3 * i + d] - zc; val v = z[3 * i + e] - zc; val o = y[3 * i + c] - zc
+                        val skala = 1f / (y[3 * i + c] + 0.03f); val r = (o - a * u - b * v) * skala * 10f
                         val f = w[i] * skala * skala / (1 + r * r)
-                        val sisa = h - d0 * u - e0 * v
+                        val sisa = o - d0 * u - e0 * v
                         dd += f * u * u; de += f * u * v; ee += f * v * v; dy += f * u * sisa; ey += f * v * sisa
                     }
                     val det = dd * ee - de * de
@@ -299,9 +373,21 @@ object PencocokWarna {
                 m[c + 3 * d] = a; m[c + 3 * e] = b; m[c + 3 * c] = 1 - a - b
             }
         }
-        return Koreksi(g[0], g[1], g[2], m[3], m[6], m[1], m[7], m[2], m[5])
+        val hasil = Koreksi(g[0], g[1], g[2], m[3], m[6], m[1], m[7], m[2], m[5], h[0], h[1], h[2], s)
+        val beda = FloatArray(n) { i ->
+            hasil.pada(x, 3 * i)
+            fun nada(o: FloatArray) = (MERAH * o[3 * i] + HIJAU * o[3 * i + 1] + BIRU * o[3 * i + 2]).coerceIn(0.002f, 0.98f).let { ln(it / (1 - it)) }
+            abs(nada(x) - nada(y))
+        }
+        return hasil to tengah(beda, n)
     }
 
+    /** Penahan kontras: makin besar makin lama berubah dari yang diingat. */
+    private const val TAHAN_KONTRAS = 0.3f
+    private const val TAHAN_CAMPUR = 0.03f
+
+    /** Kira-kira 0,06 tinggi gambar lensa utama ([Sejajar.wajar]) pada 3x. */
+    private const val GESER_MAKS = 18f
     private const val KOTAK = 1024
     /** Penguatan terbesar yang dicari, dalam ln. */
     private const val RENTANG = 3f
@@ -362,7 +448,8 @@ object PencocokWarna {
         var l = dugaan ?: Letak.PAS
         if (dugaan == null) {
             var m = -2f
-            for (s in -2..2) for (y in -2..2) for (x in -2..2) {
+            // Benda setengah meter di depan HP bergeser 13 titik antara 1x dan 3x, hampir seluruhnya ke atas atau ke bawah
+            for (s in -2..2) for (y in -5..5) for (x in -2..2) {
                 val c = Letak(x * 3f, y * 3f, 1f + s * 0.05f)
                 val k = mirip(a, b, c, 2)
                 if (k > m) { m = k; l = c }
@@ -376,7 +463,7 @@ object PencocokWarna {
             var lebihBaik = false
             for (c in listOf(l.copy(x = l.x + d), l.copy(x = l.x - d), l.copy(y = l.y + d), l.copy(y = l.y - d),
                 l.copy(skala = l.skala + d * 0.02f), l.copy(skala = l.skala - d * 0.02f))) {
-                if (abs(c.x) > 9f || abs(c.y) > 9f || abs(c.skala - 1f) > 0.16f) continue
+                if (abs(c.x) > 9f || abs(c.y) > GESER_MAKS || abs(c.skala - 1f) > 0.16f) continue
                 val k = mirip(a, b, c, langkah)
                 if (k > m + 1e-5f) { m = k; l = c; lebihBaik = true }
             }

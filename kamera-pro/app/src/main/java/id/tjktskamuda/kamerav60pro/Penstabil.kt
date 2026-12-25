@@ -168,8 +168,8 @@ private const val LANGSUNG = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float; precision highp int;
 in vec2 vP; in vec2 vT; out vec4 o; uniform vec2 uNada;
-uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform vec3 uKoreksi; uniform mat3 uCampur; uniform bool uSamakan;
-""" + WARNA + REDAM + """
+uniform samplerExternalOES uGambar; uniform vec2 uUkuran; uniform float uTajam; uniform float uAlfa; uniform bool uSamakan;
+""" + SAMAKAN + WARNA + REDAM + """
 vec3 ambil(vec2 s){
   if (uTajam < 0.01) return texture(uGambar, s).rgb;
   vec2 uk = vec2(textureSize(uGambar, 0)), p = s*uk, t = floor(p - 0.5) + 0.5, f = p - t;
@@ -184,7 +184,7 @@ void main(){
   vec3 c = ambil(vT);
   if (uDerau > 0.0) c = bersih(vT, c);
   c = clamp((c - uNada.x)*uNada.y, 0.0, 1.0);
-  if (uSamakan) { vec3 l = c*c; c = sqrt(clamp(uCampur*(uKoreksi*l/(1.0 + (uKoreksi - 1.0)*l)), 0.0, 1.0)); }
+  if (uSamakan) c = samakan(c);
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = vec4(c, uAlfa);
 }"""
@@ -254,8 +254,7 @@ class PelukisStabil {
             GLES30.glUniform2f(p.u("uGeser"), l.geserX, l.geserY)
             GLES30.glUniform1f(p.u("uAlfa"), l.alfa)
             GLES30.glUniform2f(p.u("uNada"), l.nada.geser, l.nada.kali)
-            GLES30.glUniform3f(p.u("uKoreksi"), l.koreksi.r, l.koreksi.g, l.koreksi.b)
-            GLES30.glUniformMatrix3fv(p.u("uCampur"), 1, false, l.koreksi.campur, 0)
+            p.samakan(l.koreksi)
             GLES30.glUniform1i(p.u("uSamakan"), if (l.koreksi == Koreksi.NETRAL) 0 else 1)
             if (l.alfa < 1f) { GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE) }
             p.lukisStabil(h, arah, lebar, tinggi, cermin, filter, kuat, waktu, if (tajam) penajaman(besar) else 0f)

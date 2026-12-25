@@ -95,6 +95,8 @@ elif MODE.startswith('dunia'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); rana(4)
     if 'singgah' in MODE:
         u=cari('Lensa Ultra-wide'); print('ultra',u)
+        for d in (1.5,5): tap(a); time.sleep(d); tap(u); time.sleep(20); tap(c); time.sleep(12)
+        foto('30-berubah')
         for i in range(3): tap(a); time.sleep(16); tap(u); time.sleep(22); foto(f'3{i}-ultra'); tap(a); time.sleep(22); foto(f'3{i}-tele'); tap(c); time.sleep(12)
     if 'hangat' in MODE:
         for i in range(4): tap(a); time.sleep(12); foto(f'2{i}'); tap(c); time.sleep(8)
@@ -126,6 +128,7 @@ elif MODE.startswith('lensasinggah'): # 3x ke 0,6x dan sebaliknya lewat lensa ut
         for i in range(2): tap(a); time.sleep(5); tap(c); time.sleep(4)
         rana(4); tap(a); time.sleep(6); tap(u); time.sleep(.6); foto(f'80-{m}-berangkat'); time.sleep(8); foto(f'81-{m}-ultra'); tap(a); time.sleep(9); foto(f'82-{m}-tele'); tap(c); time.sleep(5)
         rana(6); rana(4) # berubah pikiran
+        for d in (.5,1.5): tap(a); time.sleep(d); tap(u); time.sleep(7); tap(c); time.sleep(5)
         for d in (.15,.4,.8,1.3): tap(a); time.sleep(5); tap(u); time.sleep(d); tap(a); time.sleep(6); tap(u); time.sleep(d); tap(c); time.sleep(5)
         foto(f'83-{m}-berubah'); rana(6)
     ketuk('Foto',6); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); u=cari('Lensa Ultra-wide'); tap(a); time.sleep(5); tap(c); time.sleep(4); tap(a); time.sleep(4); tap(u); time.sleep(8); foto('84-foto-ultra'); rana(4)

@@ -511,26 +511,32 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Pajanannya menetap dulu; telefoto yang baru bangun memang gelap sesaat
             a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
             if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
+            fun sejajarkanBaru() {
+                if (pudar != 0f || m !== calon) return
+                // Lensa yang sama dengan susunan baru sudah pasti sejajar
+                val lain = kini?.takeIf { it.lensa != m.lensa }
+                if (lain == null) m.terukur = true else if (r?.pasti == true) sejajarkanLensa(lain, m, sejajarkan(r.letak, bagianX, bagianY, gerakHp))
+            }
+            val koreksi = r?.koreksi
             // Gambar yang nyaris hitam tidak bisa dicocokkan; jangan menyerah sebelum diputuskan apakah lensanya jadi dipakai
-            if (r == null) {
+            if (koreksi == null) {
                 if (!masihGelap(a, m)) a.gagal++
-                a.letak = null; a.lalu = null
+                a.letak = r?.letak; a.lalu = null
+                if (r != null) sejajarkanBaru() // warnanya tidak bisa disamakan, tetapi letaknya ketemu
                 // Bagian hitam yang sudah hilang tidak bisa dicocokkan, tetapi lensanya jangan tampil gelap begitu saja
                 if (a.berhasil == 0 && m === calon && pudar == 0f && !m.patokan && !m.awal.berarti) { m.cocok = a.kasar; m.koreksi = a.kasar }
                 return@hitung
             }
             a.gagal = 0
             a.berhasil++
-            a.tenang = a.lalu?.selisih(r.koreksi)?.let { it < 0.05f } == true
-            a.lalu = r.koreksi
+            a.tenang = a.lalu?.selisih(koreksi)?.let { it < 0.05f } == true
+            a.lalu = koreksi
             a.letak = r.letak.takeIf { r.pasti }
             // Antara 0,6x dan 3x tanpa lewat lensa utama: condong ke catatan lama supaya selisih kecil tidak menumpuk
-            m.cocok = if (a.dariPatokan || m.patokan || !m.awal.berarti) r.koreksi else r.koreksi.menuju(m.awal, 0.4f)
+            m.cocok = if (a.dariPatokan || m.patokan || !m.awal.berarti) koreksi else koreksi.menuju(m.awal, 0.4f)
             if (pudar == 0f && m === calon) { // belum terlihat, langsung pas
                 m.koreksi = m.cocok
-                // Lensa yang sama dengan susunan baru sudah pasti sejajar
-                val lain = kini?.takeIf { it.lensa != m.lensa }
-                if (lain == null) m.terukur = true else if (r.pasti) sejajarkanLensa(lain, m, sejajarkan(r.letak, bagianX, bagianY, gerakHp))
+                sejajarkanBaru()
             }
         }
     }
@@ -1100,7 +1106,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
-                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR_SINGKAT) ", tanpa lebur" else ""}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
+                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR_SINGKAT) ", tanpa lebur" else ""}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta, warna ${b.koreksi.ringkas}"); tergantikan?.invoke() }
             }
             if (pudar >= 1f) {
                 if (a === akanSiaga) parkir(a) else if (a.bertumpuk) pensiunkan(a) else hapus(a)
