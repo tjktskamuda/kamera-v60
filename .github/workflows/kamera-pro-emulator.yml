@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { mode: [bayangan, bayanganpratinjau, redambayangan, lensa, lensaredup, lensagelap, duniasinemastabilisipelanintipsempitpucatbolak1, stabilsinema] }
+      matrix: { mode: [lensagelap, lensaredup, baliksinema, sahut, gaya, orang, zoompotong, depan] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,7 +28,7 @@ jobs:
           if [[ "${{ matrix.mode }}" == zoompotong* ]]; then L=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/const val AWAL = 6.2f/const val AWAL = -90f/; s/const val VIDEO = 5.4f/const val VIDEO = -90f/' $L; [ $(grep -c '= -90f' $L) = 1 ]; fi
           if [[ "${{ matrix.mode }}" == lensa* || "${{ matrix.mode }}" == dunia* || "${{ matrix.mode }}" == zoompotong* ]]; then
             if [[ "${{ matrix.mode }}" == *gagal ]]; then python3 uji/gagal.py; fi
-            if [[ "${{ matrix.mode }}" == lensagelap ]]; then sed -i 's/a.kali = lama.rata .*/a.kali = 9f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; sed -i 's/0f) 900 else 1500$/0f) 9000 else 9000/; s/!m.terukur) 2500 /!m.terukur) 9000 /' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; [ $(grep -cE 'a.kali = 9f|0f. 9000 else 9000|terukur. 9000 ' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt) = 3 ]; fi
+            if [[ "${{ matrix.mode }}" == lensagelap ]]; then sed -i 's/a.kali = lama.rata .*/a.kali = 9f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; sed -i 's/0f) 900 else if (m.besar < 1f) 500 else 1500/0f) 9000 else 9000/; s/!m.terukur) 2500 /!m.terukur) 9000 /' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt; [ $(grep -cE 'a.kali = 9f|0f. 9000 else 9000|terukur. 9000 ' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/MesinGambar.kt) = 3 ]; fi
             if [[ "${{ matrix.mode }}" == *usir ]]; then python3 uji/usir.py; fi
             sed -i 's/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)/CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.TELE, c)/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt
             sed -i 's/if (v.lebar >= 3840) 3600 else 1900/1200/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt

@@ -312,7 +312,7 @@ class PenilaiLetak(private val ingat: Sejajar?) {
         if (!ini.wajar) return
         val lalu = listOfNotNull(ukuran, ingat).firstOrNull { layakDiingat(it, ini) }
         if (lalu != null) { val k = lalu.menuju(ini, 0.5f); ukuran = k; letak = k; terukur = true }
-        else if (!terukur) { ukuran = ini; letak = null }
+        else if (!terukur) { ukuran = ini; if (ingat == null || ingat.jarak(ini) > 0.02f) letak = null } // selisih kecil bisa karena tangan bergerak
     }
 }
 

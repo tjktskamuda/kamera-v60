@@ -785,6 +785,7 @@ class LogikaTest {
         a.terima(Sejajar(-0.003f, 0.001f, 1.006f)); assertTrue(a.terukur); assertTrue(a.letak!!.jarak(jauh) < 0.002f)
         val b = PenilaiLetak(jauh); b.terima(Sejajar(-0.003f, 0f, 1.0f)); assertTrue("cocok dengan yang diingat", b.terukur)
         b.terima(dekat); assertTrue("satu ukuran keliru sesudahnya diabaikan", b.letak!!.jarak(jauh) < 0.003f)
+        val g = PenilaiLetak(jauh); g.terima(Sejajar(0.012f, 0.004f, 1f)); assertEquals("tangan yang bergerak bukan bantahan", jauh, g.letak); assertFalse(g.terukur)
         val c = PenilaiLetak(null); c.terima(jauh); assertNull(c.letak); c.terima(Sejajar(0.2f, 0f, 1f)); c.terima(jauh); assertTrue(c.terukur)
     }
 
