@@ -178,6 +178,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private var sisiBawah = 0
     private val batas = IntArray(4) // kiri, atas, lebar, tinggi pratinjau
 
+    private val keluar by lazy(LazyThreadSafetyMode.NONE) { CatatanKeluar(applicationContext, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sahutan.mulai("buka aplikasi")
@@ -189,6 +191,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
         if (Build.VERSION.SDK_INT >= 31) mesin.pacu(Pemacu(applicationContext))
+        keluar.pasang { mesin.buku.ekor(25) }
+        keluar.lalu?.let { Log.w("KameraPro", "Pernah berhenti sendiri: ${it.lineSequence().take(2).joinToString(" | ")}") }
         mesin.terlaluGelap = { lensa, kali -> diUi { teleDitolak(lensa, kali) } }
         mesin.tanpaSalinGagal = { diUi { tanpaSalinMati = true; konfig = null; if (tampil) terapkan() } }
         kamera = Kamera(getSystemService(CameraManager::class.java), mesin, buku, this)
@@ -1964,7 +1968,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(18), 0, 0)
         })
-        if (video && mesin.buku.ada) {
+        if (video && (mesin.buku.ada || keluar.lalu != null)) {
             isi.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
             isi.addView(tombolLembar("Salin catatan rekaman") {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Catatan rekaman", catatanRekaman()))
@@ -1979,7 +1983,8 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun catatanRekaman() = "Kamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (hevc) "H.265" else "H.264"}\n" +
         (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanPajanan}, ${it.catatanDerau}, fps ${it.rentangFps.joinToString(" ") { r -> "${r.lower}-${r.upper}" }}\n" } ?: "") +
         kamera.bawaan.toSortedMap().map { (id, b) -> "L$id bawaan: $b; dilaporkan ${kamera.laporan[id]}\n" }.joinToString("") + "Sakelar dikenal: ${kamera.sakelarDikenal.joinToString(", ").ifEmpty { "tidak ada" }}\n" +
-        (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi() + "\n\nKecepatan menyahut\n" + sahutan.isi()
+        (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi() + "\n\nKecepatan menyahut\n" + sahutan.isi() +
+        (keluar.dariSistem() + keluar.lalu.orEmpty()).let { if (it.isEmpty()) "" else "\n\nPernah berhenti sendiri\n$it" }
 
     private fun isiLembar(isi: View) {
         lembar.removeAllViews()

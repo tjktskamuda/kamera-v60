@@ -540,6 +540,12 @@ fun halus(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
  */
 fun bagianTampil(lensa: Float, tampil: Float, terluas: Float = 1f): Float = (lensa / tampil).coerceIn(0.02f, terluas)
 
+/**
+ * Seberapa jauh gambar boleh digeser sebelum tepinya terlihat, bila [bagian]-nya yang tampil. [bagian] bisa lebih dari 1 selagi zoom
+ * meminjam tepi yang nanti dipotong penstabil ([MENDAHULUI]); sisanya tetap tidak boleh minus.
+ */
+fun sisaGeser(bagian: Float): Float = (1 - minOf(1f, bagian)) / 2 + 0.03f
+
 fun desimal(v: Float): String = "${(v * 10).roundToInt() / 10},${(v * 10).roundToInt() % 10}"
 
 fun labelZoom(z: Float): String {

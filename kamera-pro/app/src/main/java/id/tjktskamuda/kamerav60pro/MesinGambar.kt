@@ -1725,8 +1725,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Lensa sedang berganti dan kamera lama mungkin sudah berhenti: geser gambar terakhirnya mengikuti gerakan HP
                 val awal = m.waktu + tengahBaca(m)
                 val (gx, gy) = geseran(m, awal, if (b != null) b.waktu + tengahBaca(b) else maxOf(awal, SystemClock.elapsedRealtimeNanos() - m.perjalanan + tengahBaca(m)))
-                val sisaX = (1 - pl * z) / 2 + 0.03f
-                val sisaY = (1 - pt * z) / 2 + 0.03f
+                val sisaX = sisaGeser(pl * z)
+                val sisaY = sisaGeser(pt * z)
                 x += gx.coerceIn(-sisaX, sisaX)
                 y += gy.coerceIn(-sisaY, sisaY)
             }
