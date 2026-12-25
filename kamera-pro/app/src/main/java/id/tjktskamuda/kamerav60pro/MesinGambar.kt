@@ -162,6 +162,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private val gerakZoom = GerakZoom()
     /** Dibaca [Kamera]: zoom kamera tidak boleh mendahului yang tampil, karena gambarnya tidak bisa dilebarkan lagi. */
     @Volatile var tampilKini = 1f
+    /** Begitu yang tampil sesempit ini, [zoomTenang] dipanggil supaya kamera ikut menyempit selagi zoomnya masih bergerak. */
+    @Volatile var zoomTunggu = Float.MAX_VALUE
+    private var mulaiZoom: Pair<Long, Float>? = null
         private set
     /** Dipanggil setiap kali gerakan zoom selesai. */
     @Volatile var zoomTenang: (() -> Unit)? = null
@@ -213,7 +216,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** Zoom yang ingin dilihat, terhadap lensa utama. [jari] = mengikuti cubitan, selain itu beranimasi. */
     fun tampilkan(zoom: Float, jari: Boolean) {
-        h.post { gerakZoom.tuju(detik(System.nanoTime()), zoom, jari); jadwalkan() }
+        h.post {
+            if (!jari && abs(zoom / gerakZoom.tujuan - 1f) > 0.05f) mulaiZoom = SystemClock.elapsedRealtime() to tampil
+            gerakZoom.tuju(detik(System.nanoTime()), zoom, jari); jadwalkan()
+        }
     }
 
     private val mula = System.nanoTime()
@@ -1074,8 +1080,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Terang yang belum tenang tidak masalah: koreksinya terus mengikuti sesudah lensa ini tampil.
             // Selama yang datang baru gambar kecil, bebannya ringan dan boleh lebih sabar.
             val sabar = if (b.lewatKecil) 900 else if (stabil != null || perekam != null) 700 else if (a.masihJalan) 1400 else 900
+            // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera menyahut
+            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > 150
             val warnaSiap = acuan?.let {
-                it.untuk !== b || (it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap)) && (b.terukur || (b.dariSiaga && letakDikenal(pasangan(a, b)) != null)) && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
+                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && (b.terukur || (b.dariSiaga && letakDikenal(pasangan(a, b)) != null)) && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
             } ?: true
             val siap = acuan?.let { it.untuk === b && b.lensa != a.lensa && masihGelap(it, b) } != true && ((pajananSiap && umur > 60) || umur > (if (b.lewatKecil) 600 else 300)) && (warnaSiap || umur > sabar)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
@@ -1113,7 +1121,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         batasTampil = batas
         tampilKini = tampil
         val bergerak = !gerakZoom.selesai(t)
-        if (zoomBergerak && !bergerak) zoomTenang?.invoke()
+        mulaiZoom?.let { (jam, awal) ->
+            if (abs(tampil / awal - 1f) > 0.01f) { mulaiZoom = null; buku.tulis("zoom ${"%.1f ke %.1f".format(java.util.Locale.ROOT, awal, gerakZoom.tujuan)}, bergerak ${SystemClock.elapsedRealtime() - jam} ms sesudah diminta") }
+        }
+        if (zoomBergerak && !bergerak || tampil >= zoomTunggu) { zoomTunggu = Float.MAX_VALUE; zoomTenang?.invoke() }
         zoomBergerak = bergerak
     }
 

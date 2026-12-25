@@ -99,6 +99,11 @@ elif MODE.startswith('lensaroda'):
     ketuk('Video',7); a=cari('Lensa Utama'); x,y=(a[0]+a[2])//2,(a[1]+a[3])//2; pegang('08-video',-300); rekamlayar('09-putar',lambda:(s(f'input swipe {x} {y} {x-300} {y} 2500'),s(f'input swipe {x-300} {y+200} {x+400} {y+200} 2500')),10)
     rana(4); pegang('10-rekam',-300,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2; pegang('13-panel-roda',-200); foto('14-panel-kembali'); s('input keyevent 4'); time.sleep(1); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2
     s(f'input swipe {x} {y} {x} {y} 700'); foto('15-tahan'); s('input keyevent 3'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('16-kembali')
+elif MODE.startswith('zoompotong'): # 3x dipotong dari lensa utama; bolak-balik dengan jeda berbeda-beda, termasuk tepat saat kamera baru diminta menyempit
+    for m in ('Video','Sinematik'):
+        ketuk(m,12); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); tap(a); time.sleep(3); tap(c); time.sleep(4); rana(4)
+        for d in (.5,.6,.7,.8,.9,1.0,1.2,1.5,2.5): tap(a); time.sleep(d); tap(c); time.sleep(2)
+        tap(a); time.sleep(3); foto('70-'+m); tap(c); time.sleep(2); rana(8); foto('71-'+m)
 elif MODE.startswith('lensa'):
     a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     def bolak(): tap(a); time.sleep(3); tap(c); time.sleep(3)

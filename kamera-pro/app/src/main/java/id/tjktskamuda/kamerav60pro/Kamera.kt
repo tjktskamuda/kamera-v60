@@ -62,6 +62,8 @@ data class Setelan(
     val fokus: Float? = null,
     val wb: Int = CaptureRequest.CONTROL_AWB_MODE_AUTO,
     val senter: Boolean = false,
+    /** Hanya untuk uji: adegan yang diminta (CONTROL_SCENE_MODE), pajanannya ditentukan HP. */
+    val adegan: Int? = null,
 )
 
 data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?, /** Penguatan setelah sensor, 100 = tidak ada. */ val penguat: Int = 100) {
@@ -106,6 +108,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var templat: CaptureRequest.Builder? = null
 
     private var zoomKirim = 1f
+    private var longgar = LONGGAR
+    /** Zoom dan lensa yang [longgar]-nya sudah dipilih. Tidak berubah selama zoomnya tetap, supaya gambarnya tidak berganti rupa sendiri. */
+    private var longgarUntuk: Pair<String, Float>? = null
     private var terlambat = 0
     private var setelan = Setelan()
     private var setelanBaru: Setelan? = null
@@ -152,7 +157,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     init {
         mesin.selesaiCocok = { lensa, hasil -> h.post { catatWarna(lensa, hasil) } }
-        mesin.zoomTenang = { h.post { if (setelan.zoom != zoomKirim) ulangi() } }
+        mesin.zoomTenang = { h.post { aktif?.let { if (kotlin.math.abs(zoomUntuk(it, setelan) - zoomKirim) > 0.002f) ulangi() } } }
         mesin.tergantikan = { h.post { selesaiTumpuk() } }
         mesin.siagaHilang = { s -> h.post { if (siaga?.permukaan === s) { mesin.buku.tulis("lensa siaga kehilangan permukaannya"); tutupSiaga() } } }
     }
@@ -827,10 +832,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     // ---- Permintaan ----
 
-    /** Hanya untuk uji: sesinya tetap, tetapi permintaannya permintaan rekam. */
-    @Volatile var permintaanRekam = false
-        set(v) { field = v; h.post { ulangi() } }
-
     /** Susunan permintaan bawaan HP yang menjadi titik awal; sebagian HP memilih jalur pengolahannya dari sini. */
     private fun acuan(k: Konfig) = if (k.video == null || k.redam.niat == CaraRedam.Niat.PRATINJAU) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD
 
@@ -854,20 +855,21 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (k.redam.niat == CaraRedam.Niat.MANUAL) b.set(CaptureRequest.CONTROL_CAPTURE_INTENT, CaptureRequest.CONTROL_CAPTURE_INTENT_MANUAL)
         SAKELAR_CAMPUR.forEach { nolkan(b, it) }
         if (k.redam.semua) l.sakelarChip.filter { n -> val x = n.lowercase(); SAKELAR_CURIGA.any { it in x } }.forEach { nolkan(b, it) }
+        if (k.redam.gambar > 0) l.sakelarChip.firstOrNull { it.endsWith("videoNrFrame") }?.let { nolkan(b, it, k.redam.gambar) }
     }
     /** Nilai bawaan tiap lensa sebelum diubah, untuk catatan. */
     val bawaan = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    /** Matikan sakelar chip [nama]. Jenis nilainya tidak disebut sistem, jadi dicoba; hasilnya diingat. False bila HP tidak mengenalnya. */
-    private fun nolkan(b: CaptureRequest.Builder, nama: String): Boolean {
+    /** Matikan sakelar chip [nama], atau isi dengan [nilai]. Jenis nilainya tidak disebut sistem, jadi dicoba; hasilnya diingat. False bila HP tidak mengenalnya. */
+    private fun nolkan(b: CaptureRequest.Builder, nama: String, nilai: Int = 0): Boolean {
         val tahu = jenisSakelar[nama]
         if (tahu == -1) return false
         for (j in tahu?.let { it..it } ?: 0..3) try {
             when (j) {
-                0 -> b.set(CaptureRequest.Key(nama, Int::class.javaObjectType), 0)
-                1 -> b.set(CaptureRequest.Key(nama, Byte::class.javaObjectType), 0.toByte())
-                2 -> b.set(CaptureRequest.Key(nama, Float::class.javaObjectType), 0f)
-                else -> b.set(CaptureRequest.Key(nama, Long::class.javaObjectType), 0L)
+                0 -> b.set(CaptureRequest.Key(nama, Int::class.javaObjectType), nilai)
+                1 -> b.set(CaptureRequest.Key(nama, Byte::class.javaObjectType), nilai.toByte())
+                2 -> b.set(CaptureRequest.Key(nama, Float::class.javaObjectType), nilai.toFloat())
+                else -> b.set(CaptureRequest.Key(nama, Long::class.javaObjectType), nilai.toLong())
             }
             jenisSakelar[nama] = j
             return true
@@ -883,7 +885,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val s = sesi ?: return
         val k = aktif ?: return
         coba {
-            val b = pembangun(if (permintaanRekam && k.video != null) CameraDevice.TEMPLATE_RECORD else acuan(k)) ?: return@coba
+            val b = pembangun(acuan(k)) ?: return@coba
             s.setRepeatingRequest(b.build(), pantau, h)
         }
     }
@@ -897,15 +899,28 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         return b
     }
 
+    /** Zoom yang diminta dari kamera, lihat [zoomKamera]. Potongan yang tajam di tempat redup hanya berbintik, dan bintiknya muncul mendadak. */
+    private fun zoomUntuk(k: Konfig, s: Setelan): Float {
+        val untuk = k.lensa.id to s.zoom
+        if (untuk != longgarUntuk) {
+            longgarUntuk = untuk
+            val gelap = kegelapan(pantauan.isoPenuh, pantauan.rana)
+            longgar = if (k.video != null && gelap > if (longgar == LONGGAR_REDUP) 4.4f else 5f) LONGGAR_REDUP else LONGGAR
+        }
+        return zoomKamera(s.zoom, mesin.tampilKini / k.zoomDasar, longgar)
+    }
+
     private fun isi(b: CaptureRequest.Builder, k: Konfig, foto: Boolean) {
         val l = k.lensa
         val s = setelan
         val daerah = titik?.takeIf { k === aktif }?.let { arrayOf(it) }
         b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-        // Kamera tidak boleh lebih sempit daripada yang sedang tampil; sisanya dipotong di GPU sampai gerakan zoomnya selesai
-        val boleh = mesin.tampilKini / k.zoomDasar
-        val z = if (k !== aktif) 1f else if (foto || boleh >= s.zoom * 0.998f) s.zoom else maxOf(1f, boleh)
-        if (!foto && k === aktif) zoomKirim = z
+        val z = if (k !== aktif) 1f else if (foto) s.zoom else zoomUntuk(k, s)
+        if (!foto && k === aktif) {
+            zoomKirim = z
+            val akhir = zoomKameraAkhir(s.zoom, longgar)
+            mesin.zoomTunggu = if (z < akhir * 0.998f) akhir * SELA_ZOOM * k.zoomDasar else Float.MAX_VALUE
+        }
         b.set(CaptureRequest.CONTROL_ZOOM_RATIO, z.coerceIn(l.rentangZoom.lower, l.rentangZoom.upper))
         // OIS menggeser lensa tanpa memberi tahu, sehingga goyangan yang sudah dilawannya akan dilawan dua kali
         if (l.adaOis) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
@@ -925,6 +940,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             else if (!foto) pajananPratinjau(rana, iso, l.rentangIso.upper).let { rana = it.first; isoPakai = it.second }
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
             b.set(CaptureRequest.SENSOR_SENSITIVITY, isoPakai)
+            // Di atas batas sensornya, sisanya dikerjakan sesudah sensor seperti pada pajanan otomatis
+            l.rentangPenguat?.let { r -> b.set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, ((s.iso ?: 0) * 100L / l.rentangIso.upper).toInt().coerceIn(maxOf(100, r.lower), maxOf(100, r.upper))) }
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, rana)
             b.set(CaptureRequest.SENSOR_FRAME_DURATION, maxOf(rana, 1_000_000_000L / (k.video?.fps ?: 30)))
         } else {
@@ -933,6 +950,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             b.set(CaptureRequest.CONTROL_AE_LOCK, kunci)
             if (daerah != null && l.titikPajanan > 0) b.set(CaptureRequest.CONTROL_AE_REGIONS, daerah)
         }
+        s.adegan?.let { b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_USE_SCENE_MODE); b.set(CaptureRequest.CONTROL_SCENE_MODE, it) }
         b.set(CaptureRequest.FLASH_MODE, if (s.senter && l.adaKilat) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
 
         // Fokus
@@ -1095,6 +1113,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         /** Sakelar chip Snapdragon yang membuat gambar sebelumnya ikut dicampur. */
         val SAKELAR_CAMPUR = listOf("org.codeaurora.qcamera3.sessionParameters.enableMCTFwithReferenceFrame",
             "org.codeaurora.qcamera3.temporal_denoise.enable", "org.quic.camera.CustomNoiseReduction.CustomNoiseReduction")
-        val SAKELAR_CURIGA = listOf("denoise", "noise", "tnr", "mctf", "mfnr", "night", "lowlight", "low_light", "superlow", "enhance", "multiframe")
+        val SAKELAR_CURIGA = listOf("denoise", "noise", "tnr", "mctf", "mfnr", "night", "lowlight", "low_light", "superlow", "enhance", "multiframe", "videonr", "twopassnr")
     }
 }
