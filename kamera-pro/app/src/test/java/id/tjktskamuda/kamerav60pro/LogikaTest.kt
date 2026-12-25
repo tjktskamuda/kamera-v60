@@ -785,7 +785,8 @@ class LogikaTest {
     @Test fun petakFokusMengikutiArahObjek() {
         assertEquals(0.5f to 0.5f, titikArah(0f, 0f, 0.56f, 0.75f))
         val (x, y) = titikArah(0.28f, 0.375f, 0.56f, 0.75f); assertEquals(0.75f, x, 1e-5f); assertEquals("y ke atas", 0.25f, y, 1e-5f)
-        val (u, v) = titikArah(0.28f, -0.4f, 0.18f, 0.24f); assertEquals("di luar pandangan telefoto dirapatkan", 0.88f, u, 1e-5f); assertEquals(0.88f, v, 1e-5f)
+        assertEquals("tidak terlihat oleh telefoto", 0.5f to 0.5f, titikArah(0.28f, -0.4f, 0.18f, 0.24f))
+        val (u, v) = titikArah(0.175f, 0f, 0.18f, 0.24f); assertEquals("petaknya tetap di dalam gambar", 0.9f, u, 1e-5f); assertEquals(0.5f, v, 1e-5f)
     }
 
     /**

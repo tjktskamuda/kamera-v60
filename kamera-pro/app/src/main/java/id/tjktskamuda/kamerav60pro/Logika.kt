@@ -611,10 +611,13 @@ fun putarFoto(sudutSensor: Int, sudutHp: Int, depan: Boolean): Int =
 
 /**
  * Petak pada gambar satu lensa (0..1 dari kiri atas, tegak) yang menghadap ke arah ([x], [y]) tangen, y ke atas. [luasX], [luasY] =
- * setengah luas pandang gambarnya. Yang di luar gambarnya dirapatkan ke tepi.
+ * setengah luas pandang gambarnya. Bila arahnya tidak terlihat oleh lensa itu, dipakai tengahnya.
  */
-fun titikArah(x: Float, y: Float, luasX: Float, luasY: Float): Pair<Float, Float> =
-    (x / (2 * luasX) + 0.5f).coerceIn(0.12f, 0.88f) to (0.5f - y / (2 * luasY)).coerceIn(0.12f, 0.88f)
+fun titikArah(x: Float, y: Float, luasX: Float, luasY: Float): Pair<Float, Float> {
+    val u = x / (2 * luasX) + 0.5f
+    val v = 0.5f - y / (2 * luasY)
+    return if (u < 0f || v < 0f || u > 1f || v > 1f) 0.5f to 0.5f else u.coerceIn(0.1f, 0.9f) to v.coerceIn(0.1f, 0.9f)
+}
 
 /** Bagian aliran (lebar, tinggi; 0..1) yang tampil bila rasio lebar/tinggi keluaran berbeda. */
 fun potongan(rasioAliran: Float, rasioKeluaran: Float): Pair<Float, Float> =

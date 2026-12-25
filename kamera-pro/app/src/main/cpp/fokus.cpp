@@ -123,7 +123,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoom; latar = LATAR_JAUH; bidikNilai = 0;
+        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoom; latar = LATAR_JAUH; bidikNilai = 0; bidikX = 0.5f; bidikY = 0.48f; bidikGanti = 0;
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -786,7 +786,12 @@ struct Fokus {
     // Fokus lensanya sendiri tidak tahu objek mana yang dipilih. Pada mikrofon hitam di depan lemari ia kadang memilih lemarinya, dan
     // buram seperti itu tidak bisa dibetulkan sesudahnya. Karena itu ia diberi satu petak milik objeknya yang polanya paling jelas.
     float bidikX = 0.5f, bidikY = 0.48f, bidikNilai = 0;
+    int bidikGanti = 0;                          // sudah berapa bingkai ada tempat yang jelas lebih baik
     void cariBidik() {
+        // Ikut objeknya dulu, juga selagi zoomnya bergerak
+        const int s0 = jepit(int(bidikY * T), 0, T - 1) * L + jepit(int(bidikX * L), 0, L - 1);
+        bidikX = jepit(bidikX - px[s0] / L, 0.05f, 0.95f);
+        bidikY = jepit(bidikY - py[s0] / T, 0.05f, 0.95f);
         constexpr int S = 6, A = GL / S, B = GT / S, R = 1; // petak 6 x 6 titik abu-abu, jendelanya 3 x 3 petak
         static thread_local float tajam[A * B], milik[A * B];
         for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) {
@@ -811,12 +816,16 @@ struct Fokus {
             return (e + 20) * m * expf(-(u * u + v * v) * 9);
         };
         const int ka = jepit(int(bidikX * A), R, A - 1 - R), kb = jepit(int(bidikY * B), R, B - 1 - R);
-        float terbaik = nilai(ka, kb) * 1.7f; // yang lama dipertahankan kecuali yang baru jelas lebih baik, supaya lensanya tidak mencari terus
+        float terbaik = nilai(ka, kb) * 3; // yang lama dipertahankan kecuali yang baru jelas lebih baik, supaya lensanya tidak mencari terus
         int pa = ka, pb = kb;
         for (int b = R; b < B - R; b++) for (int a = R; a < A - R; a++) { const float n = nilai(a, b); if (n > terbaik) { terbaik = n; pa = a; pb = b; } }
         bidikNilai = terbaik;
-        if (terbaik <= 0) { bidikX = fx / L; bidikY = fy / T; return; }
-        if (pa != ka || pb != kb) { bidikX = (pa + 0.5f) / A; bidikY = (pb + 0.5f) / B; }
+        // Lensanya mencari lagi setiap kali petaknya pindah, jadi jangan pindah karena satu dua bingkai yang meragukan
+        if (terbaik > 0 && pa == ka && pb == kb) { bidikGanti = 0; return; }
+        if (++bidikGanti < 10) return;
+        bidikGanti = 0;
+        bidikX = terbaik > 0 ? (pa + 0.5f) / A : fx / L;
+        bidikY = terbaik > 0 ? (pb + 0.5f) / B : fy / T;
     }
 
     // ---- Satu bingkai ----

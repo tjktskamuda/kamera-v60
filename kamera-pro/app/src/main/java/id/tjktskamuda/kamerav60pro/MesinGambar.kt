@@ -484,7 +484,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (lama != null) { if (!cuplik(lama, a.zoom, kirimAcuan.value, isiAcuan, selesai = ::sampai)) return; a.waktu = lama.waktu + tengahBaca(lama) }
         val (pl, pt) = potonganCuplik(m.besar, m.rasio, a.zoom)
         val gerakHp = geseran(m, a.waktu, m.waktu + tengahBaca(m))
-        lanjut = { if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl, pt, gerakHp) }
+        // Kedua gambarnya dipotret hampir bersamaan, jadi goyangan tangan di antaranya kecil dan satu ukuran sudah cukup
+        val serempak = abs(m.waktu + tengahBaca(m) - a.waktu) < 100_000_000L && maxOf(abs(gerakHp.first), abs(gerakHp.second)) < 0.03f
+        lanjut = { if (acuan === a) terimaCuplikan(a, m, lama != null, koreksiLama, letak, pl, pt, gerakHp, serempak) }
         a.sibuk = cuplik(m, a.zoom, kirimBaru.value, isiBaru, selesai = ::sampai)
     }
 
@@ -492,7 +494,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun masihGelap(a: Acuan, m: Masukan) = m === calon && !m.patokan && pudar == 0f && (a.kali > PenilaiTele.KALI || a.kali == 0f) &&
         SystemClock.elapsedRealtime() - m.sejak < if (a.kali == 0f) 900 else if (m.besar < 1f) 500 else 1500 // ultra-wide tidak punya pengganti
 
-    private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
+    private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>, serempak: Boolean) {
         val tebak = m.intip != null && m.nada == null && m.gambar?.asal === m.intip
         var tebakan: Nada? = null
         val dikirim = SystemClock.elapsedRealtime()
@@ -511,7 +513,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         }) { r ->
             if (tebak && m.nada == null) m.nada = tebakan
             a.sibuk = false
-            if (r != null && !a.pernah) { a.pernah = true; val kini = SystemClock.elapsedRealtime(); buku.tulis("L${m.lensa} pertama dicocokkan ${kini - m.sejak} ms sesudah gambar pertamanya, hitungannya ${kini - dikirim} ms${if (r.yakin) ", yakin" else ""}") }
+            if (r != null && !a.pernah) { a.pernah = true; val kini = SystemClock.elapsedRealtime(); buku.tulis("L${m.lensa} pertama dicocokkan ${kini - m.sejak} ms sesudah gambar pertamanya, hitungannya ${kini - dikirim} ms${if (r.yakin && serempak) ", yakin" else ""}") }
             // Pajanannya menetap dulu; telefoto yang baru bangun memang gelap sesaat
             a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
             if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
@@ -519,7 +521,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 if (pudar != 0f || m !== calon) return
                 // Lensa yang sama dengan susunan baru sudah pasti sejajar
                 val lain = kini?.takeIf { it.lensa != m.lensa }
-                if (lain == null) m.terukur = true else if (r?.pasti == true) sejajarkanLensa(lain, m, sejajarkan(r.letak, bagianX, bagianY, gerakHp), r.yakin)
+                if (lain == null) m.terukur = true else if (r?.pasti == true) sejajarkanLensa(lain, m, sejajarkan(r.letak, bagianX, bagianY, gerakHp), r.yakin && serempak)
             }
             val koreksi = r?.koreksi
             // Gambar yang nyaris hitam tidak bisa dicocokkan; jangan menyerah sebelum diputuskan apakah lensanya jadi dipakai
