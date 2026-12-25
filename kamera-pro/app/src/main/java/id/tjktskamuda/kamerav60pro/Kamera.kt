@@ -43,6 +43,8 @@ data class Konfig(
     val ringan: Boolean = false,
     /** Hanya untuk uji: kamera mengirim videonya langsung ke perekam, dan [aliran] menjadi pratinjaunya. */
     val perekam: Surface? = null,
+    /** Cara mematikan peredam bintik kamera; hanya untuk video. */
+    val redam: CaraRedam = CaraRedam.BAKU,
 ) {
     /** Dari susunan ini ke [lain] gambarnya bisa menyatu halus (sama-sama belakang, sama-sama foto atau video). */
     fun menyatu(lain: Konfig?) = lain != null && !lensa.depan && !lain.lensa.depan && (video == null) == (lain.video == null)
@@ -453,7 +455,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Jalankan aliran kecil lensa siaga sebentar, supaya sensor dan pajanannya sudah siap. Gambarnya dibuang. */
     private fun hangatkan(l: Lama, lamanya: Long) {
         coba {
-            val b = l.perangkat.createCaptureRequest(if (l.konfig.video != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW)
+            val b = l.perangkat.createCaptureRequest(acuan(l.konfig))
             b.addTarget(l.kecil ?: l.permukaan ?: return@coba)
             isi(b, l.konfig, false)
             l.sesi.setRepeatingRequest(b.build(), l.pantau, h)
@@ -510,9 +512,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private fun susunSiaga(c: CameraDevice, t: Konfig, k: Konfig, gagal: (String) -> Unit) {
         val ukuran = ukuranAliran(t)
         val (s, intip) = mesin.masukanSiaga(ukuran.width, ukuran.height, t.zoomDasar, t.lensa.id, t.lensa.peran == Peran.UTAMA,
-            (if (t.lensa.peran == Peran.UTAMA) null else catatan(t.lensa.id, gelapMasuk)) ?: Koreksi.NETRAL, pandangan(t), t.tahan, t.guna > 0, ukuranKecil(t, ukuran))
+            (if (t.lensa.peran == Peran.UTAMA) null else catatan(t.lensa.id, gelapMasuk)) ?: Koreksi.NETRAL, pandangan(t), t.tahan, jenisAliran(t), ukuranKecil(t, ukuran))
         val p = Pantau(t.lensa.id)
-        val awal = c.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).also { it.addTarget(intip ?: s); isi(it, t, false) }
+        val awal = c.createCaptureRequest(acuan(t)).also { it.addTarget(intip ?: s); isi(it, t, false) }
         c.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, keluaran(t, s, intip), eksekutor, object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(x: CameraCaptureSession) {
                 if (menyediakan !== t || tujuan == null) { if (menyediakan === t) menyediakan = null; ditutup += c; mesin.lepasLensaSiaga(); c.close(); return }
@@ -756,7 +758,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             val menyatu = t.menyatu(sebelumnya)
             val ingat = mulaiCocok(t)
             val (s, intip) = mesin.masukan(ukuran.width, ukuran.height, t.zoomDasar, menyatu, t.lensa.id, t.lensa.peran == Peran.UTAMA, ingat ?: Koreksi.NETRAL,
-                pandangan(t), t.tahan, t.guna > 0, lama != null, ukuranKecil(t, ukuran))
+                pandangan(t), t.tahan, jenisAliran(t), lama != null, ukuranKecil(t, ukuran))
             permukaan = s
             permukaanIntip = intip
             penuh = intip == null || lama == null
@@ -769,7 +771,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 keluaran += OutputConfiguration(r.surface)
             }
             pantau = Pantau(t.lensa.id)
-            val awal = pembangun(if (t.video != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW, t, c)
+            val awal = pembangun(acuan(t), t, c)
             val susunan = SessionConfiguration(SessionConfiguration.SESSION_REGULAR, keluaran, eksekutor,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(x: CameraCaptureSession) {
@@ -822,11 +824,59 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     // ---- Permintaan ----
 
+    /** Susunan permintaan bawaan HP yang menjadi titik awal; sebagian HP memilih jalur pengolahannya dari sini. */
+    private fun acuan(k: Konfig) = if (k.video == null || k.redam.niat == CaraRedam.Niat.PRATINJAU) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD
+
+    private fun jenisAliran(k: Konfig) = when {
+        k.video != null && k.redam.yuv -> JenisAliran.YUV
+        k.guna > 0 && k.redam.niat != CaraRedam.Niat.PRATINJAU -> JenisAliran.VIDEO
+        else -> JenisAliran.LAYAR
+    }
+
+    /**
+     * Penstabil bawaan dimatikan karena goyangannya sudah dilawan aplikasi, dan di chip Snapdragon ia memakai campuran gambar sebelumnya.
+     * Permintaan video bisa menyalakannya sendiri bila tidak disebut. Sakelar chip yang tidak dikenal HP dilewati.
+     */
+    private fun matikanPengolah(b: CaptureRequest.Builder, k: Konfig) {
+        val l = k.lensa
+        bawaan.getOrPut(l.id) {
+            fun angka(nama: String) = try { b.get(CaptureRequest.Key(nama, Int::class.javaObjectType)) } catch (_: RuntimeException) { null }
+            "penstabil ${b.get(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE)}, peredam ${b.get(CaptureRequest.NOISE_REDUCTION_MODE)}, " + SAKELAR_CAMPUR.joinToString(", ") { "${it.substringAfterLast('.')} ${angka(it) ?: "-"}" }
+        }
+        b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+        if (k.redam.niat == CaraRedam.Niat.MANUAL) b.set(CaptureRequest.CONTROL_CAPTURE_INTENT, CaptureRequest.CONTROL_CAPTURE_INTENT_MANUAL)
+        SAKELAR_CAMPUR.forEach { nolkan(b, it) }
+        if (k.redam.semua) l.sakelarChip.filter { n -> val x = n.lowercase(); SAKELAR_CURIGA.any { it in x } }.forEach { nolkan(b, it) }
+    }
+    /** Nilai bawaan tiap lensa sebelum diubah, untuk catatan. */
+    val bawaan = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Matikan sakelar chip [nama]. Jenis nilainya tidak disebut sistem, jadi dicoba; hasilnya diingat. False bila HP tidak mengenalnya. */
+    private fun nolkan(b: CaptureRequest.Builder, nama: String): Boolean {
+        val tahu = jenisSakelar[nama]
+        if (tahu == -1) return false
+        for (j in tahu?.let { it..it } ?: 0..3) try {
+            when (j) {
+                0 -> b.set(CaptureRequest.Key(nama, Int::class.javaObjectType), 0)
+                1 -> b.set(CaptureRequest.Key(nama, Byte::class.javaObjectType), 0.toByte())
+                2 -> b.set(CaptureRequest.Key(nama, Float::class.javaObjectType), 0f)
+                else -> b.set(CaptureRequest.Key(nama, Long::class.javaObjectType), 0L)
+            }
+            jenisSakelar[nama] = j
+            return true
+        } catch (_: RuntimeException) { }
+        jenisSakelar[nama] = -1
+        return false
+    }
+    private val jenisSakelar = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Sakelar yang dikenal HP ini, untuk catatan. */
+    val sakelarDikenal get() = jenisSakelar.filterValues { it >= 0 }.keys.map { it.substringAfterLast('.') }.sorted()
+
     private fun ulangi() {
         val s = sesi ?: return
         val k = aktif ?: return
         coba {
-            val b = pembangun(if (k.video != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW) ?: return@coba
+            val b = pembangun(acuan(k)) ?: return@coba
             s.setRepeatingRequest(b.build(), pantau, h)
         }
     }
@@ -891,9 +941,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             if (terus in l.modeFokus) b.set(CaptureRequest.CONTROL_AF_MODE, terus)
         }
 
-        if (!foto && tanpaRedam(k)) l.kunciTemporal?.let { kunci -> try { b.set(kunci, 0) } catch (e: IllegalArgumentException) { Log.w(TAG, "Kunci derau", e) } }
+        if (k.video != null && k.redam != CaraRedam.LAMA) matikanPengolah(b, k)
         if (!foto && tanpaRedam(k)) {
-            l.tanpaRedam?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
+            (if (k.redam.minimal && CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL in l.modeDerau) CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL else l.tanpaRedam)?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
             if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
         }
         if (k.ringan && !foto) {
@@ -967,6 +1017,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     // ---- Pemantauan ----
 
     private var pantau = Pantau("")
+    /** Yang dilaporkan kamera sedang dipakainya, per lensa. Belum tentu benar. */
+    val laporan = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private inner class Pantau(private val lensa: String) : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureStarted(x: CameraCaptureSession, r: CaptureRequest, waktu: Long, nomor: Long) {
@@ -980,6 +1032,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             hasil.get(CaptureResult.SENSOR_TIMESTAMP)?.let { t ->
                 hasil.get(CaptureResult.CONTROL_ZOOM_RATIO)?.let { z -> mesin.catatZoom(lensa, t, z) }
                 val redam = hasil.get(CaptureResult.NOISE_REDUCTION_MODE)
+                laporan[lensa] = "peredam $redam, penstabil ${hasil.get(CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE)}"
                 val mentah = redam == CaptureResult.NOISE_REDUCTION_MODE_OFF || redam == CaptureResult.NOISE_REDUCTION_MODE_MINIMAL
                 mesin.catatDerau(lensa, t, if (!mentah) 0f else besarBintik((hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100) * (hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100))
             }
@@ -1023,7 +1076,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * mengirim gambar langsung dari kamera ke perekam.
      */
     private fun tanpaRedam(k: Konfig) = k.video != null && k.perekam == null && k.lensa.tanpaRedam != null
-    val keadaanRedam get() = if (susunanAktif?.let(::tanpaRedam) == true) "peredam aplikasi" else "peredam kamera"
+    val keadaanRedam get() = (if (susunanAktif?.let(::tanpaRedam) == true) "peredam aplikasi" else "peredam kamera") + (susunanAktif?.let { ", ${it.redam.label}" } ?: "")
 
     private companion object {
         const val TAG = "KameraPro"
@@ -1031,5 +1084,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val SEDIAKAN = Any()
         /** Aliran selebar ini atau lebih tidak dijalankan pada dua lensa sekaligus. */
         const val BERAT = 3000
+        /** Sakelar chip Snapdragon yang membuat gambar sebelumnya ikut dicampur. */
+        val SAKELAR_CAMPUR = listOf("org.codeaurora.qcamera3.sessionParameters.enableMCTFwithReferenceFrame",
+            "org.codeaurora.qcamera3.temporal_denoise.enable", "org.quic.camera.CustomNoiseReduction.CustomNoiseReduction")
+        val SAKELAR_CURIGA = listOf("denoise", "noise", "tnr", "mctf", "mfnr", "night", "lowlight", "low_light", "superlow", "enhance", "multiframe")
     }
 }

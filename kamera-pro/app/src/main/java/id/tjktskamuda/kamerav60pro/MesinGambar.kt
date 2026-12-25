@@ -564,16 +564,16 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
      * @param menyatu lebur halus dari gambar yang sedang tampil
      * @param patokan lensa ini menjadi patokan warna bagi yang lain
      * @param awal koreksi warna yang diingat dari pemakaian sebelumnya
-     * @param untukVideo aliran ditandai juga untuk perekam video, lihat [Penampung]
+     * @param jenis lihat [JenisAliran]
      * @param tahan banyaknya bingkai yang perlu ditahan; 0 = gambarnya disalin lewat SurfaceTexture, 1 = cukup bingkai terakhir
      * @param bertumpuk kamera sebelumnya masih mengirim gambar sampai lensa ini tampil, lihat [tergantikan]
      */
-    fun masukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, untukVideo: Boolean, bertumpuk: Boolean, kecil: Size? = null): Pair<Surface, Surface?> {
+    fun masukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, jenis: JenisAliran, bertumpuk: Boolean, kecil: Size? = null): Pair<Surface, Surface?> {
         var hasil: Pair<Surface, Surface?>? = null
         tunggu {
             bersiapGanti(bertumpuk, tahan)
             val m = buatMasukan(lebar, tinggi, dasar, menyatu, lensa, patokan,
-                kini?.takeIf { !menyatu && it.lensa == lensa && !patokan }?.koreksi ?: awal, pandang, tahan, untukVideo, kecil) // lensa sama, hanya ganti mode
+                kini?.takeIf { !menyatu && it.lensa == lensa && !patokan }?.koreksi ?: awal, pandang, tahan, jenis, kecil) // lensa sama, hanya ganti mode
             // Tanpa lensa lain yang berjalan, gambar penuhnya langsung dipakai; aliran kecilnya baru berguna saat lensa ini dibangunkan lagi
             if (!bertumpuk) { m.penuh = true; m.lewatKecil = false; m.bolehPenuh = true }
             buku.tulis("minta lensa $lensa, $lebar x $tinggi${if (m.intip != null) ", kecil ${kecil?.width} x ${kecil?.height}" else ""}")
@@ -610,13 +610,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         jadwalkan()
     }
 
-    private fun buatMasukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, untukVideo: Boolean, kecil: Size?): Masukan {
+    private fun buatMasukan(lebar: Int, tinggi: Int, dasar: Float, menyatu: Boolean, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, jenis: JenisAliran, kecil: Size?): Masukan {
         lateinit var m: Masukan
         // Selain yang ditahan: satu tampil, dua masih dibaca GPU, sisanya (hampir 0,4 detik) boleh antre bila utas gambar terlambat.
         // Memorinya baru dipakai saat dibutuhkan.
-        val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, untukVideo, pompa) { gambarPenuh(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
+        val penampung = if (tahan > 0) try { Penampung(lebar, tinggi, tahan + 14, jenis, pompa) { gambarPenuh(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Penampung", e); null } else null
         // Lensa ini bisa tampil dan terekam dulu dari aliran kecilnya, jadi jumlahnya sama longgarnya; satu gambarnya hanya 1 sampai 2 MB
-        val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, tahan + 20, false, pompa) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
+        val intip = if (kecil == null || penampung == null) null else try { Penampung(kecil.width, kecil.height, tahan + 20, JenisAliran.LAYAR, pompa) { if (m.penuh) m.intip?.buang() else bingkai(m) } } catch (e: RuntimeException) { Log.w("KameraPro", "Aliran kecil", e); null }
         val t = if (penampung == null) teksturKamera() else 0
         val st = if (penampung == null) SurfaceTexture(t).apply { setDefaultBufferSize(lebar, tinggi) } else null
         m = Masukan(t, st, penampung, penampung?.surface ?: Surface(st), tinggi.toFloat() / lebar, dasar, menyatu, lensa, patokan, awal, pandang, intip)
@@ -691,11 +691,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun tinggalkan(m: Masukan) { if (m === akanSiaga) parkir(m) else hapus(m) }
 
     /** Permukaan untuk lensa yang dibuka sebelum dibutuhkan. */
-    fun masukanSiaga(lebar: Int, tinggi: Int, dasar: Float, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, untukVideo: Boolean, kecil: Size?): Pair<Surface, Surface?> {
+    fun masukanSiaga(lebar: Int, tinggi: Int, dasar: Float, lensa: String, patokan: Boolean, awal: Koreksi, pandang: Pandangan, tahan: Int, jenis: JenisAliran, kecil: Size?): Pair<Surface, Surface?> {
         var hasil: Pair<Surface, Surface?>? = null
         tunggu {
             lensaSiaga?.let(::hapus)
-            val m = buatMasukan(lebar, tinggi, dasar, true, lensa, patokan, awal, pandang, tahan, untukVideo, kecil)
+            val m = buatMasukan(lebar, tinggi, dasar, true, lensa, patokan, awal, pandang, tahan, jenis, kecil)
             m.dariSiaga = true
             lensaSiaga = m
             hasil = m.surface to m.intip?.surface
@@ -891,6 +891,26 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     fun mulaiHitung(fps: Int) = tunggu { aturHitungan(fps) }
     fun selesaiHitung(): HasilRekam? { var r: HasilRekam? = null; tunggu { r = rangkumHitungan(); fpsHitung = 0 }; return r }
 
+    /** Potret kecil dari [banyak] gambar kamera berikutnya, untuk uji bayangan. Null bila gambarnya tidak datang. */
+    fun potretkan(banyak: Int, fps: Int): List<Potret>? {
+        val siap = CountDownLatch(1)
+        val p = Pemotret(banyak, fps) { siap.countDown() }
+        h.post { pemotret = p }
+        val lengkap = siap.await(banyak * 1000L / fps + 3000, TimeUnit.MILLISECONDS)
+        h.post { if (pemotret === p) pemotret = null }
+        return p.isi.takeIf { lengkap }
+    }
+    private class Pemotret(val banyak: Int, val fps: Int, val selesai: () -> Unit) { val isi = ArrayList<Potret>(); var mula = 0L }
+    private var pemotret: Pemotret? = null
+    private var petakAsli: PetakAsli? = null
+
+    private fun potret(p: Pemotret, m: Masukan) {
+        if (p.mula == 0L) p.mula = m.stempel
+        val petak = petakAsli ?: PetakAsli().also { petakAsli = it }
+        p.isi += Potret(Math.round((m.stempel - p.mula) * p.fps / 1e9).toInt(), petak.baca(m.tekstur))
+        if (p.isi.size >= p.banyak) { pemotret = null; p.selesai() }
+    }
+
     private fun catatHilang(m: Masukan) {
         val fps = fpsHitung
         if (fps == 0) return
@@ -972,6 +992,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         rincian.ukur("samakan") { samakan(m) }
         bingkaiMasuk++
         val memandu = m === pemandu()
+        if (memandu) pemotret?.let { potret(it, m) }
         if (memandu) { kameraLalu = SystemClock.elapsedRealtime(); catatHilang(m) }
         beku?.let {
             // Kamera berikutnya baru ditampilkan setelah terangnya pas

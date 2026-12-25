@@ -62,7 +62,7 @@ elif MODE.startswith('sahut'):
     tap(b['Ganti kamera']); time.sleep(5); tap(b['Ganti kamera']); time.sleep(5)
     s('input keyevent 3'); time.sleep(3); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('04-kembali'); tap(b['Video']); time.sleep(6); rana(5); rana(5); ketuk('Pengaturan',2); foto('05')
     print(s("logcat -d -s KameraPro | grep -E 'Sahutan|disiapkan|Salinan|Tirai'"))
-elif MODE.startswith('redam'): # video tanpa penstabil, Sinematik, dan lewat salinan: peredam satu gambar harus jalan di semuanya
+elif MODE.startswith('redam') and 'bayangan' not in MODE: # video tanpa penstabil, Sinematik, dan lewat salinan: peredam satu gambar harus jalan di semuanya
     ketuk('Video',8); ketuk('Penstabil',2); ketuk('Mati',5); foto('01-mati'); rana(8); rana(6); ketuk('Penstabil',2); ketuk('Stabil',6); rana(8); rana(6); foto('02-stabil'); ketuk('Sinematik',14); rana(8); rana(8); foto('03-sinematik'); ketuk('Foto',5); foto('04-foto')
     print(s("logcat -d -s KameraPro | grep -E 'Rekaman:|peredam|Shader|gagal'"))
 elif MODE=='gaya':
@@ -114,6 +114,15 @@ elif MODE.startswith('lensa'):
     for i in range(4): tap(a); time.sleep(.9); tap(c); time.sleep(1.1)
     tap(a); s('input keyevent 3'); time.sleep(4); s(f'am start -W -n {A}/.MainActivity'); time.sleep(7); foto('78-kembali'); tap(cari('Lensa Utama')); time.sleep(3); foto('79')
     print(s(f'run-as {A} cat shared_prefs/setelan.xml')[-300:]); print(s('dumpsys media.camera | grep -iE "Device [0-9]+ is (open|closed)|Active Camera Clients" -A3')[:600])
+elif 'bayangan' in MODE:
+    ketuk('Sinematik' if 'sinema' in MODE else 'Video',10); ketuk('Pengaturan',2); s('input swipe 500 1800 500 900 300'); time.sleep(1); foto('70-setelan'); ketuk('Uji bayangan',2); foto('71-petunjuk'); ketuk('Mulai',3); foto('72-berjalan')
+    for i in range(50):
+        time.sleep(5)
+        if i==5: foto('73-tengah')
+        if cari('Salin hasil'): break
+    foto('74-hasil'); ketuk('Salin hasil',2); s('input swipe 500 1800 500 700 300'); time.sleep(1); foto('75-bawah'); s('input swipe 500 700 500 1800 300'); time.sleep(1); ketuk('Tutup',5); foto('76-tutup'); rana(8); foto('77-merekam'); rana(6)
+    ketuk('Pengaturan',2); s('input swipe 500 1800 500 900 300'); time.sleep(1); foto('78-setelan'); ketuk('Uji bayangan',2); ketuk('Mulai',14); s('input keyevent 4'); time.sleep(8); foto('79-batal'); rana(6); rana(5)
+    print(s(f'run-as {A} cat shared_prefs/setelan.xml')[-1800:]); print(s("logcat -d -s KameraPro | grep -iE 'bayangan|menolak|gagal'")[-6000:])
 elif MODE in ('uji','ujibatal'):
     ketuk('Video',6); ketuk('Pengaturan',2); foto('70-setelan'); ketuk('Uji kelancaran',12); foto('71-berjalan')
     if MODE=='ujibatal':
