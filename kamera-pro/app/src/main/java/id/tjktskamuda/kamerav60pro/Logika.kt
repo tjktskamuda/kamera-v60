@@ -292,6 +292,31 @@ fun sejajarkan(letak: Letak, bagianX: Float, bagianY: Float, gerak: Pair<Float, 
 fun layakDiingat(lalu: Sejajar, ini: Sejajar) = lalu.jarak(ini) < 0.01f && lalu.wajar && ini.wajar
 
 /**
+ * Dua lensa di HP berjarak kira-kira satu sentimeter, jadi selisih letak gambarnya bergantung pada jarak bendanya. Letak yang diingat
+ * hanya berlaku untuk jarak yang mirip. [diopter] = 1 / jarak fokus dalam meter.
+ */
+fun kelompokJarak(diopter: Float): Int = when { diopter < 0.7f -> 0; diopter < 2f -> 1; diopter < 5f -> 2; else -> 3 }
+
+/** Letak lensa yang dipakai selama satu pergantian: yang diingat, sampai gambarnya sendiri membuktikan lain. */
+class PenilaiLetak(private val ingat: Sejajar?) {
+    private var ukuran: Sejajar? = null
+    /** Letak yang boleh dipakai sekarang, null = jangan disejajarkan. */
+    var letak = ingat
+        private set
+    /** Dua ukuran sepakat; boleh diingat. */
+    var terukur = false
+        private set
+
+    /** Satu ukuran bisa keliru karena bendanya bergerak, jadi dibutuhkan dua yang sepakat; yang diingat dihitung sebagai satu. */
+    fun terima(ini: Sejajar) {
+        if (!ini.wajar) return
+        val lalu = listOfNotNull(ukuran, ingat).firstOrNull { layakDiingat(it, ini) }
+        if (lalu != null) { val k = lalu.menuju(ini, 0.5f); ukuran = k; letak = k; terukur = true }
+        else if (!terukur) { ukuran = ini; if (ingat == null || ingat.jarak(ini) > 0.02f) letak = null } // selisih kecil bisa karena tangan bergerak
+    }
+}
+
+/**
  * Irama rekaman: tiap bingkai mendapat tempat berjarak rata (nanodetik), walau kamera melewatkan gambar atau lensanya berganti
  * dan lensa berikutnya memotret pada saat yang sedikit berbeda. Tempatnya mengikuti jam kamera secara perlahan.
  */

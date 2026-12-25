@@ -62,11 +62,10 @@ data class Setelan(
     val fokus: Float? = null,
     val wb: Int = CaptureRequest.CONTROL_AWB_MODE_AUTO,
     val senter: Boolean = false,
-    /** Hanya untuk uji: adegan yang diminta (CONTROL_SCENE_MODE), pajanannya ditentukan HP. */
-    val adegan: Int? = null,
 )
 
-data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?, /** Penguatan setelah sensor, 100 = tidak ada. */ val penguat: Int = 100) {
+data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?, /** Penguatan setelah sensor, 100 = tidak ada. */ val penguat: Int = 100,
+    /** Kegelapan adegan, disamakan ke jalur pratinjau dan tanpa pajanan yang ditambahkan aplikasi, lihat [evRedup]. */ val gelap: Float = 0f) {
     /** ISO termasuk penguatan setelah sensor. */
     val isoPenuh get() = iso * penguat / 100
 }
@@ -109,6 +108,36 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     private var zoomKirim = 1f
     private var longgar = LONGGAR
+
+    /** Tambahan pajanan jalur rekam di tempat redup menurut uji bayangan, 0 = belum terbukti. Lihat [evCepat]. */
+    @Volatile var evCepat = 0f
+    /** Mati selama uji, supaya yang diukur pajanan yang diminta uji itu. */
+    @Volatile var evOtomatis = true
+    private val evKirim = HashMap<String, Float>()
+    private var evNanti = 0L
+    @Volatile var tambahanEv = 0f
+        private set
+    /** Kegelapan adegan menurut lensa utama, juga selagi lensa lain yang tampil. */
+    private var gelapAdegan = 0f
+
+    /**
+     * Pajanan yang ditambahkan aplikasi untuk lensa ini. Di tempat redup telefoto dan ultra-wide V60 mengejar gambar yang jauh lebih gelap
+     * daripada lensa utama; bagian hitamnya hilang sebelum sempat disamakan. Menaikkannya sesudah itu hanya memperbesar bintik.
+     */
+    private fun evTuju(k: Konfig): Float = if (!evOtomatis || k.video == null || k.lensa.depan || !pajananOtomatis()) 0f
+        else evRedup(gelapAdegan, if (k.lensa.peran != Peran.UTAMA) EV_BANTU else if (k.redam.pratinjau) 0f else evCepat)
+
+    /** Ikuti cahaya sedikit demi sedikit, supaya terangnya tidak terlihat melompat. */
+    private fun ikutiEv(k: Konfig) {
+        val kini = SystemClock.elapsedRealtime()
+        if (kini < evNanti || kunci || !mesin.pajananSiap) return
+        val lalu = evKirim[k.lensa.id] ?: return
+        val beda = evTuju(k) - lalu
+        if (kotlin.math.abs(beda) < 0.25f && !(evTuju(k) == 0f && lalu != 0f)) return
+        evNanti = kini + 700
+        evKirim[k.lensa.id] = lalu + beda.coerceIn(-0.34f, 0.34f)
+        ulangi()
+    }
     /** Zoom dan lensa yang [longgar]-nya sudah dipilih. Tidak berubah selama zoomnya tetap, supaya gambarnya tidak berganti rupa sendiri. */
     private var longgarUntuk: Pair<String, Float>? = null
     private var terlambat = 0
@@ -162,7 +191,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         mesin.siagaHilang = { s -> h.post { if (siaga?.permukaan === s) { mesin.buku.tulis("lensa siaga kehilangan permukaannya"); tutupSiaga() } } }
     }
 
-    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna2_${lensa}_${kotakCahaya(gelap) + geser}"
+    private fun kunciWarna(lensa: String, gelap: Float, geser: Int = 0) = "warna3_${lensa}_${kotakCahaya(gelap) + geser}"
     private fun catatan(lensa: String, gelap: Float): Koreksi? =
         listOf(0, 1, -1).firstNotNullOfOrNull { Koreksi.baca(buku.baca(kunciWarna(lensa, gelap, it))) }
 
@@ -183,7 +212,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (menungguCocok || k.lensa.depan || k.lensa.peran == Peran.UTAMA || !mesin.pajananSiap) return
         val putih = hasil.get(CaptureResult.COLOR_CORRECTION_GAINS)
         val hijau = putih?.let { (it.greenEven + it.greenOdd) / 2 }?.takeIf { it > 0f } ?: 1f
-        val kini = floatArrayOf(kegelapan(pantauan.iso, pantauan.rana),
+        val kini = floatArrayOf(pantauan.gelap,
             ln((putih?.red ?: hijau).coerceAtLeast(0.01f) / hijau), ln((putih?.blue ?: hijau).coerceAtLeast(0.01f) / hijau))
         val awal = saatCocok ?: kini.also { saatCocok = it }
         val beda = if (pajananOtomatis()) kini[0] - awal[0] else 0f
@@ -745,9 +774,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val menyatu = t.menyatu(sebelumnya)
         // Pajanan lensa lama menunjukkan seberapa gelap adegannya, dihitung menurut lensa utama
         val asal = sebelumnya?.lensa
-        if (asal?.peran == Peran.UTAMA) { if (pajananOtomatis()) gelapMasuk = kegelapan(pantauan.iso, pantauan.rana) }
+        if (asal?.peran == Peran.UTAMA) { if (pajananOtomatis()) gelapMasuk = pantauan.gelap }
         else if (asal?.depan == false) gelapMasuk += bedaCahaya
         bedaCahaya = 0f
+        evKirim.remove(t.lensa.id) // langsung sesuai cahaya sekarang, tidak menyusul perlahan
         dariUtama = menyatu && asal?.peran == Peran.UTAMA
         menungguCocok = menyatu
         saatCocok = null
@@ -833,11 +863,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     // ---- Permintaan ----
 
     /** Susunan permintaan bawaan HP yang menjadi titik awal; sebagian HP memilih jalur pengolahannya dari sini. */
-    private fun acuan(k: Konfig) = if (k.video == null || k.redam.niat == CaraRedam.Niat.PRATINJAU) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD
+    private fun acuan(k: Konfig) = if (k.video == null || k.redam.pratinjau) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD
 
     private fun jenisAliran(k: Konfig) = when {
-        k.video != null && k.redam.yuv -> JenisAliran.YUV
-        k.guna > 0 && (k.redam.tanda ?: (k.redam.niat != CaraRedam.Niat.PRATINJAU)) -> JenisAliran.VIDEO
+        k.guna > 0 && !k.redam.pratinjau -> JenisAliran.VIDEO
         else -> JenisAliran.LAYAR
     }
 
@@ -852,7 +881,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             "penstabil ${b.get(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE)}, peredam ${b.get(CaptureRequest.NOISE_REDUCTION_MODE)}, " + SAKELAR_CAMPUR.joinToString(", ") { "${it.substringAfterLast('.')} ${angka(it) ?: "-"}" }
         }
         b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
-        if (k.redam.niat == CaraRedam.Niat.MANUAL) b.set(CaptureRequest.CONTROL_CAPTURE_INTENT, CaptureRequest.CONTROL_CAPTURE_INTENT_MANUAL)
         SAKELAR_CAMPUR.forEach { nolkan(b, it) }
         if (k.redam.semua) l.sakelarChip.filter { n -> val x = n.lowercase(); SAKELAR_CURIGA.any { it in x } }.forEach { nolkan(b, it) }
         if (k.redam.gambar > 0) l.sakelarChip.firstOrNull { it.endsWith("videoNrFrame") }?.let { nolkan(b, it, k.redam.gambar) }
@@ -904,7 +932,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val untuk = k.lensa.id to s.zoom
         if (untuk != longgarUntuk) {
             longgarUntuk = untuk
-            val gelap = kegelapan(pantauan.isoPenuh, pantauan.rana)
+            val gelap = pantauan.gelap
             longgar = if (k.video != null && gelap > if (longgar == LONGGAR_REDUP) 4.4f else 5f) LONGGAR_REDUP else LONGGAR
         }
         return zoomKamera(s.zoom, mesin.tampilKini / k.zoomDasar, longgar)
@@ -941,17 +969,18 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             else if (!foto) pajananPratinjau(rana, iso, l.rentangIso.upper).let { rana = it.first; isoPakai = it.second }
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
             b.set(CaptureRequest.SENSOR_SENSITIVITY, isoPakai)
-            // Di atas batas sensornya, sisanya dikerjakan sesudah sensor seperti pada pajanan otomatis
-            l.rentangPenguat?.let { r -> b.set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, ((s.iso ?: 0) * 100L / l.rentangIso.upper).toInt().coerceIn(maxOf(100, r.lower), maxOf(100, r.upper))) }
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, rana)
             b.set(CaptureRequest.SENSOR_FRAME_DURATION, maxOf(rana, 1_000_000_000L / (k.video?.fps ?: 30)))
         } else {
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, s.ev.coerceIn(l.rentangEv.lower, l.rentangEv.upper))
+            // Yang sedang tampil hanya diubah perlahan oleh ikutiEv; yang lain langsung disiapkan sesuai cahayanya
+            val tambah = if (k === aktif && !foto) evKirim.getOrPut(l.id) { evTuju(k) } else evTuju(k).also { if (!foto) evKirim[l.id] = it }
+            if (k === aktif && !foto) tambahanEv = tambah
+            val langkah = if (l.langkahEv > 0f) (tambah / l.langkahEv).roundToInt() else 0
+            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, (s.ev + langkah).coerceIn(l.rentangEv.lower, l.rentangEv.upper))
             b.set(CaptureRequest.CONTROL_AE_LOCK, kunci)
             if (daerah != null && l.titikPajanan > 0) b.set(CaptureRequest.CONTROL_AE_REGIONS, daerah)
         }
-        s.adegan?.let { b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_USE_SCENE_MODE); b.set(CaptureRequest.CONTROL_SCENE_MODE, it) }
         b.set(CaptureRequest.FLASH_MODE, if (s.senter && l.adaKilat) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
 
         // Fokus
@@ -969,7 +998,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
         if (k.video != null && k.redam != CaraRedam.LAMA) matikanPengolah(b, k)
         if (!foto && tanpaRedam(k)) {
-            (if (k.redam.minimal && CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL in l.modeDerau) CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL else l.tanpaRedam)?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
+            l.tanpaRedam?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE, it) }
             if (CaptureRequest.EDGE_MODE_OFF in l.modeTepi) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
         }
         if (k.ringan && !foto) {
@@ -1062,6 +1091,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 val mentah = redam == CaptureResult.NOISE_REDUCTION_MODE_OFF || redam == CaptureResult.NOISE_REDUCTION_MODE_MINIMAL
                 mesin.catatDerau(lensa, t, if (!mentah) 0f else besarBintik((hasil.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100) * (hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100))
             }
+            if (x === sesi) hasil.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { d -> if ((aktif?.lensa?.dioptriMaks ?: 0f) > 0f) mesin.jarakFokus = d }
             mesin.catatBaca(lensa, hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L, hasil.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) ?: 0L)
             if (sesi != null && x !== sesi) return // lensa lama yang masih berjalan sampai yang baru tampil
             statusAe = hasil.get(CaptureResult.CONTROL_AE_STATE) ?: 0
@@ -1072,8 +1102,19 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
                 hasil.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: pantauan.rana,
                 hasil.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
                 hasil.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100,
-            )
-            if (x === sesi) ikutiCahaya(hasil)
+            ).let { p ->
+                val k = aktif
+                val ev = if (k == null) 0f else ((hasil.get(CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION) ?: setelan.ev) - setelan.ev) * k.lensa.langkahEv
+                p.copy(gelap = kegelapan(p.isoPenuh, p.rana) - ev + if (k?.video != null && !k.redam.pratinjau && k.lensa.peran != Peran.ULTRA) EV_JALUR else 0f)
+            }
+            if (x === sesi) {
+                ikutiCahaya(hasil)
+                aktif?.let { k ->
+                    val g = if (k.lensa.peran == Peran.UTAMA || gelapMasuk == 0f) pantauan.gelap else gelapMasuk + bedaCahaya
+                    gelapAdegan = if (gelapAdegan == 0f) g else gelapAdegan + (g - gelapAdegan) * 0.06f
+                    ikutiEv(k)
+                }
+            }
             if (menungguFokus) when (hasil.get(CaptureResult.CONTROL_AF_STATE)) {
                 CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(true) }
                 CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> { menungguFokus = false; dengar.fokusSelesai(false) }
@@ -1112,6 +1153,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         /** Aliran selebar ini atau lebih tidak dijalankan pada dua lensa sekaligus. */
         const val BERAT = 3000
         /** Sakelar chip Snapdragon yang membuat gambar sebelumnya ikut dicampur. */
+        /** Tambahan pajanan telefoto dan ultra-wide di tempat redup. Pada uji 6.1 telefoto baru seterang lensa utama dengan +2. */
+        const val EV_BANTU = 2f
         val SAKELAR_CAMPUR = listOf("org.codeaurora.qcamera3.sessionParameters.enableMCTFwithReferenceFrame",
             "org.codeaurora.qcamera3.temporal_denoise.enable", "org.quic.camera.CustomNoiseReduction.CustomNoiseReduction")
         val SAKELAR_CURIGA = listOf("denoise", "noise", "tnr", "mctf", "mfnr", "night", "lowlight", "low_light", "superlow", "enhance", "multiframe", "videonr", "twopassnr")

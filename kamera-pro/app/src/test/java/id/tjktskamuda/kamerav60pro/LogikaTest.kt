@@ -759,26 +759,34 @@ class LogikaTest {
         assertNull(nilaiCampuran(emptyList()))
     }
 
-    @Test fun caraMeredamYangDipilih() {
-        val buruk = Campuran(0.3f, 1f); val bagus = Campuran(0.97f, 4f)
-        assertEquals(CaraRedam.BAKU, caraTerbaik(emptyList()))
-        // Uji 6.0 di V60: semua yang rananya panjang kira-kira sama, jadi yang sudah terbukti saat HP bergerak yang dipakai
-        val v60 = listOf(CaraRedam.LAMA to 0.33f, CaraRedam.BAKU to 0.30f, CaraRedam.PRATINJAU to 0.42f, CaraRedam.TANPA_TANDA to 0.42f, CaraRedam.NIAT to 0.32f, CaraRedam.YUV to 0.41f, CaraRedam.YUV_PRATINJAU to 0.43f)
-        assertEquals(CaraRedam.PRATINJAU, caraTerbaik(v60.map { it.first to Campuran(it.second, 2f) }))
-        assertEquals(CaraRedam.MANUAL, caraTerbaik(listOf(CaraRedam.LAMA to buruk, CaraRedam.BAKU to buruk, CaraRedam.PRATINJAU to null, CaraRedam.MANUAL to bagus, CaraRedam.YUV to bagus)))
-        assertEquals("cara lama tidak pernah dipilih", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.LAMA to bagus, CaraRedam.BAKU to bagus)))
-        assertEquals("semuanya masih mencampur", CaraRedam.YUV, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.6f, 2f))))
-        assertEquals("selisih kecil bukan alasan pindah", CaraRedam.BAKU, caraTerbaik(listOf(CaraRedam.BAKU to buruk, CaraRedam.YUV to Campuran(0.35f, 2f))))
+    @Test fun ranaCepatTanpaCampuran() {
+        fun c(ev: Float, sisa: Float, terang: Float, ms: Int = 9) = CobaEv(ev, sisa, terang, ms * 1_000_000L)
+        assertNull(evCepat(107f, emptyList()))
+        assertNull("semuanya mencampur", evCepat(107f, listOf(c(0f, 0.53f, 38f), c(1f, 0.6f, 70f), c(2f, 0.7f, 120f))))
+        assertEquals("di antara dua yang bersih, seterang acuan", 1.7f, evCepat(107f, listOf(c(0f, 0.53f, 38f), c(1f, 0.9f, 66f), c(2f, 1f, 130f)))!!, 0.1f)
+        assertEquals("yang mencampur tidak ikut dihitung", 2f, evCepat(107f, listOf(c(1f, 0.6f, 100f), c(2f, 1f, 140f)))!!, 0f)
+        assertNull("terlalu terang", evCepat(107f, listOf(c(1f, 0.6f, 100f), c(2f, 1f, 200f))))
+        assertNull("rananya ikut memanjang", evCepat(107f, listOf(c(1f, 1f, 100f, 30))))
     }
 
-    @Test fun lensaLainMengikutiCaraLensaUtama() {
-        // Angka-angka dari uji di V60
-        val ultra = listOf(CaraRedam.BAKU to Campuran(0.47f, 6.9f), CaraRedam.PRATINJAU to Campuran(0.43f, 1.3f))
-        assertEquals("bintiknya diredam jauh lebih keras", CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, ultra))
-        assertEquals(CaraRedam.BAKU, caraSerasi(CaraRedam.PRATINJAU, listOf(CaraRedam.BAKU to Campuran(0.95f, 4f), CaraRedam.PRATINJAU to Campuran(0.4f, 4f))))
-        assertEquals("tidak terukur", CaraRedam.PRATINJAU, caraSerasi(CaraRedam.PRATINJAU, listOf(CaraRedam.BAKU to null, CaraRedam.PRATINJAU to null)))
-        val utama = listOf(CaraRedam.LAMA to Campuran(0.65f, 3.1f), CaraRedam.BAKU to Campuran(0.68f, 3.1f), CaraRedam.MINIMAL to Campuran(0.68f, 3f), CaraRedam.PRATINJAU to Campuran(0.87f, 9.4f))
-        assertEquals(CaraRedam.PRATINJAU, caraTerbaik(utama))
+    @Test fun tambahanPajananHanyaDiTempatRedup() {
+        assertEquals(0f, evRedup(2f, 2f), 0f); assertEquals(0f, evRedup(4.5f, 2f), 0f); assertEquals(2f, evRedup(6f, 2f), 0f); assertEquals(2f, evRedup(9f, 2f), 0f)
+        // Pajanan yang dinaikkan sedikit salah dibaca sebagai adegan yang lebih gelap; itu tidak boleh membuatnya naik sendiri
+        for (adegan in listOf(4.8f, 5.2f, 5.6f, 6.5f)) { var ev = 0f; repeat(60) { ev += (evRedup(adegan + 0.15f * ev, 2f) - ev).coerceIn(-0.34f, 0.34f) }
+            val lalu = ev; repeat(20) { ev += (evRedup(adegan + 0.15f * ev, 2f) - ev).coerceIn(-0.34f, 0.34f) }; assertEquals("tenang pada $adegan", lalu, ev, 0.02f) }
+    }
+
+    /** Letak 1x ke 0,6x di V60 diukur pada benda sedekat 20 cm, lalu dipakai untuk tembok: gambarnya dobel dan melompat 6%. */
+    @Test fun letakYangDiingatBisaTidakBerlaku() {
+        val dekat = Sejajar(-0.027f, -0.002f, 1.07f); val jauh = Sejajar(-0.002f, 0f, 1.004f)
+        assertTrue(kelompokJarak(5.2f) != kelompokJarak(0.6f)); assertEquals(kelompokJarak(0f), kelompokJarak(0.5f))
+        val a = PenilaiLetak(dekat); assertEquals(dekat, a.letak)
+        a.terima(jauh); assertNull("yang diingat terbantah", a.letak); assertFalse(a.terukur)
+        a.terima(Sejajar(-0.003f, 0.001f, 1.006f)); assertTrue(a.terukur); assertTrue(a.letak!!.jarak(jauh) < 0.002f)
+        val b = PenilaiLetak(jauh); b.terima(Sejajar(-0.003f, 0f, 1.0f)); assertTrue("cocok dengan yang diingat", b.terukur)
+        b.terima(dekat); assertTrue("satu ukuran keliru sesudahnya diabaikan", b.letak!!.jarak(jauh) < 0.003f)
+        val g = PenilaiLetak(jauh); g.terima(Sejajar(0.012f, 0.004f, 1f)); assertEquals("tangan yang bergerak bukan bantahan", jauh, g.letak); assertFalse(g.terukur)
+        val c = PenilaiLetak(null); c.terima(jauh); assertNull(c.letak); c.terima(Sejajar(0.2f, 0f, 1f)); c.terima(jauh); assertTrue(c.terukur)
     }
 
     /** Gambar yang bergeser pelan (fokus, suhu, meja yang bergetar) bukan campuran. */

@@ -275,6 +275,12 @@ object PencocokWarna {
 /** Seberapa gelap adegannya menurut pajanan yang dipilih kamera, dalam satuan EV. Makin besar makin gelap. */
 fun kegelapan(iso: Int, rana: Long): Float = ln(maxOf(1, iso) * maxOf(1000L, rana) / 1e9f) / 0.6931472f
 
+/** Jalur rekam di V60 mengejar gambar yang lebih gelap daripada jalur pratinjau pada adegan yang sama (0,7 sampai 0,8 EV pada dua uji). */
+const val EV_JALUR = 0.8f
+
+/** Tambahan pajanan di tempat redup, dari 0 pada adegan terang sampai [penuh]. [gelap] menurut jalur pratinjau lensa utama. */
+fun evRedup(gelap: Float, penuh: Float): Float = penuh * halus((gelap - 4.5f) / 1.5f)
+
 /** Cahaya siang dan malam butuh koreksi berbeda, jadi catatannya dipisah per 2 EV. */
 fun kotakCahaya(gelap: Float): Int = floor(gelap / 2f).toInt()
 

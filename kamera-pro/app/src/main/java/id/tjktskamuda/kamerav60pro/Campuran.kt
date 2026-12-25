@@ -1,53 +1,34 @@
 package id.tjktskamuda.kamerav60pro
 
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ln
 
 /**
  * Cara meminta kamera tidak mencampur gambar-gambar sebelumnya. Di V60 lensa utama tetap mencampurnya di tempat redup walau
- * NOISE_REDUCTION_MODE_OFF sudah diminta dan dilaporkan aktif: bendanya tampak ganda saat HP bergerak. Lensa telefoto menurut.
- * Mana yang berhasil hanya bisa diketahui di HP itu sendiri, lihat uji bayangan di Pengaturan.
+ * NOISE_REDUCTION_MODE_OFF sudah diminta dan dilaporkan aktif.
+ *
+ * Yang membedakan hanya jalurnya. Jalur rekam membatasi rana di 1/100 detik dan mencampur tanpa memandang gerakan: benda yang bergerak
+ * meninggalkan beberapa salinan tipis (video 5.8 dan 6.1). Jalur pratinjau membuka rana sampai 1/30 detik; bayangannya hilang, tetapi
+ * gambar yang bergerak lebih kabur (video 5.9). Sakelar lain yang pernah dicoba tidak berpengaruh.
  */
 enum class CaraRedam(
     val label: String,
     /** Penstabil bawaan dan sakelar pembuat chip yang dikenal ikut dimatikan. */
     val sakelar: Boolean = true,
-    val minimal: Boolean = false,
-    val niat: Niat = Niat.REKAM,
-    /** Aliran 16:9 biasa, bukan 4:3 yang lebih luas. */
-    val biasa: Boolean = false,
-    val yuv: Boolean = false,
+    val pratinjau: Boolean = false,
     /** Semua sakelar pembuat chip yang namanya berhubungan dengan peredam atau mode malam. */
     val semua: Boolean = false,
-    /** Aliran ditandai untuk perekam video; null = menurut [niat]. */
-    val tanda: Boolean? = null,
     /** Banyaknya gambar yang boleh dipakai peredam video vivo; hanya bersama [semua]. */
     val gambar: Int = 0,
 ) {
     LAMA("seperti 5.8", sakelar = false),
-    BAKU("sakelar mati"),
-    PRATINJAU("jalur pratinjau", niat = Niat.PRATINJAU),
-    TANPA_TANDA("tanpa tanda rekam", tanda = false),
-    NIAT("permintaan pratinjau, tanda rekam", niat = Niat.PRATINJAU, tanda = true),
-    MINIMAL("peredam minimal", minimal = true),
-    MANUAL("jalur manual", niat = Niat.MANUAL),
-    DATAR("aliran 16:9", biasa = true),
-    YUV("aliran YUV", yuv = true),
-    YUV_PRATINJAU("aliran YUV, jalur pratinjau", yuv = true, niat = Niat.PRATINJAU),
-    SEMUA("semua sakelar mati", semua = true),
-    PRATINJAU_SEMUA("jalur pratinjau, semua sakelar mati", niat = Niat.PRATINJAU, semua = true),
-    PRATINJAU_SATU("jalur pratinjau, peredam satu gambar", niat = Niat.PRATINJAU, semua = true, gambar = 1);
+    BAKU("jalur rekam"),
+    PRATINJAU("jalur pratinjau", pratinjau = true),
+    PRATINJAU_SEMUA("jalur pratinjau, semua sakelar mati", pratinjau = true, semua = true),
+    PRATINJAU_SATU("jalur pratinjau, peredam satu gambar", pratinjau = true, semua = true, gambar = 1);
 
-    enum class Niat { REKAM, PRATINJAU, MANUAL }
-
-    companion object {
-        fun baca(s: String?) = entries.firstOrNull { it.name == s }
-        /**
-         * Yang dicoba pada lensa utama. Dua uji di V60 menunjukkan bahwa yang berpengaruh hanya tanda rekam pada alirannya; MINIMAL,
-         * MANUAL, NIAT, dan SEMUA di jalur rekam selalu sama buruknya dengan LAMA. [WAJIB] selalu dicoba, sisanya bila belum ada yang bersih.
-         */
-        val DIUJI = listOf(LAMA, PRATINJAU, TANPA_TANDA, YUV_PRATINJAU, PRATINJAU_SEMUA, PRATINJAU_SATU)
-        val WAJIB = listOf(LAMA, PRATINJAU)
-    }
+    companion object { fun baca(s: String?) = entries.firstOrNull { it.name == s } }
 }
 
 /** Beberapa petak asli dari satu gambar kamera. [ke] = urutan gambarnya menurut jam kamera; gambar yang hilang ikut dihitung. */
@@ -131,33 +112,22 @@ private fun datar(x: List<Double>, y: List<Double>): Triple<Double, Double, Doub
     return Triple(rata, 0.0, 0.0)
 }
 
-/** Selisih sekecil ini di antara dua cara masih kebetulan. */
-private const val SERI = 0.08f
+/** Satu pajanan di jalur rekam: [ev] yang ditambahkan, [sisa] dari [nilaiCampuran], dan [terang] gambarnya. */
+class CobaEv(val ev: Float, val sisa: Float, val terang: Float, val rana: Long)
 
 /**
- * Yang dipakai seterusnya: yang pertama bersih. Kalau tidak ada, yang paling sedikit mencampur asal jelas lebih baik daripada susunan biasa.
- * Bila beberapa cara seri, yang disebut lebih dulu: jalur pratinjau sudah terbukti di V60 saat HP digerakkan.
+ * Tambahan pajanan supaya jalur rekam seterang jalur pratinjau ([acuan]) dan tidak mencampur gambar, atau null bila tidak ada.
+ *
+ * Jalur rekam tetap memotret 1/100 detik dan mengejar terangnya dengan penguatan. Menurut uji 6.1 di V60 campurannya hilang pada
+ * penguatan setinggi itu, jadi hasilnya tajam saat bergerak dan tanpa bayangan; harganya bintik. Diuji saat HP diam, dan itu cukup:
+ * kalau gambar diam pun tidak dicampur, gambar bergerak pasti tidak.
  */
-fun caraTerbaik(hasil: List<Pair<CaraRedam, Campuran?>>): CaraRedam {
-    val semua = hasil.mapNotNull { (c, n) -> n?.let { c to it } }
-    val sah = semua.filter { it.first != CaraRedam.LAMA }
-    sah.firstOrNull { it.second.bersih }?.let { return it.first }
-    val biasa = semua.filter { it.first == CaraRedam.LAMA || it.first == CaraRedam.BAKU }.maxOfOrNull { it.second.sisa } ?: 0f
-    val terbaik = sah.maxOfOrNull { it.second.sisa } ?: return CaraRedam.BAKU
-    if (terbaik < biasa + SERI) return CaraRedam.BAKU
-    return sah.filter { it.second.sisa >= maxOf(terbaik - SERI, biasa + 0.05f) }.minBy { it.first.ordinal }.first
-}
-
-/**
- * Cara untuk lensa selain lensa utama. Jalur yang berbeda mengatur pajanan dengan cara yang berbeda: di V60 jalur rekam berhenti di
- * 1/100 detik, jalur pratinjau sampai 1/30. Kalau lensa utama memakai yang satu dan telefoto yang lain, gambar 3x menjadi jauh lebih gelap.
- * Karena itu telefoto dan kamera depan selalu memakai cara lensa utama. Lensa 0,6x mengatur pajanannya sama di semua jalur, jadi ia
- * boleh memakai yang lain bila cara lensa utama jelas lebih banyak mencampur atau meredam di sana.
- */
-fun caraSerasi(utama: CaraRedam, hasil: List<Pair<CaraRedam, Campuran?>>): CaraRedam {
-    val milik = hasil.firstOrNull { it.first == utama }?.second ?: return if (hasil.all { it.second == null }) utama else caraTerbaik(hasil)
-    val baik = hasil.mapNotNull { it.second }.maxBy { it.sisa }
-    return if (milik.sisa >= baik.sisa - 0.08f && milik.bintik >= baik.bintik * 0.5f) utama else caraTerbaik(hasil)
+fun evCepat(acuan: Float, hasil: List<CobaEv>): Float? {
+    val b = hasil.filter { it.sisa >= 0.85f && it.rana <= 15_000_000L && it.terang > 0f }.sortedBy { it.ev }
+    if (b.isEmpty() || acuan <= 0f) return null
+    for ((x, y) in b.zipWithNext()) if (acuan in x.terang..y.terang && y.ev - x.ev < 1.5f && y.terang > x.terang)
+        return x.ev + (y.ev - x.ev) * (ln(acuan / x.terang) / ln(y.terang / x.terang))
+    return b.minBy { abs(ln(it.terang / acuan)) }.takeIf { it.terang in acuan * 0.55f..acuan * 1.6f }?.ev
 }
 
 /** Terang rata-rata petaknya, 0..255. */
