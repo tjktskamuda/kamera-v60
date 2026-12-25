@@ -752,6 +752,43 @@ class LogikaTest {
         val c = PenilaiLetak(null); c.terima(jauh); assertNull(c.letak); c.terima(Sejajar(0.2f, 0f, 1f)); c.terima(jauh); assertTrue(c.terukur)
     }
 
+    /** Dari catatan 6.6 di V60: ukuran pertamanya benar dan datang 740 ms sesudah lensanya bangun, tetapi dibuang karena baru satu. */
+    @Test fun satuUkuranYangYakinLangsungDipakai() {
+        val lama = Sejajar(-0.008f, 0.007f, 0.985f); val benar = Sejajar(-0.011f, 0.040f, 1.009f)
+        val a = PenilaiLetak(lama); a.terima(benar, true)
+        assertTrue(a.terukur); assertEquals(benar, a.letak); assertFalse("baru disimpan setelah ada yang sepakat", a.sepakat)
+        a.terima(Sejajar(-0.012f, 0.039f, 1.001f), true); assertTrue(a.sepakat); assertTrue(a.letak!!.jarak(benar) < 0.005f)
+        a.terima(lama, true); assertTrue("yang sudah sepakat tidak goyah oleh satu ukuran", a.letak!!.jarak(benar) < 0.005f)
+        val b = PenilaiLetak(null); b.terima(lama, true); b.terima(benar, true); assertEquals("yang terbaru selama belum ada yang sepakat", benar, b.letak)
+        val c = PenilaiLetak(lama); c.terima(Sejajar(0.2f, 0f, 1f), true); assertEquals("tidak mungkin untuk dua lensa di HP", lama, c.letak); assertFalse(c.terukur)
+    }
+
+    @Test fun letakTerakhirBerlakuSelamaBendanyaSama() {
+        val k = Sejajar(-0.010f, 0.037f, 1.01f); val t = LetakTerakhir()
+        assertNull(t.cari("0,4", "0", 2f, 0L))
+        t.catat("0,4", k, 1000L, mapOf("0" to 2f, "4" to 0.3f))
+        assertEquals("fokus telefoto yang baru bangun belum bisa dipegang", k, t.cari("0,4", "4", 2.4f, 6000L))
+        assertEquals(k, t.cari("0,4", "0", 2.3f, 40_000L)); assertNull("pindah ke benda jauh", t.cari("0,4", "0", 0.3f, 40_000L))
+        assertNull("sudah lama", t.cari("0,4", "0", 2f, 90_000L)); assertNull(t.cari("0,3", "0", 2f, 2000L))
+        t.catat("0,3", k, 1000L, emptyMap()); assertEquals("lensa tanpa autofokus", k, t.cari("0,3", "3", null, 40_000L))
+    }
+
+    /** Isi gambar yang sedang digeser harus terus bergerak rata melewati gambar-gambar pengisi. */
+    @Test fun pengisiIkutBergeser() {
+        for (kosong in 1..5) { val a = 0.12f; val b = 0.04f
+            for (i in 1..kosong) { val x = i / (kosong + 1f)
+                for (baru in listOf(false, true)) { val g = GeserIsian(0f, a, 0f, b, x, baru, 0)
+                    // Letak isi yang terlihat = letak pada gambar yang dipinjam dikurangi geserannya
+                    assertEquals(a + (b - a) * x, (if (baru) b else a) - g.y1, 1e-6f); assertEquals(a + (b - a) * x, (if (baru) a else b) - g.y2, 1e-6f); assertEquals(0f, g.x1, 0f) } } }
+    }
+
+    @Test fun petakFokusMengikutiArahObjek() {
+        assertEquals(0.5f to 0.5f, titikArah(0f, 0f, 0.56f, 0.75f))
+        val (x, y) = titikArah(0.28f, 0.375f, 0.56f, 0.75f); assertEquals(0.75f, x, 1e-5f); assertEquals("y ke atas", 0.25f, y, 1e-5f)
+        assertEquals("tidak terlihat oleh telefoto", 0.5f to 0.5f, titikArah(0.28f, -0.4f, 0.18f, 0.24f))
+        val (u, v) = titikArah(0.175f, 0f, 0.18f, 0.24f); assertEquals("petaknya tetap di dalam gambar", 0.9f, u, 1e-5f); assertEquals(0.5f, v, 1e-5f)
+    }
+
     /**
      * Kamera baru melaksanakan permintaan zoom enam sampai tujuh gambar kemudian (terukur di V60). Gambar yang sudah dipotong tidak bisa
      * ditampilkan lebih lebar, jadi zoom keluar tidak boleh tertahan olehnya dan tidak boleh melompat, kapan pun tombolnya ditekan.

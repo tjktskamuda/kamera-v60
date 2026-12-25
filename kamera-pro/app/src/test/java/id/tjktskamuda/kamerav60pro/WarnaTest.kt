@@ -1,6 +1,7 @@
 package id.tjktskamuda.kamerav60pro
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -66,6 +67,15 @@ class WarnaTest {
     @Test fun adeganBerbedaDitolak() {
         val lain = adegan(0f, 0f, 1f).let { a -> FloatArray(a.size) { i -> val p = i / 3; a[((Cuplikan.T - 1 - p / Cuplikan.L) * Cuplikan.L + p % Cuplikan.L) * 3 + i % 3] } }
         assertNull(PencocokWarna.cocokkan(Cuplikan(adegan(0f, 0f, 1f)), Cuplikan(lain)))
+    }
+
+    /** Garis sejajar cocok di mana pun sepanjang garisnya, jadi satu ukuran saja belum menentukan letaknya. */
+    @Test fun polaGarisTidakMenentukanLetak() {
+        fun buat(gx: Float, gy: Float, k: Float) = Cuplikan(FloatArray(Cuplikan.L * Cuplikan.T * 3) { i -> val p = i / 3; val x = p % Cuplikan.L + gx; val y = p / Cuplikan.L + gy
+            0.3f + 0.2f * kotlin.math.sin(x / 3f) + k * kotlin.math.sin(y / 4f) })
+        val garis = checkNotNull(PencocokWarna.cocokkan(buat(0f, 0f, 0.01f), buat(2f, 3f, 0.01f))); assertFalse(garis.yakin)
+        val kotak = checkNotNull(PencocokWarna.cocokkan(buat(0f, 0f, 0.2f), buat(2f, 3f, 0.2f))); assertTrue(kotak.yakin); assertEquals(3f, kotak.letak.y, 0.3f)
+        assertFalse("tembok polos", PencocokWarna.cocokkan(Cuplikan(FloatArray(Cuplikan.L * Cuplikan.T * 3) { 0.3f }), Cuplikan(FloatArray(Cuplikan.L * Cuplikan.T * 3) { 0.2f }))?.yakin == true)
     }
 
     @Test fun koreksiMenjagaHitamDanPutih() {

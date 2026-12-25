@@ -28,6 +28,8 @@ object Inti {
     external fun buat(): Long
     external fun hapus(f: Long)
     external fun ulang(f: Long)
+    /** Zoom yang tampil pada bingkai berikutnya, supaya peta tiap zoom bisa diingat. */
+    external fun zoom(f: Long, z: Float)
     external fun mulaiKedalaman(f: Long)
     external fun terimaKedalaman(f: Long, d: ByteBuffer, lebar: Int, tinggi: Int, sudut: Int)
     external fun pilih(f: Long, x: Float, y: Float)
@@ -56,7 +58,8 @@ class Pengenal(private val ctx: Context) {
         val peta: ByteBuffer = buffer(Inti.L * Inti.T * 2)
     }
 
-    class Keadaan(val siap: Boolean, val memilih: Boolean, val orang: Boolean, val x: Float, val y: Float)
+    class Keadaan(val siap: Boolean, val memilih: Boolean, val orang: Boolean, val x: Float, val y: Float,
+                  /** Bagian objeknya yang polanya paling jelas, tempat lensanya sebaiknya berfokus. */ val bidikX: Float = 0.5f, val bidikY: Float = 0.48f)
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
@@ -92,7 +95,7 @@ class Pengenal(private val ctx: Context) {
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
-    private val k = FloatArray(5)
+    private val k = FloatArray(7)
     private var generasi = 0
 
     // Kedalaman
@@ -190,14 +193,14 @@ class Pengenal(private val ctx: Context) {
 
     private fun baca() {
         Inti.keadaan(inti, k)
-        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4])
+        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4], k[5], k[6])
     }
 
     /**
      * Analisis satu bingkai; [selesai] dipanggil setelah [Bingkai.peta] terisi, urut menurut panggilannya. [sudut] = kemiringan HP.
-     * [ada] = false bila gambar kecilnya tidak pernah sampai; petanya disamakan dengan bingkai sebelumnya.
+     * [zoom] = zoom yang tampil. [ada] = false bila gambar kecilnya tidak pernah sampai; petanya disamakan dengan bingkai sebelumnya.
      */
-    fun olah(b: Bingkai, sudut: Int, dt: Float, ada: Boolean, dikirim: Long, selesai: () -> Unit) {
+    fun olah(b: Bingkai, sudut: Int, dt: Float, zoom: Float, ada: Boolean, dikirim: Long, selesai: () -> Unit) {
         val sampai = (System.nanoTime() - dikirim) / 1e6f
         menunggu.incrementAndGet()
         h.post {
@@ -205,7 +208,7 @@ class Pengenal(private val ctx: Context) {
             sampaiMs += (sampai - sampaiMs) * 0.1f
             rincianAnalisis.mulai()
             try {
-                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) proses(b, sudut, dt, sisa) else kosongkan(b)
+                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); proses(b, sudut, dt, sisa) } else kosongkan(b)
                 petaAkhir = b.peta
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)

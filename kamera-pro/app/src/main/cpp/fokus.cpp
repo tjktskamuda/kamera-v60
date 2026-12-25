@@ -93,7 +93,8 @@ struct Fokus {
     std::vector<float> px, py;                   // pergeseran per piksel: isi x berasal dari x + p di bingkai lalu
     std::vector<float> peta, sasaran, orang, sem; // kedalaman tampil, kedalaman tujuan, topeng orang, sementara
     std::vector<float> utuh;                     // permukaan yang menyambung dengan titik fokus
-    std::vector<uint8_t> asing;                  // lihat hitungAsing
+    std::vector<float> asing;                    // lihat hitungAsing
+    std::vector<float> lamaAsing = std::vector<float>(N);
     float bagianAsing = 0;
     std::vector<uint8_t> terbuka, sejakMinta, tampung; // latar yang baru terbuka: bingkai ini, dan sejak model diminta
     std::vector<float> gx, gy, hx, hy;           // gabungan pergeseran sejak gambar untuk model diambil
@@ -108,18 +109,21 @@ struct Fokus {
     float percaya = 1;                           // seberapa cocok topeng orang dengan peta kedalaman
     float ragu = 1;                              // luas topeng yang tidak pasti dibanding yang pasti
     bool sungguhan = false;                      // topengnya memang orang, bukan benda yang mirip
+    static constexpr float ORANG_PASTI = 1.2f;
+    float lamaPasti = 0, sejakTopeng = 0;        // sudah berapa lama topengnya pasti, dan sejak topeng terakhir (detik)
     static constexpr float LATAR_JAUH = 0.4f;
+    static constexpr float ASING_DEKAT = 12, ASING_JAUH = 40;
     float latar = LATAR_JAUH;                    // jarak rata-rata latar dari bidang fokus
 
     Fokus() {
         kini.ukur(GL, GT); lalu.ukur(GL, GT); kiniK.ukur(KL, KT); laluK.ukur(KL, KT);
-        for (auto* v : {&px, &py, &peta, &sasaran, &orang, &sem, &utuh, &gx, &gy, &hx, &hy}) v->assign(N, 0.f);
-        for (auto* v : {&asing, &terbuka, &sejakMinta, &tampung}) v->assign(N, 0);
+        for (auto* v : {&px, &py, &peta, &sasaran, &orang, &sem, &utuh, &asing, &gx, &gy, &hx, &hy}) v->assign(N, 0.f);
+        for (auto* v : {&terbuka, &sejakMinta, &tampung}) v->assign(N, 0);
     }
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; latar = LATAR_JAUH;
+        kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoom; latar = LATAR_JAUH; bidikNilai = 0; bidikX = 0.5f; bidikY = 0.48f; bidikGanti = 0;
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -380,17 +384,126 @@ struct Fokus {
     }
     void isi(std::vector<float>& m) { for (auto& q : isian) m[q.ke] = m[q.dari]; }
 
-    // Bagian gambar yang belum pernah dilihat model kedalaman, misalnya sesudah lensa 3x berganti ke 1x. Jaraknya baru tebakan dari tepi.
+    // Bagian gambar yang belum pernah dilihat model kedalaman, misalnya sesudah lensa 3x berganti ke 1x. Jaraknya baru tebakan dari
+    // tepinya. [asing] = berapa titik jauhnya dari bagian yang pernah dilihat, 0 = pernah.
     void hitungAsing() {
         int n = 0;
         for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
             const float u = x + px[i], v = y + py[i];
-            const int a = (int) lroundf(u), b = (int) lroundf(v);
-            tampung[i] = a < 0 || b < 0 || a >= L || b >= T ? 1 : asing[b * L + a];
-            n += tampung[i];
+            const float a = std::max({-0.5f - u, u - (L - 0.5f), 0.f}), b = std::max({-0.5f - v, v - (T - 0.5f), 0.f});
+            const float dulu = asing[jepit((int) lroundf(v), 0, T - 1) * L + jepit((int) lroundf(u), 0, L - 1)];
+            sem[i] = dulu + a + b;
+            n += sem[i] > 0;
         }
-        std::swap(asing, tampung);
+        std::swap(asing, sem);
         bagianAsing = float(n) / N;
+    }
+
+    // ---- Peta yang diingat untuk tiap zoom ----
+    //
+    // Sesudah zoom keluar, sebagian besar gambarnya belum pernah dilihat model, dan hasil berikutnya baru datang satu detik kemudian.
+    // Padahal pemandangan itu biasanya baru saja terlihat, sebelum zoom masuk. Petanya disimpan bersama gambar abu-abunya, lalu dipakai
+    // lagi bila gambarnya memang masih sama.
+
+    float terjauh = 0;                           // jarak latar yang terjauh pada peta terakhir
+    void nilaiTerjauh() {
+        static thread_local std::vector<float> c;
+        c.clear();
+        for (int i = 0; i < N; i += 13) if (asing[i] <= 0) c.push_back(sasaran[i]);
+        if (c.size() < 100) return;
+        std::nth_element(c.begin(), c.begin() + c.size() / 10, c.end());
+        terjauh = c[c.size() / 10];
+    }
+
+    struct Ingatan { float zoom = 0; double saat = 0; std::vector<uint8_t> abu; std::vector<float> peta; };
+    static constexpr int NINGAT = 4;
+    static constexpr double LAMA_INGAT = 30;     // detik
+    Ingatan ingatan[NINGAT];
+    double jam = 0;
+    float zoom = 1, zoomLalu = 1, zoomMinta = 1, zoomPeta = 1; // sekarang, bingkai sebelumnya, saat model diminta, dan saat petanya dibuat
+    int pulih = -1;                              // ingatan yang sedang dipakai
+    float ix = 0, iy = 0;                        // letaknya, dalam titik gambar abu-abu
+    int cobaKe = 0;
+    float diam = 0;                              // sudah berapa lama zoomnya tidak berubah
+
+    void ingatPeta() {
+        nilaiTerjauh();
+        if (bagianAsing > 0.15f || fabsf(logf(zoom / zoomMinta)) > 0.03f) return;
+        int k = 0;
+        for (int i = 0; i < NINGAT; i++) {
+            if (ingatan[i].zoom > 0 && fabsf(logf(ingatan[i].zoom / zoom)) < 0.15f) { k = i; break; }
+            if (ingatan[i].saat < ingatan[k].saat) k = i;
+        }
+        Ingatan& g = ingatan[k];
+        g.zoom = zoom; g.saat = jam; g.peta = sasaran;
+        g.abu.resize(GL * GT);
+        for (int y = 0; y < GT; y++) memcpy(g.abu.data() + y * GL, kini.titik(0, y), GL);
+    }
+
+    /** Kemiripan gambar sekarang dengan ingatan [g] yang digeser (x, y); 1 = sama persis walau terangnya berbeda. */
+    float miripIngatan(const Ingatan& g, float x, float y) const {
+        const float r = g.zoom / zoom;
+        float n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+        for (int v = 1; v < KT; v += 2) for (int u = 1; u < KL; u += 2) {
+            const float p = GL / 2.f + ((u + 0.5f) * 2 - GL / 2.f) * r + x - 0.5f, q = GT / 2.f + ((v + 0.5f) * 2 - GT / 2.f) * r + y - 0.5f;
+            if (p < 0 || q < 0 || p > GL - 1.01f || q > GT - 1.01f) continue;
+            const int i = (int) p, j = (int) q;
+            const float c = p - i, d = q - j;
+            const uint8_t* o = g.abu.data() + j * GL + i;
+            const float s = (o[0] * (1 - c) + o[1] * c) * (1 - d) + (o[GL] * (1 - c) + o[GL + 1] * c) * d, t = *kiniK.titik(u, v);
+            n++; a += s; b += t; aa += s * s; bb += t * t; ab += s * t;
+        }
+        if (n < (KL / 2) * (KT / 2) * 0.7f) return -1;
+        const float va = aa - a * a / n, vb = bb - b * b / n;
+        return va < 40 * n || vb < 40 * n ? -1 : (ab - a * b / n) / sqrtf(va * vb); // tanpa pola tidak ada yang bisa dibandingkan
+    }
+
+    float cariIngatan(const Ingatan& g, float& x, float& y, float jauh, float langkah) const {
+        float m = miripIngatan(g, x, y);
+        for (float d = langkah; jauh > 0; ) {
+            const float x0 = x, y0 = y;
+            for (float b = -jauh; b <= jauh; b += d) for (float a = -jauh; a <= jauh; a += d) {
+                const float n = miripIngatan(g, x0 + a, y0 + b);
+                if (n > m) { m = n; x = x0 + a; y = y0 + b; }
+            }
+            if (d <= 0.5f) break;
+            jauh = d; d *= 0.5f;
+        }
+        return m;
+    }
+
+    /** Selama zoomnya bergerak menjauh dari tempat petanya dibuat, ambil dari ingatan. */
+    void pakaiIngatan(float dt) {
+        jam += dt;
+        diam = fabsf(logf(zoom / zoomLalu)) < 0.002f ? diam + dt : 0;
+        zoomLalu = zoom;
+        if (!adaPeta) return;
+        if (pulih < 0) {
+            const float beda = logf(zoom / zoomPeta);
+            const bool melebar = beda < -0.08f && bagianAsing > 0.05f, sampai = beda > 0.25f && diam > 0;
+            if (!melebar && !sampai) { cobaKe = 0; return; }
+            if (cobaKe++ % 4) return; // gagal: bukan pemandangan yang sama; cukup dicoba sesekali
+            for (int i = 0; i < NINGAT; i++) { // yang paling lebar berlaku sampai zoomnya selesai
+                const Ingatan& g = ingatan[i];
+                const float r = g.zoom > 0 ? logf(g.zoom / zoom) : 9;
+                if (jam - g.saat > LAMA_INGAT || r > 0.03f || (sampai && r < -0.05f) || (pulih >= 0 && g.zoom > ingatan[pulih].zoom)) continue;
+                float x = 0, y = 0;
+                if (cariIngatan(g, x, y, 14, 2) > 0.9f) { pulih = i; ix = x; iy = y; }
+            }
+            if (pulih < 0) return;
+        } else if (jam - ingatan[pulih].saat > LAMA_INGAT || logf(ingatan[pulih].zoom / zoom) > 0.03f || cariIngatan(ingatan[pulih], ix, iy, 1, 0.5f) < 0.85f) { pulih = -1; return; }
+        const Ingatan& g = ingatan[pulih];
+        const float r = g.zoom / zoom;
+        int n = 0;
+        for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
+            const float u = L / 2.f + (x + 0.5f - L / 2.f) * r + ix * 2 - 0.5f, v = T / 2.f + (y + 0.5f - T / 2.f) * r + iy * 2 - 0.5f;
+            sasaran[i] = ambil(g.peta.data(), u, v);
+            asing[i] = (std::max({-0.5f - u, u - (L - 0.5f), 0.f}) + std::max({-0.5f - v, v - (T - 0.5f), 0.f})) / r;
+            n += asing[i] > 0;
+        }
+        bagianAsing = float(n) / N;
+        zoomPeta = g.zoom;
+        if (diam > 0.1f) pulih = -1; // sampai; selanjutnya digeser mengikuti gerakannya seperti biasa
     }
 
     void geser(std::vector<float>& m) {
@@ -414,15 +527,36 @@ struct Fokus {
         std::fill(sejakMinta.begin(), sejakMinta.end(), 0);
         menunggu = true;
         putusSejakMinta = false;
+        zoomMinta = zoom;
     }
 
+    /**
+     * Rentang peta mentah: yang terjauh dari seluruh gambar, yang terdekat hanya dari sekitar tengah. Model membagi rentangnya sampai
+     * benda paling dekat. Kalau itu ujung meja di tepi bawah, objek yang difokuskan dan tembok di belakangnya berhimpitan, lalu seluruh
+     * gambar dianggap satu benda dan blurnya hilang. Benda kecil tepat di tengah dicari dengan jendela yang lebih sempit.
+     */
     static void rentang(const std::vector<float>& d, float& bawah, float& atas) {
         static thread_local std::vector<float> c;
         c.clear();
         for (int i = 0; i < N; i += 13) c.push_back(d[i]);
-        size_t a = c.size() * 2 / 100, b = c.size() * 98 / 100;
+        const size_t a = c.size() * 2 / 100;
         std::nth_element(c.begin(), c.begin() + a, c.end()); bawah = c[a];
-        std::nth_element(c.begin(), c.begin() + b, c.end()); atas = c[b];
+        atas = std::max(terdekat(d, 0.32f, 0.24f, 13, 0.05f), terdekat(d, 0.2f, 0.13f, 5, 0.04f));
+    }
+
+    /** Nilai yang hanya dilewati [bagian] isi jendela lonceng di sekitar tengah. */
+    static float terdekat(const std::vector<float>& d, float lebar, float tinggi, int langkah, float bagian) {
+        static thread_local std::vector<std::pair<float, float>> t;
+        t.clear();
+        float semua = 0, s = 0;
+        for (int i = 0; i < N; i += langkah) {
+            const float u = (i % L - L / 2.f) / (L * lebar), v = (i / L - T * 0.48f) / (T * tinggi), q = u * u + v * v;
+            if (q < 4) { t.push_back({d[i], expf(-q)}); semua += t.back().second; }
+        }
+        std::sort(t.begin(), t.end());
+        size_t k = t.size() - 1;
+        while (k > 0 && (s += t[k].second) < semua * bagian) k--;
+        return t[k].first;
     }
 
     // Sesekali model kedalaman tidak melihat benda yang sedang difokuskan, misalnya saat gambarnya goyang: bendanya tiba-tiba sejauh
@@ -433,11 +567,11 @@ struct Fokus {
         for (int y = 0; y < T; y += 2) for (int x = 0; x < L; x += 2) {
             const int i = y * L + x;
             const float u = (x - L / 2.f) / (L * 0.45f), v = (y - T * 0.48f) / (T * 0.3f);
-            if (u * u + v * v > 1) continue;
+            if (u * u + v * v > 1 || asing[i] > 0) continue; // yang hanya tebakan tidak bisa dibandingkan
             if (utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.2f) { dulu += sasaran[i]; kini += baru[i]; n++; }
             else if (sasaran[i] < dalam - 0.2f) { dulu0 += sasaran[i]; kini0 += baru[i]; n0++; }
         }
-        if (n < 60 || n0 < 60) return false;
+        if (n < 24 || n0 < 60) return false;
         const float beda = dulu / n - dulu0 / n0;
         return beda > 0.25f && kini / n - kini0 / n0 < beda * 0.4f;
     }
@@ -446,6 +580,7 @@ struct Fokus {
         if (!menunggu) return;
         menunggu = false;
         if (putusSejakMinta && adaPeta) return; // hasilnya untuk pemandangan yang sudah tidak bisa dilacak lagi
+        if (adaPeta && zoom < zoomMinta * 0.8f && zoomPeta < zoomMinta * 0.8f) return; // hanya mengenal tengahnya, sedangkan ingatannya mengenal semuanya
         std::vector<float>& baru = sem;
         for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
             float u, v;
@@ -457,28 +592,34 @@ struct Fokus {
         float bawah, atas;
         rentang(baru, bawah, atas);
         float lebar = std::max({atas - bawah, 0.6f * atas, 1e-3f});
-        for (float& b : baru) b = jepit((b - atas) / lebar + 1, -0.2f, 1.3f);
+        for (float& b : baru) { b = (b - atas) / lebar; b = jepit(1 + b * (b > 0 ? 0.4f : 1.f), -0.2f, 1.3f); } // yang lebih dekat lagi cukup diketahui urutannya
         if (adaPeta && putus < 0.3f && objekHilang(baru) && ++ditahan <= 2) return;
         ditahan = 0;
+        const bool lamaTebakan = bagianAsing > 0.5f;
+        std::swap(lamaAsing, asing);
         bagianAsing = 0;
         for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
             const float u = x + gx[i], v = y + gy[i];
-            asing[i] = u < -0.5f || v < -0.5f || u > L - 0.5f || v > T - 0.5f;
-            bagianAsing += asing[i] / float(N);
+            asing[i] = std::max({-0.5f - u, u - (L - 0.5f), 0.f}) + std::max({-0.5f - v, v - (T - 0.5f), 0.f});
+            bagianAsing += (asing[i] > 0) / float(N);
         }
         if (!putusSejakMinta) putus = 0;
-        if (!adaPeta) { peta = baru; sasaran = baru; adaPeta = true; return; }
+        zoomPeta = zoomMinta;
+        pulih = -1;
+        if (!adaPeta) { peta = baru; sasaran = baru; adaPeta = true; ingatPeta(); return; }
 
-        // Samakan skala dengan peta sebelumnya supaya blur tidak berdenyut
+        // Samakan skala dengan peta sebelumnya supaya blur tidak berdenyut. Yang di sana hanya tebakan tidak ikut dibandingkan.
+        if (lamaTebakan) { sasaran = baru; ingatPeta(); return; }
         double sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
         int n = 0;
-        for (int i = 0; i < N; i += 7, n++) { double a = baru[i], b = sasaran[i]; sx += a; sy += b; sxx += a * a; sxy += a * b; syy += b * b; }
+        for (int i = 0; i < N; i += 7) if (lamaAsing[i] <= 0) { n++; double a = baru[i], b = sasaran[i]; sx += a; sy += b; sxx += a * a; sxy += a * b; syy += b * b; }
         double vx = sxx - sx * sx / n, vy = syy - sy * sy / n, c = sxy - sx * sy / n;
         double cocok = vx > 1e-6 && vy > 1e-6 && c > 0 ? c * c / (vx * vy) : 0;
-        if (cocok < 0.5) { sasaran = baru; return; } // pemandangan berganti
+        if (cocok < 0.5) { sasaran = baru; ingatPeta(); return; } // pemandangan berganti
         float s = (float) std::min(1.33, std::max(0.75, c / vx)), t = float((sy - s * sx) / n);
         // Sebagian kembali ke skala asli agar penyelarasan tidak hanyut dalam jangka panjang
         for (int i = 0; i < N; i++) sasaran[i] = (baru[i] * s + t) * 0.88f + baru[i] * 0.12f;
+        ingatPeta();
     }
 
     // ---- Fokus ----
@@ -560,11 +701,17 @@ struct Fokus {
     // Pengenal orang kadang mengira kipas atau motor sebagai orang. Topengnya lalu bolong-bolong dan berubah tiap saat, sehingga
     // sebagian bendanya ikut kabur dan fokusnya berpindah-pindah. Bedanya jelas: topeng orang sungguhan hampir seluruhnya pasti
     // (yang bimbang 2-38% luasnya), sedangkan pada benda 40-200%. Yang tidak lolos dinilai dari jaraknya saja, seperti benda lain.
+    // Mikrofon berbusa yang diperbesar juga tampak seperti kepala dan bahu, tetapi hanya sebentar. Karena itu harus pasti selama
+    // ORANG_PASTI detik dulu. Sementara itu fokusnya mengikuti jarak, dan pada orang hasilnya hampir sama.
     void nilaiKepastian(int pasti, int bimbang) {
-        if (pasti < N / 125) { ragu = 1; sungguhan = false; return; }
+        const float jeda = std::min(sejakTopeng, 0.5f);
+        sejakTopeng = 0;
+        if (pasti < N / 125) { ragu = 1; lamaPasti = 0; sungguhan = false; return; }
         const float r = std::min(2.f, float(bimbang) / pasti);
-        ragu = ragu >= 1 ? r : ragu + (r - ragu) * 0.25f;
-        sungguhan = ragu < (sungguhan ? 0.6f : 0.4f);
+        ragu = ragu >= 1 ? r : ragu + (r - ragu) * (r > ragu ? 0.5f : 0.25f);
+        if (sungguhan) { if (ragu < 0.6f) return; sungguhan = false; lamaPasti = 0; return; }
+        lamaPasti = ragu < 0.4f && r < 0.6f ? lamaPasti + jeda : 0;
+        sungguhan = lamaPasti >= ORANG_PASTI;
     }
 
     // Topeng orang kadang menempel pada wajah hewan atau boneka. Tepi orang sungguhan hampir selalu
@@ -636,12 +783,58 @@ struct Fokus {
         latar += ((n > semua * 0.15f ? std::min(LATAR_JAUH, s / n) : LATAR_JAUH) - latar) * laju;
     }
 
+    // Fokus lensanya sendiri tidak tahu objek mana yang dipilih. Pada mikrofon hitam di depan lemari ia kadang memilih lemarinya, dan
+    // buram seperti itu tidak bisa dibetulkan sesudahnya. Karena itu ia diberi satu petak milik objeknya yang polanya paling jelas.
+    float bidikX = 0.5f, bidikY = 0.48f, bidikNilai = 0;
+    int bidikGanti = 0;                          // sudah berapa bingkai ada tempat yang jelas lebih baik
+    void cariBidik() {
+        // Ikut objeknya dulu, juga selagi zoomnya bergerak
+        const int s0 = jepit(int(bidikY * T), 0, T - 1) * L + jepit(int(bidikX * L), 0, L - 1);
+        bidikX = jepit(bidikX - px[s0] / L, 0.05f, 0.95f);
+        bidikY = jepit(bidikY - py[s0] / T, 0.05f, 0.95f);
+        constexpr int S = 6, A = GL / S, B = GT / S, R = 1; // petak 6 x 6 titik abu-abu, jendelanya 3 x 3 petak
+        static thread_local float tajam[A * B], milik[A * B];
+        for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) {
+            int e = 0, n = 0;
+            for (int y = b * S; y < b * S + S; y++) {
+                const uint8_t *p = kini.titik(a * S, y), *q = kini.titik(a * S, y + 1);
+                for (int x = 0; x < S; x++) {
+                    e += std::max(0, abs(int(p[x + 1]) - int(p[x])) + abs(int(q[x]) - int(p[x])) - 5);
+                    const int i = y * 2 * L + (a * S + x) * 2;
+                    n += orangDipilih ? orang[i] > 0.6f : utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.15f;
+                }
+            }
+            tajam[b * A + a] = (float) e;
+            milik[b * A + a] = n / float(S * S);
+        }
+        auto nilai = [&](int a, int b) {
+            float e = 0, m = 0;
+            for (int y = b - R; y <= b + R; y++) for (int x = a - R; x <= a + R; x++) { e += tajam[y * A + x] * milik[y * A + x]; m += milik[y * A + x]; }
+            m /= (2 * R + 1) * (2 * R + 1);
+            if (m < 0.85f) return 0.f; // latar yang ikut masuk justru lebih berpola
+            const float u = (a + 0.5f - fx / (2 * S)) / A, v = (b + 0.5f - fy / (2 * S)) / B;
+            return (e + 20) * m * expf(-(u * u + v * v) * 9);
+        };
+        const int ka = jepit(int(bidikX * A), R, A - 1 - R), kb = jepit(int(bidikY * B), R, B - 1 - R);
+        float terbaik = nilai(ka, kb) * 3; // yang lama dipertahankan kecuali yang baru jelas lebih baik, supaya lensanya tidak mencari terus
+        int pa = ka, pb = kb;
+        for (int b = R; b < B - R; b++) for (int a = R; a < A - R; a++) { const float n = nilai(a, b); if (n > terbaik) { terbaik = n; pa = a; pb = b; } }
+        bidikNilai = terbaik;
+        // Lensanya mencari lagi setiap kali petaknya pindah, jadi jangan pindah karena satu dua bingkai yang meragukan
+        if (terbaik > 0 && pa == ka && pb == kb) { bidikGanti = 0; return; }
+        if (++bidikGanti < 10) return;
+        bidikGanti = 0;
+        bidikX = terbaik > 0 ? (pa + 0.5f) / A : fx / L;
+        bidikY = terbaik > 0 ? (pb + 0.5f) / B : fy / T;
+    }
+
     // ---- Satu bingkai ----
 
     // keluar: dua kanal per titik. [0] jarak dari bidang fokus: 128 tajam, 0 jauh di belakang, 255 jauh di depan.
     // [1] orang yang sedang difokuskan.
     void bingkai(const uint8_t* rgba, const float* topeng, int sisi, int sudut, float dt, uint8_t* keluar) {
         abuAbu(rgba);
+        sejakTopeng += dt;
         if (adaLalu) {
             hitungAlir();
             if (adaPeta) { geser(sasaran); saringTerbuka(); }
@@ -665,6 +858,7 @@ struct Fokus {
             if (adaOrang) geser(orang);
         } else { std::fill(px.begin(), px.end(), 0.f); std::fill(py.begin(), py.end(), 0.f); }
         adaLalu = true;
+        pakaiIngatan(dt);
 
         if (topeng) {
             float ada = 0;
@@ -691,6 +885,7 @@ struct Fokus {
         if (dipilih) lacak();
         if (!dipilih) cariSendiri();
         cariUtuh();
+        cariBidik();
         auto e = [&](float tau) { return 1 - expf(-dt / tau); };
         dalamHalus += (dalam - dalamHalus) * e(0.14f);
         sendiriHalus += ((dipilih || orangDipilih ? 0.f : 1.f) - sendiriHalus) * e(0.14f);
@@ -705,8 +900,10 @@ struct Fokus {
         nilaiLatar(e(0.4f));
         const float longgarJauh = std::min(longgar, 0.4f * latar), kuatJauh = jepit(0.5f / std::max(0.01f, latar - longgarJauh), 2.2f, 4.f);
         for (int i = 0; i < N; i++) {
-            float s = peta[i] - dalamHalus, a = (s > 0 ? longgar + depan : longgarJauh) + 0.17f * utuh[i];
-            float k = jepit(s > 0 ? std::max(0.f, s - a) * 2.2f : std::min(0.f, s + a) * kuatJauh, -1.f, 1.f) * kuat;
+            // Yang belum pernah dilihat dan jauh dari yang sudah: hampir pasti latar, jadi sejauh yang terjauh
+            const float tebak = asing[i] > ASING_DEKAT ? halus(ASING_DEKAT, ASING_JAUH, asing[i]) : 0.f;
+            float s = peta[i] - dalamHalus - tebak * std::max(0.f, peta[i] - terjauh), a = (s > 0 ? longgar + depan : longgarJauh) + 0.17f * utuh[i] * (1 - tebak);
+            float k = jepit(s > 0 ? std::max(0.f, s - a) * (2.2f - 1.1f * sendiriHalus) : std::min(0.f, s + a) * kuatJauh, -1.f, 1.f) * kuat;
             float m = adaOrang ? bobotOrang * halus(0.3f, 0.7f, orang[i]) : 0;
             keluar[2 * i] = (uint8_t) lroundf(128 + k * (1 - m) * 127);
             keluar[2 * i + 1] = (uint8_t) lroundf(m * 255);
@@ -741,15 +938,17 @@ extern "C" {
 void* fokus_buat() { return new Fokus(); }
 void fokus_hapus(void* f) { delete (Fokus*) f; }
 void fokus_ulang(void* f) { ((Fokus*) f)->ulang(); }
+/** Zoom yang tampil pada bingkai berikutnya. */
+void fokus_zoom(void* f, float z) { if (z > 0.01f) ((Fokus*) f)->zoom = z; }
 void fokus_mulai(void* f) { ((Fokus*) f)->mulaiKedalaman(); }
 void fokus_terima(void* f, const float* d, int w, int h, int sudut) { ((Fokus*) f)->terimaKedalaman(d, w, h, sudut); }
 void fokus_pilih(void* f, float x, float y) { ((Fokus*) f)->pilih(x, y); }
 void fokus_otomatis(void* f) { ((Fokus*) f)->dipilih = false; }
 void fokus_bingkai(void* f, const uint8_t* rgba, const float* topeng, int sisi, int sudut, float dt, uint8_t* keluar) { ((Fokus*) f)->bingkai(rgba, topeng, sisi, sudut, dt, keluar); }
-// {ada peta, sedang memilih, orang, x, y}
+// {ada peta, sedang memilih, orang, x, y, tempat lensanya sebaiknya berfokus: x, y}
 float fokus_percaya(void* f) { return ((Fokus*) f)->percaya; }
 int fokus_sungguhan(void* f) { return ((Fokus*) f)->sungguhan; }
-void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; }
+void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; k[5] = p->bidikX; k[6] = p->bidikY; }
 void masukan_orang(const uint8_t* rgba, int sisi, int sudut, float* o) {
     masukan(rgba, sisi, sisi, sudut, [&](int u, int v, const float* c) { float* p = o + (v * sisi + u) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; });
 }
@@ -767,6 +966,7 @@ extern "C" {
 JNIEXPORT jlong JNICALL FN(buat)(JNIEnv*, jobject) { return (jlong) fokus_buat(); }
 JNIEXPORT void JNICALL FN(hapus)(JNIEnv*, jobject, jlong f) { fokus_hapus((void*) f); }
 JNIEXPORT void JNICALL FN(ulang)(JNIEnv*, jobject, jlong f) { fokus_ulang((void*) f); }
+JNIEXPORT void JNICALL FN(zoom)(JNIEnv*, jobject, jlong f, jfloat z) { fokus_zoom((void*) f, z); }
 JNIEXPORT void JNICALL FN(mulaiKedalaman)(JNIEnv*, jobject, jlong f) { fokus_mulai((void*) f); }
 JNIEXPORT void JNICALL FN(terimaKedalaman)(JNIEnv* env, jobject, jlong f, jobject d, jint w, jint h, jint s) { fokus_terima((void*) f, ALAMAT(float, d), w, h, s); }
 JNIEXPORT void JNICALL FN(pilih)(JNIEnv*, jobject, jlong f, jfloat x, jfloat y) { fokus_pilih((void*) f, x, y); }
@@ -774,7 +974,7 @@ JNIEXPORT void JNICALL FN(otomatis)(JNIEnv*, jobject, jlong f) { fokus_otomatis(
 JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong f, jobject rgba, jobject topeng, jint sisi, jint s, jfloat dt, jobject keluar) {
     fokus_bingkai((void*) f, ALAMAT(uint8_t, rgba), ALAMAT(float, topeng), sisi, s, dt, ALAMAT(uint8_t, keluar));
 }
-JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[5]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 5, a); }
+JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[7]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 7, a); }
 JNIEXPORT jboolean JNICALL FN(adaOrang)(JNIEnv*, jobject, jlong f) { return fokus_sungguhan((void*) f) != 0; }
 JNIEXPORT void JNICALL FN(masukanOrang)(JNIEnv* env, jobject, jobject rgba, jint sisi, jint s, jobject o) { masukan_orang(ALAMAT(uint8_t, rgba), sisi, s, ALAMAT(float, o)); }
 JNIEXPORT void JNICALL FN(masukanKedalaman)(JNIEnv* env, jobject, jobject rgba, jint w, jint h, jint s, jobject o) { masukan_kedalaman(ALAMAT(uint8_t, rgba), w, h, s, ALAMAT(float, o)); }

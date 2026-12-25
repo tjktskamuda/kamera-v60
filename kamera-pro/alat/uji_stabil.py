@@ -178,8 +178,11 @@ def uji_sisa():
 # Kehilangan yang tersisa saat dua lensa berjalan: satu gambar di antara dua yang datang
 JARANG = "1" * 30 + "21" * 8 + "1" * 20 + "221" * 6 + "1" * 30 + "2" * 10 + "1" * 60 + "212" * 8 + "1" * 60
 
-def uji_isian(nama, jeda=JEDA, batas=(1, 5)):
-    """Bingkai yang hilang diganti gambar tetangganya yang diputar menurut giroskop: arah pandangnya harus sama dengan rekaman lengkap."""
+def uji_isian(nama, jeda=JEDA, batas=(1, 5), geser=False):
+    """Bingkai yang hilang diganti gambar tetangganya yang diputar menurut giroskop: arah pandangnya harus sama dengan rekaman lengkap.
+    [geser] = isi gambarnya sedang disejajarkan dengan lensa lain, bolak-balik sejauh sepersepuluh tinggi gambar dalam 0,6 detik."""
+    S = np.zeros((400, 2), np.float32)
+    if geser: S[:, 1] = SY * .1 * (1 - np.cos(np.arange(400) * np.pi / 18)); S[:, 0] = S[:, 1] * -.3
     def jalan(hilang):
         t = np.arange(0, 14, .001); arah = Slerp(t, gerakan(nama, t)); a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 13.9, 1 / 400)
         w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
@@ -193,16 +196,19 @@ def uji_isian(nama, jeda=JEDA, batas=(1, 5)):
             lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, tampil, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
             if n not in ada: # tetangga di sisi satunya menjadi cadangan
                 lain = [j for j in ada if (j > n) != (dekat > n)]
-                if lain: lib.stabil_ganti(a, C.c_int64(n), C.c_double(.5 + min(lain, key=lambda j: abs(j - n)) / 30), P(np.array([SX, SY, SX, SY], np.float32)))
+                jauh = min(lain, key=lambda j: abs(j - n)) if lain else dekat
+                if lain: lib.stabil_ganti(a, C.c_int64(n), C.c_double(.5 + jauh / 30), P(np.array([SX, SY, SX, SY], np.float32)))
+                if geser: lib.stabil_geser(a, C.c_int64(n), *map(C.c_float, (*(S[dekat] - S[n]), *(S[jauh] - S[n]))), max(0, dekat - n))
             asal[-1] = (s, .5 + min(lain, key=lambda j: abs(j - n)) / 30) if n not in ada and lain else (s, s)
             if n >= 8:
                 assert lib.stabil_hitung(a, 1, C.c_int64(n - 8), 1, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
-                q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); d = arah(asal[n - 8][int(keluar[87])]).as_matrix() @ (q / np.linalg.norm(q))
+                q = keluar[:81].reshape(9, 3, 3)[4] @ np.array([0, 0, -1.]); q = q / -q[2]; saat = asal[n - 8][int(keluar[87])]
+                q[:2] -= S[round((saat - .5) * 30)]; d = arah(saat).as_matrix() @ (q / np.linalg.norm(q))
                 hasil[n - 8] = np.array([np.arctan2(d[0], d[1]), np.arcsin(d[2])]) * 540 / ax
         return np.array([hasil[k] for k in sorted(hasil)])[12:-12], len([n for n in range(330) if n not in ada])
     (penuh, _), (isi, banyak) = jalan(None), jalan(jeda)
     beda = np.linalg.norm(penuh - isi, axis=1)
-    print(f"{nama:9} {banyak} dari 330 bingkai diisi: selisih letak rata-rata {beda.mean():.2f}, paling jauh {beda.max():.2f} piksel")
+    print(f"{nama:9} {banyak} dari 330 bingkai diisi{' sambil disejajarkan' if geser else ''}: selisih letak rata-rata {beda.mean():.2f}, paling jauh {beda.max():.2f} piksel")
     langkah = np.linalg.norm(np.diff(penuh, axis=0), axis=1).max()
     print(f"{'':9} gerakan tercepat {langkah:.0f} piksel per bingkai")
     assert beda.mean() < batas[0] and beda.max() < batas[1], "gambar pengisi meleset"
@@ -315,6 +321,8 @@ for derajat in (10, 30, 60): uji_menoleh(derajat, 2)
 uji_menoleh(60, tunda=16)
 uji_isian("diam")
 uji_isian("jalan")
+uji_isian("diam", geser=True)
+uji_isian("jalan", geser=True)
 uji_isian("sapu")
 uji_isian("toleh", batas=(3, 80)) # HP menoleh 90 piksel per bingkai: kadang gambar terdekat tidak memuat bagian yang harus tampil
 uji_isian("toleh", JARANG, (1, 12))

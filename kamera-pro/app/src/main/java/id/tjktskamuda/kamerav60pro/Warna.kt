@@ -213,7 +213,12 @@ data class Letak(val x: Float, val y: Float, val skala: Float) {
  * [pasti] = letaknya benar-benar terbaca dari gambar, bukan dianggap pas karena adegannya polos. [galat] = seberapa berbeda koreksi yang
  * diminta bagian gelap dan bagian terang; kecil bila satu koreksi memang cukup untuk semuanya.
  */
-class HasilCocok(/** Null bila letaknya ketemu tetapi warnanya tidak bisa disamakan. */ val koreksi: Koreksi?, val letak: Letak, val pasti: Boolean, val galat: Float)
+class HasilCocok(/** Null bila letaknya ketemu tetapi warnanya tidak bisa disamakan. */ val koreksi: Koreksi?, val letak: Letak, val pasti: Boolean, val galat: Float,
+                 /** Seberapa banyak kemiripannya turun bila letaknya digeser sedikit ke arah mana pun; kecil berarti polanya tidak menentukan letak. */
+                 val tajam: Float = 0f) {
+    /** Satu ukuran saja sudah bisa dipercaya. */
+    val yakin get() = pasti && tajam >= 0.05f
+}
 
 object PencocokWarna {
     private const val L = Cuplikan.L
@@ -226,9 +231,11 @@ object PencocokWarna {
      */
     fun cocokkan(acuan: Cuplikan, baru: Cuplikan, dugaan: Letak? = null, ingat: Koreksi = Koreksi.NETRAL): HasilCocok? {
         val polos = acuan.ragam < 0.2f || baru.ragam < 0.2f
+        var tajam = 0f
         val letak = if (polos) Letak.PAS else {
             val (l, mirip) = cariLetak(acuan, baru, dugaan)
             if (mirip < 0.8f) return null
+            tajam = ketajaman(acuan, baru, l)
             l
         }
         val x3 = FloatArray(L * T * 3)
@@ -266,13 +273,13 @@ object PencocokWarna {
             terang[n] = MERAH * w[0] + HIJAU * w[1] + BIRU * w[2]
             n++
         }
-        if (n < 120) return if (polos) null else HasilCocok(null, letak, true, 1f)
+        if (n < 120) return if (polos) null else HasilCocok(null, letak, true, 1f, tajam)
         val t = tengah(terang, n)
         for (i in 0 until n) terang[i] = abs(terang[i] - t)
         val galat = tengah(terang, n)
         val hitam = if (nGelap < 40) null else FloatArray(6) { if (it < 3) tengah(gelapX[it], nGelap) else tengah(gelapY[it - 3], nGelap) }
         val (koreksi, sisa) = suaikan(x3, y3, n, ingat, hitam)
-        return if (sisa > 0.3f) (if (polos) null else HasilCocok(null, letak, true, galat)) else HasilCocok(koreksi.batasi(), letak, !polos, galat)
+        return if (sisa > 0.3f) (if (polos) null else HasilCocok(null, letak, true, galat, tajam)) else HasilCocok(koreksi.batasi(), letak, !polos, galat, tajam)
     }
 
     /** Lebih gelap daripada ini (linear, 36 dari 255 di layar) dianggap hitam. */
@@ -442,6 +449,11 @@ object PencocokWarna {
         val va = saa - sa * sa / n
         val vb = sbb - sb * sb / n
         return if (va <= 1e-4f || vb <= 1e-4f) 0f else (sab - sa * sb / n) / sqrt(va * vb)
+    }
+
+    private fun ketajaman(a: Cuplikan, b: Cuplikan, l: Letak): Float {
+        val m = mirip(a, b, l, 1)
+        return m - maxOf(maxOf(mirip(a, b, l.copy(x = l.x + 3f), 1), mirip(a, b, l.copy(x = l.x - 3f), 1)), maxOf(mirip(a, b, l.copy(y = l.y + 3f), 1), mirip(a, b, l.copy(y = l.y - 3f), 1)))
     }
 
     private fun cariLetak(a: Cuplikan, b: Cuplikan, dugaan: Letak?): Pair<Letak, Float> {
