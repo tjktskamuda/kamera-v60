@@ -71,7 +71,7 @@ class WarnaTest {
     @Test fun koreksiMenjagaHitamDanPutih() {
         assertEquals(0f, Koreksi.terapkan(0f, 2.2f), 1e-6f)
         assertEquals(1f, Koreksi.terapkan(1f, 2.2f), 1e-6f)
-        assertTrue(Koreksi(9f, 9f, 9f).batasi().terang < 3.4f)
+        assertTrue(Koreksi(30f, 30f, 30f).batasi().terang < 8.5f)
         val s = Koreksi(2f, 1.8f, 1.5f).sebagian(0f, 0f)
         dekat(s, Koreksi.NETRAL, 0.001f)
         dekat(Koreksi(2f, 1.8f, 1.5f).sebagian(1f, 1f), Koreksi(2f, 1.8f, 1.5f), 0.001f)
@@ -120,5 +120,13 @@ class WarnaTest {
         val pucat = Cuplikan(FloatArray(lama.rgb.size) { val c = sqrt(redup(adegan(4, Nada.SAMA)).rgb[it]); (c / Nada.TERBATAS.kali + Nada.TERBATAS.geser).let { v -> v * v } })
         assertTrue(g(Nada.TERBATAS.pada(pucat)) < 0.7f * g(pucat))
         val benar = redup(adegan(4, Nada.SAMA)); assertTrue(g(benar) < 0.7f * g(Nada.TERBATAS.pada(benar)))
+    }
+
+    /** Angka dari uji di V60 pada ruangan redup: lensa utama 145, telefoto 61, ultra-wide 59 dari 255. */
+    @Test fun lensaGelapDisamakanTerangnya() {
+        fun l(v: Float) = (v / 255f) * (v / 255f)
+        for (gelap in listOf(59f, 61f, 90f)) assertEquals(145f, kotlin.math.sqrt(Koreksi.terapkan(l(gelap), Koreksi.kasar(l(145f), l(gelap)).g)) * 255f, 6f)
+        assertEquals("sama terang, tidak diubah", 1f, Koreksi.kasar(0.2f, 0.2f).g, 0.001f)
+        assertTrue("yang hitam tidak dipaksa", Koreksi.kasar(0.3f, 0.0001f).g < 8.5f)
     }
 }

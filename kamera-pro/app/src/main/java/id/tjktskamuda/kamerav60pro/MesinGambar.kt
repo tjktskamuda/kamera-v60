@@ -58,6 +58,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var bolehPenuh = !lewatKecil
         /** Kameranya sudah terbuka dan tersusun sebelum diminta, lihat [lensaSiaga]. */
         var dariSiaga = false
+        /** Kameranya sudah mengirim gambar sejak sebelum diminta, jadi pajanannya sudah pas. */
+        var hangat = false
         /** Nada aliran kecilnya dibanding aliran penuhnya; null = belum diketahui. */
         var nada: Nada? = null
         /** Nada gambar yang sedang dipegang. */
@@ -133,7 +135,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             cocok = awal; koreksi = awal
             tiba = 0L; datang = 0L; bertumpuk = false; umurSejajar = 0f; sendiri = 0L; diminta = 0L; dilepas = false
             sejajar = Sejajar.PAS; bobot = 0f; terukur = false; penilai = null; tuju = null
-            menyatu = true; dariSiaga = true
+            menyatu = true; dariSiaga = true; hangat = false
         }
 
         /** Setengah luas pandang bingkai ini (tangen). */
@@ -364,6 +366,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         var gelap = 0
         /** Berapa kali lensa lama lebih terang; 0 = belum dibandingkan. */
         @Volatile var kali = 0f
+        @Volatile var kasar = Koreksi.NETRAL
         /** Saat [gambar] dipotret menurut jam sensor. */
         var waktu = 0L
     }
@@ -486,7 +489,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /** [m] belum terlihat dan masih jauh lebih gelap daripada lensa yang tampil. Ditunggu sampai 1,5 detik, barangkali pajanannya menyusul. */
-    private fun masihGelap(a: Acuan, m: Masukan) = m === calon && pudar == 0f && (a.kali > PenilaiTele.KALI || a.kali == 0f) &&
+    private fun masihGelap(a: Acuan, m: Masukan) = m === calon && !m.patokan && pudar == 0f && (a.kali > PenilaiTele.KALI || a.kali == 0f) &&
         SystemClock.elapsedRealtime() - m.sejak < if (a.kali == 0f) 900 else if (m.besar < 1f) 500 else 1500 // ultra-wide tidak punya pengganti
 
     private fun terimaCuplikan(a: Acuan, m: Masukan, adaLama: Boolean, koreksiLama: Koreksi, letak: Letak?, bagianX: Float, bagianY: Float, gerakHp: Pair<Float, Float>) {
@@ -497,6 +500,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             a.gambar?.let { lama ->
                 val baru = Cuplikan.dari(isiBaru)
                 a.kali = lama.rata / maxOf(1e-4f, baru.rata)
+                a.kasar = Koreksi.kasar(lama.rata, baru.rata)
                 val biasa = PencocokWarna.cocokkan(lama, baru, letak)
                 val sempit = if (tebak) PencocokWarna.cocokkan(lama, Nada.TERBATAS.pada(baru), letak) else null
                 if (biasa == null && sempit == null || !tebak) biasa
@@ -510,7 +514,13 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             a.gelap = if (a.kali > PenilaiTele.KALI && m === calon && pudar == 0f && pajananSiap && SystemClock.elapsedRealtime() - m.sejak > 350) a.gelap + 1 else 0
             if (a.gelap == 2) { buku.tulis("L${m.lensa} ${"%.1f".format(java.util.Locale.ROOT, a.kali)} kali lebih gelap"); terlaluGelap?.invoke(m.lensa, a.kali) }
             // Gambar yang nyaris hitam tidak bisa dicocokkan; jangan menyerah sebelum diputuskan apakah lensanya jadi dipakai
-            if (r == null) { if (!masihGelap(a, m)) a.gagal++; a.letak = null; a.lalu = null; return@hitung }
+            if (r == null) {
+                if (!masihGelap(a, m)) a.gagal++
+                a.letak = null; a.lalu = null
+                // Bagian hitam yang sudah hilang tidak bisa dicocokkan, tetapi lensanya jangan tampil gelap begitu saja
+                if (a.berhasil == 0 && m === calon && pudar == 0f && !m.patokan && !m.awal.berarti) { m.cocok = a.kasar; m.koreksi = a.kasar }
+                return@hitung
+            }
             a.gagal = 0
             a.berhasil++
             a.tenang = a.lalu?.selisih(r.koreksi)?.let { it < 0.05f } == true
@@ -733,7 +743,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     }
 
     /** Lensa siaga dengan permukaan [s] dipakai lagi. False bila permukaannya sudah tidak ada. */
-    fun bangunkan(s: Surface, tahan: Int): Boolean {
+    fun bangunkan(s: Surface, tahan: Int, hangat: Boolean): Boolean {
         var bisa = false
         tunggu {
             bersiapGanti(true, tahan)
@@ -742,7 +752,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             m.penampung?.lupakan()
             m.intip?.lupakan()
             buangSisa(m)
-            buku.tulis("bangunkan lensa ${m.lensa}")
+            m.hangat = hangat
+            buku.tulis("bangunkan lensa ${m.lensa}${if (hangat) ", sudah menyala" else ""}")
             mulaiTunggu(m)
             bisa = true
         }
@@ -873,7 +884,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         private set
     private var fpsHitung = 0 // 0 = tidak sedang menghitung
     private var hitungan = 0
-    private var hilang = 0
+    @Volatile private var hilang = 0
+    val hilangKini get() = hilang
     private var diisi = 0
     /** Yang hilang dalam tiga detik pertama rekaman. */
     private var hilangMula = 0
@@ -919,26 +931,6 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Hitung bingkai yang datang tanpa merekam. */
     fun mulaiHitung(fps: Int) = tunggu { aturHitungan(fps) }
     fun selesaiHitung(): HasilRekam? { var r: HasilRekam? = null; tunggu { r = rangkumHitungan(); fpsHitung = 0 }; return r }
-
-    /** Potret kecil dari [banyak] gambar kamera berikutnya, untuk uji bayangan. Null bila gambarnya tidak datang. */
-    fun potretkan(banyak: Int, fps: Int): List<Potret>? {
-        val siap = CountDownLatch(1)
-        val p = Pemotret(banyak, fps) { siap.countDown() }
-        h.post { pemotret = p }
-        val lengkap = siap.await(banyak * 1000L / fps + 3000, TimeUnit.MILLISECONDS)
-        h.post { if (pemotret === p) pemotret = null }
-        return p.isi.takeIf { lengkap }
-    }
-    private class Pemotret(val banyak: Int, val fps: Int, val selesai: () -> Unit) { val isi = ArrayList<Potret>(); var mula = 0L }
-    private var pemotret: Pemotret? = null
-    private var petakAsli: PetakAsli? = null
-
-    private fun potret(p: Pemotret, m: Masukan) {
-        if (p.mula == 0L) p.mula = m.stempel
-        val petak = petakAsli ?: PetakAsli().also { petakAsli = it }
-        p.isi += Potret(Math.round((m.stempel - p.mula) * p.fps / 1e9).toInt(), petak.baca(m.tekstur))
-        if (p.isi.size >= p.banyak) { pemotret = null; p.selesai() }
-    }
 
     private fun catatHilang(m: Masukan) {
         val fps = fpsHitung
@@ -1021,7 +1013,6 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         rincian.ukur("samakan") { samakan(m) }
         bingkaiMasuk++
         val memandu = m === pemandu()
-        if (memandu) pemotret?.let { potret(it, m) }
         if (memandu) { kameraLalu = SystemClock.elapsedRealtime(); catatHilang(m) }
         beku?.let {
             // Kamera berikutnya baru ditampilkan setelah terangnya pas
@@ -1088,10 +1079,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Selama yang datang baru gambar kecil, bebannya ringan dan boleh lebih sabar.
             val sabar = if (b.lewatKecil) 900 else if (stabil != null || perekam != null) 700 else if (a.masihJalan) 1400 else 900
             // Lensa utama adalah patokan warnanya. Yang dibangunkan dari siaga tidak perlu menunggu perbandingan, supaya 3x ke 1x segera menyahut
-            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > 250
+            val pulang = b.patokan && b.dariSiaga && pajananSiap && umur > if (b.hangat) 50 else 250
             // Letak yang diingat terbantah: tunggu ukuran kedua sebentar, lalu tampil tanpa disejajarkan dan tanpa lebur
             val letak = b.terukur || penilai(a, b).letak != null
-            val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > 500
+            val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > if (b.hangat) 300 else 500
             val warnaSiap = acuan?.let {
                 it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && letakSiap && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f } != true) || it.gagal >= 3
             } ?: true
@@ -1107,12 +1098,12 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (pudar > 0f) batas = maxOf(batas, sasaran)
             if (siap && ruangSiap && tampil >= tersempit(b) * 0.997f) {
                 // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama
-                if (pudar == 0f) lamaLebur = if (letak && lajuHp(b) < 0.02f) LEBUR else LEBUR_SINGKAT
+                if (pudar == 0f) lamaLebur = if (!letak || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang) LEBUR_PULANG else LEBUR
                 pudar += dt / lamaLebur
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
-                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR) "" else ", tanpa lebur"}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
+                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}${if (lamaLebur == LEBUR_SINGKAT) ", tanpa lebur" else ""}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta"); tergantikan?.invoke() }
             }
             if (pudar >= 1f) {
                 if (a === akanSiaga) parkir(a) else if (a.bertumpuk) pensiunkan(a) else hapus(a)
@@ -1914,6 +1905,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         const val LEBUR = 0.14f
         /** Praktis langsung berganti, tanpa gambar ganda. */
         const val LEBUR_SINGKAT = 0.03f
+        /** Kembali ke lensa utama: selama lebur zoomnya belum bisa melebar, jadi secukupnya saja. */
+        const val LEBUR_PULANG = 0.07f
         const val CONTOH_L = 132
         const val CONTOH_T = 176
         /** Bagian gambar lensa yang dipakai untuk mengukur sisa goyangan. */

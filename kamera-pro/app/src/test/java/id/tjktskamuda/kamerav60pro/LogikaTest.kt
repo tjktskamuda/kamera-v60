@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.ln
-import kotlin.math.roundToInt
 
 class LogikaTest {
     private val semua = setOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE)
@@ -733,47 +732,11 @@ class LogikaTest {
         }
     }
 
-    /** Kamera buatan: isi yang diam, terang yang berubah pelan, garis kedip lampu, bintik baru tiap gambar, lalu dicampur dengan gambar sebelumnya. */
-    private fun kameraBuatan(campur: Float, bintik: Float, hilang: Set<Int> = emptySet(), geser: Float = 0f): List<Potret> {
-        val r = java.util.Random(7); val n = Campuran.PETAK * Campuran.PETAK * Campuran.BANYAK
-        val isi = FloatArray(n) { 60f + 20f * kotlin.math.sin(it * 0.9f + 3f * (it / 64)) }
-        var lama: FloatArray? = null
-        return (0 until 30).mapNotNull { t ->
-            val baru = FloatArray(n) { isi[(it + (t * geser).toInt()) % n] + bintik * r.nextGaussian().toFloat() + t * 0.2f + 3f * kotlin.math.sin((it / 64) * 0.3f + t * 2.1f) }
-            val hasil = lama?.let { l -> FloatArray(n) { campur * l[it] + (1 - campur) * baru[it] } } ?: baru
-            lama = hasil
-            if (t in hilang) null else Potret(t, ByteArray(n) { hasil[it].toInt().coerceIn(0, 255).toByte() })
-        }
-    }
-
-    @Test fun campuranGambarLamaTerukur() {
-        for (b in listOf(1.5f, 4f, 9f)) {
-            val bersih = nilaiCampuran(kameraBuatan(0f, b))!!
-            assertEquals("tanpa campuran, bintik $b", 1f, bersih.sisa, 0.08f); assertTrue(bersih.bersih); assertEquals(b, bersih.bintik, b * 0.15f + 0.15f)
-        }
-        for (c in listOf(0.4f, 0.6f, 0.85f)) {
-            val k = nilaiCampuran(kameraBuatan(c, 5f, setOf(4, 5, 17)))!!
-            assertEquals("campuran $c", 1f - c, k.sisa, 0.12f); assertFalse(k.bersih)
-        }
-        assertNull("tanpa bintik tidak bisa dinilai", nilaiCampuran(kameraBuatan(0f, 0f, geser = 0f).map { p -> Potret(p.ke, ByteArray(p.terang.size) { 90 }) }))
-        assertNull(nilaiCampuran(emptyList()))
-    }
-
-    @Test fun ranaCepatTanpaCampuran() {
-        fun c(ev: Float, sisa: Float, terang: Float, ms: Int = 9) = CobaEv(ev, sisa, terang, ms * 1_000_000L)
-        assertNull(evCepat(107f, emptyList()))
-        assertNull("semuanya mencampur", evCepat(107f, listOf(c(0f, 0.53f, 38f), c(1f, 0.6f, 70f), c(2f, 0.7f, 120f))))
-        assertEquals("di antara dua yang bersih, seterang acuan", 1.7f, evCepat(107f, listOf(c(0f, 0.53f, 38f), c(1f, 0.9f, 66f), c(2f, 1f, 130f)))!!, 0.1f)
-        assertEquals("yang mencampur tidak ikut dihitung", 2f, evCepat(107f, listOf(c(1f, 0.6f, 100f), c(2f, 1f, 140f)))!!, 0f)
-        assertNull("terlalu terang", evCepat(107f, listOf(c(1f, 0.6f, 100f), c(2f, 1f, 200f))))
-        assertNull("rananya ikut memanjang", evCepat(107f, listOf(c(1f, 1f, 100f, 30))))
-    }
-
     @Test fun tambahanPajananHanyaDiTempatRedup() {
-        assertEquals(0f, evRedup(2f, 2f), 0f); assertEquals(0f, evRedup(4.5f, 2f), 0f); assertEquals(2f, evRedup(6f, 2f), 0f); assertEquals(2f, evRedup(9f, 2f), 0f)
+        assertEquals(0f, evTele(2f), 0f); assertEquals(0f, evTele(4.5f), 0f); assertEquals(1.5f, evTele(6f), 0f); assertEquals(1.5f, evTele(9f), 0f)
         // Pajanan yang dinaikkan sedikit salah dibaca sebagai adegan yang lebih gelap; itu tidak boleh membuatnya naik sendiri
-        for (adegan in listOf(4.8f, 5.2f, 5.6f, 6.5f)) { var ev = 0f; repeat(60) { ev += (evRedup(adegan + 0.15f * ev, 2f) - ev).coerceIn(-0.34f, 0.34f) }
-            val lalu = ev; repeat(20) { ev += (evRedup(adegan + 0.15f * ev, 2f) - ev).coerceIn(-0.34f, 0.34f) }; assertEquals("tenang pada $adegan", lalu, ev, 0.02f) }
+        for (adegan in listOf(4.8f, 5.2f, 5.6f, 6.5f)) { var ev = 0f; repeat(60) { ev += (evTele(adegan + 0.15f * ev) - ev).coerceIn(-0.34f, 0.34f) }
+            val lalu = ev; repeat(20) { ev += (evTele(adegan + 0.15f * ev) - ev).coerceIn(-0.34f, 0.34f) }; assertEquals("tenang pada $adegan", lalu, ev, 0.02f) }
     }
 
     /** Letak 1x ke 0,6x di V60 diukur pada benda sedekat 20 cm, lalu dipakai untuk tembok: gambarnya dobel dan melompat 6%. */
@@ -787,26 +750,6 @@ class LogikaTest {
         b.terima(dekat); assertTrue("satu ukuran keliru sesudahnya diabaikan", b.letak!!.jarak(jauh) < 0.003f)
         val g = PenilaiLetak(jauh); g.terima(Sejajar(0.012f, 0.004f, 1f)); assertEquals("tangan yang bergerak bukan bantahan", jauh, g.letak); assertFalse(g.terukur)
         val c = PenilaiLetak(null); c.terima(jauh); assertNull(c.letak); c.terima(Sejajar(0.2f, 0f, 1f)); c.terima(jauh); assertTrue(c.terukur)
-    }
-
-    /** Gambar yang bergeser pelan (fokus, suhu, meja yang bergetar) bukan campuran. */
-    @Test fun geseranPelanBukanCampuran() {
-        val r = java.util.Random(3); val n = Campuran.PETAK * Campuran.PETAK * Campuran.BANYAK
-        val pola = FloatArray(n) { r.nextGaussian().toFloat() }
-        fun seri(c: Float, laju: Float): Campuran {
-            var lalu = FloatArray(n) { r.nextGaussian().toFloat() * 3f }
-            return nilaiCampuran(List(36) { k ->
-                lalu = FloatArray(n) { c * lalu[it] + Math.sqrt(1.0 - c * c).toFloat() * r.nextGaussian().toFloat() * 3f }
-                val jalan = laju * k
-                Potret(k, ByteArray(n) { (120f + lalu[it] + pola[it] * jalan).coerceIn(0f, 255f).roundToInt().toByte() })
-            })!!
-        }
-        for (laju in listOf(0f, 0.2f, 0.45f)) {
-            assertTrue("bersih walau bergeser $laju: ${seri(0f, laju)}", seri(0f, laju).bersih)
-            val c = seri(0.6f, laju); assertEquals("campuran tetap terlihat, geser $laju: $c", 0.4f, c.sisa, 0.1f)
-        }
-        val k = seri(0.6f, 0.2f)
-        assertTrue(k.toString(), "(1:" in k.toString())
     }
 
     /**
@@ -839,14 +782,13 @@ class LogikaTest {
     }
 
     @Test fun telefotoYangTerlaluGelapTidakDipakai() {
-        val p = PenilaiTele().also { it.ulang(6.2f) }; var jam = 0L
+        val p = PenilaiTele(); var jam = 0L
         fun lama(gelap: Float, ms: Int): Int { var n = 0; repeat(ms / 500) { jam += 500; if (p.terima(jam, gelap)) n++ }; return n }
-        lama(5.5f, 5000); assertFalse("batas awalnya longgar", p.redup)
+        lama(9f, 5000); assertFalse("telefoto selalu dicoba dulu, segelap apa pun", p.redup)
         p.tolak(5.5f); assertTrue(p.redup)
         assertEquals("cahayanya sama, jadi tetap", 0, lama(5.5f, 20000)); assertEquals(0, lama(4.9f, 20000)); assertTrue(p.redup)
         assertEquals(0, lama(4.4f, 1500)); assertEquals("sudah terang", 1, lama(4.4f, 4000)); assertFalse(p.redup)
         lama(5.0f, 5000); assertFalse(p.redup); assertEquals("gelap lagi, tidak perlu dicoba dulu", 1, lama(5.5f, 2000)); assertTrue(p.redup)
-        p.ulang(6.0f); lama(5.9f, 3000); assertFalse(p.redup); lama(6.5f, 2000); assertTrue(p.redup)
-        assertTrue("video lebih cepat memakai lensa utama daripada foto", PenilaiTele.VIDEO < PenilaiTele.FOTO)
+        p.ulang(); lama(9f, 5000); assertFalse(p.redup)
     }
 }

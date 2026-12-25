@@ -211,38 +211,6 @@ class PetaWarna {
     }
 }
 
-private const val POTRET = """#version 300 es
-#extension GL_OES_EGL_image_external_essl3 : require
-precision highp float; precision highp int;
-in vec2 vP; out vec4 o; uniform samplerExternalOES uGambar;
-void main(){
-  ivec2 p = ivec2(gl_FragCoord.xy), k = p/${Campuran.PETAK}; vec2 u = vec2(textureSize(uGambar, 0));
-  o = vec4(vec3(texture(uGambar, (floor(u*(0.3 + 0.35*vec2(k))) + vec2(p - k*${Campuran.PETAK}) + 0.5)/u).g), 1.0); // titik asli, tidak dihaluskan
-}"""
-
-/** Membaca empat petak kecil gambar kamera apa adanya, untuk [nilaiCampuran]. Menunggu GPU, jadi hanya untuk uji. */
-class PetakAsli {
-    private val sisi = Campuran.PETAK * 2
-    private val program = Program(POTRET, VERTEX_PETA)
-    private val kanvas = Kanvas(sisi, sisi)
-    private val isi = java.nio.ByteBuffer.allocateDirect(sisi * sisi * 4)
-
-    fun baca(tekstur: Int): ByteArray {
-        kanvas.pasang()
-        program.mulai(sisi, sisi, Arah.LAYAR)
-        program.tekstur(0, tekstur, "uGambar", GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
-        program.lukis()
-        isi.clear()
-        GLES30.glReadPixels(0, 0, sisi, sisi, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, isi)
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        val n = Campuran.PETAK
-        return ByteArray(n * n * Campuran.BANYAK) { i ->
-            val k = i / (n * n); val y = i / n % n + k / 2 * n; val x = i % n + k % 2 * n
-            isi.get((y * sisi + x) * 4 + 1)
-        }
-    }
-}
-
 /** Bintik pada satu gambar: besarnya, [PetaWarna]-nya, dan cara menghaluskannya. */
 class Redaman(val derau: Float, val peta: Int, val jauh: Float, val ketuk: Int)
 

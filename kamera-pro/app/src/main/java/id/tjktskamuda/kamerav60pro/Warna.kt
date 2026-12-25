@@ -40,7 +40,8 @@ data class Koreksi(val r: Float, val g: Float, val b: Float) {
     /** Jangan percaya hasil yang tidak masuk akal. */
     fun batasi(): Koreksi {
         val t = ln(terang)
-        val terangAman = t.coerceIn(-1.2f, 1.2f)
+        // Di tempat redup ultra-wide dan telefoto V60 lima sampai enam kali lebih gelap (linear) daripada lensa utama
+        val terangAman = t.coerceIn(-2.1f, 2.1f)
         fun satu(v: Float) = exp(terangAman + (ln(v) - t).coerceIn(-0.5f, 0.5f))
         return Koreksi(satu(r), satu(g), satu(b))
     }
@@ -56,6 +57,13 @@ data class Koreksi(val r: Float, val g: Float, val b: Float) {
         }
 
         fun terapkan(x: Float, g: Float) = g * x / (1f + (g - 1f) * x)
+
+        /** Hanya menyamakan terang rata-ratanya (linear), untuk gambar yang terlalu berbeda untuk dicocokkan titik demi titik. */
+        fun kasar(acuan: Float, baru: Float): Koreksi {
+            fun peluang(v: Float) = v.coerceIn(0.002f, 0.95f).let { it / (1f - it) }
+            val g = peluang(acuan) / peluang(baru)
+            return Koreksi(g, g, g).batasi()
+        }
     }
 }
 
@@ -278,8 +286,11 @@ fun kegelapan(iso: Int, rana: Long): Float = ln(maxOf(1, iso) * maxOf(1000L, ran
 /** Jalur rekam di V60 mengejar gambar yang lebih gelap daripada jalur pratinjau pada adegan yang sama (0,7 sampai 0,8 EV pada dua uji). */
 const val EV_JALUR = 0.8f
 
-/** Tambahan pajanan di tempat redup, dari 0 pada adegan terang sampai [penuh]. [gelap] menurut jalur pratinjau lensa utama. */
-fun evRedup(gelap: Float, penuh: Float): Float = penuh * halus((gelap - 4.5f) / 1.5f)
+/**
+ * Pajanan yang ditambahkan ke telefoto di tempat redup. Pada adegan yang sama telefoto V60 mengejar gambar yang jauh lebih gelap daripada
+ * lensa utama (61 terhadap 145 dari 255), dan bagian hitamnya hilang sebelum sempat disamakan. [gelap] menurut jalur pratinjau lensa utama.
+ */
+fun evTele(gelap: Float): Float = 1.5f * halus((gelap - 4.5f) / 1.5f)
 
 /** Cahaya siang dan malam butuh koreksi berbeda, jadi catatannya dipisah per 2 EV. */
 fun kotakCahaya(gelap: Float): Int = floor(gelap / 2f).toInt()

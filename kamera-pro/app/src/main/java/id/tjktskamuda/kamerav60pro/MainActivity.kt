@@ -321,7 +321,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val d = daftar ?: return
         if (!tampil) return
         zoom = zoom.coerceIn(batasZoom(depan, d.tersedia(), video))
-        if (penilaiUntuk != video) { penilaiUntuk = video; penilaiTele.ulang(if (video) PenilaiTele.VIDEO else PenilaiTele.FOTO) }
+        if (penilaiUntuk != video) { penilaiUntuk = video; penilaiTele.ulang() }
         peran = if (depan) Peran.DEPAN else peranUntukZoom(zoom, peran, if (penilaiTele.redup && ujian == null) d.tersedia() - Peran.TELE else d.tersedia())
         val l = lensaKini()
         if (l == null) { beriPesan("Kamera ini tidak tersedia."); return }
@@ -342,8 +342,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             lajuLambat = false
         }
         mesin.modeSinema = sinema
-        kamera.evCepat = evCepat
-        kamera.evOtomatis = ujian == null
         // Semua lensa memakai bentuk yang sama supaya luas gambar tidak melompat saat lensa berganti
         mesin.stabil = if (v == null || st == Stabil.MATI) null else {
             val hasil = rekaman ?: videoHasil(l, v)
@@ -393,19 +391,11 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     }
 
     /**
-     * Jalur kamera untuk lensa ini. Jalur rekam meninggalkan bayangan di tempat redup, kecuali uji bayangan menemukan pajanan yang bersih
-     * ([evCepat]). Tanpa itu dipakai jalur pratinjau, tetapi hanya sampai 1080p 30: pada 4K jalur itu kadang melewatkan gambar.
-     * Kalau telefoto memakai jalur lain, pajanannya jauh lebih pendek daripada lensa utama dan 3x menjadi nyaris hitam.
+     * Jalur kamera untuk lensa ini, lihat [CaraRedam]. Semua lensa memakai jalur yang sama, karena jalurnya juga menentukan pajanan dan
+     * rona gelapnya. Pada 4K jalur pratinjau kadang melewatkan gambar.
      */
-    private fun redamUntuk(l: Lensa, v: PilihanVideo): CaraRedam {
-        ujian?.cara?.let { return it }
-        if (l.id in redamDitolak) return CaraRedam.LAMA
-        if (l.peran == Peran.ULTRA || v.lebar > 1920 || v.fps > 30 || (evCepat > 0f && !l.depan)) return CaraRedam.BAKU
-        return jalurRedam
-    }
-    /** Hasil uji bayangan. */
-    private val evCepat get() = simpanan.getFloat("ev_cepat", 0f)
-    private val jalurRedam get() = CaraRedam.baca(simpanan.getString("jalur_redam", null))?.takeIf { it.pratinjau } ?: CaraRedam.PRATINJAU
+    private fun redamUntuk(l: Lensa, v: PilihanVideo) =
+        if (l.id in redamDitolak) CaraRedam.LAMA else if (v.lebar > 1920 || v.fps > 30) CaraRedam.BAKU else CaraRedam.PRATINJAU
     /** Lensa yang menolak susunan ini sejak aplikasi dibuka. Alasannya bisa hal lain, jadi tidak diingat selamanya. */
     private val redamDitolak = HashSet<String>()
 
@@ -851,7 +841,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                     // Gambarnya dialirkan dulu, baru perekamnya dimulai: yang terlalu dini dibuang Android. Kalau sebaliknya, suara sudah
                     // berjalan sebelum gambar pertama datang, dan awal videonya tampak membeku.
                     mesin.pasangPerekam(r.permukaan, p.lebar, p.tinggi, p.fps, balikDepan)
-                    mesin.buku.tulis("${kamera.keadaanRedam}, ${kamera.keadaanSiaga}, 3x dari ${if (penilaiTele.redup) "lensa utama" else "telefoto"} (gelap ${"%.1f".format(java.util.Locale.ROOT, gelapUtama)}, batas ${"%.1f".format(java.util.Locale.ROOT, penilaiTele.batas)})")
+                    mesin.buku.tulis("${kamera.keadaanRedam}, ${kamera.keadaanSiaga}, 3x dari ${if (penilaiTele.redup) "lensa utama" else "telefoto"}, gelap ${"%.1f".format(java.util.Locale.ROOT, gelapUtama)}")
                     try { r.mulai() } catch (e: Exception) { mesin.lepasPerekam(); throw e }
                     return r
                 }
@@ -1953,18 +1943,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
                 setOnClickListener { mulaiUji() }
             })
         } }
-        if (video && gerak.ada) isi.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
-            addView(teks(16f, Warna.AMBER, false).apply { text = "Uji bayangan di tempat redup" })
-            addView(teks(13f, Warna.REDUP, false).apply {
-                text = "Sekitar satu menit. Aplikasi mencari cara supaya kamera tidak mencampur gambar lama, penyebab benda tampak ganda saat HP bergerak." +
-                    (if (evCepat > 0f) " Sekarang lensa 1× memotret 1/100 detik di tempat redup." else if (simpanan.contains("jalur_redam")) " Sekarang lensa 1× memakai ${jalurRedam.label}." else " Belum pernah dijalankan.")
-                setLineSpacing(0f, 1.2f); setPadding(0, dp(4), 0, 0)
-            })
-            contentDescription = "Uji bayangan"
-            setOnClickListener { petunjukBayangan() }
-        })
         isi.addView(teks(14f, Warna.REDUP).apply { text = "Lensa"; setPadding(0, dp(18), 0, dp(6)) })
         for (p in listOf(Peran.ULTRA, Peran.UTAMA, Peran.TELE, Peran.DEPAN)) {
             val l = daftar?.ambil(p)
@@ -2001,7 +1979,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private fun catatanRekaman() = "Kamera V60 Pro ${packageManager.getPackageInfo(packageName, 0).versionName}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (hevc) "H.265" else "H.264"}\n" +
         (daftar?.semua?.joinToString("") { "L${it.id} ${it.peran.label}×: ${it.catatanPajanan}, ${it.catatanDerau}, fps ${it.rentangFps.joinToString(" ") { r -> "${r.lower}-${r.upper}" }}\n" } ?: "") +
         kamera.bawaan.toSortedMap().map { (id, b) -> "L$id bawaan: $b; dilaporkan ${kamera.laporan[id]}\n" }.joinToString("") + "Sakelar dikenal: ${kamera.sakelarDikenal.joinToString(", ").ifEmpty { "tidak ada" }}\n" +
-        (simpanan.getString("uji_bayangan", null)?.let { "$it\n" } ?: "Uji bayangan belum pernah dijalankan.\n") +
         (mesin.hasilRekam?.let { "${it.bingkai} gambar, ${it.hilang} hilang, ${it.rinci}, kamera gagal ${kamera.gagalTangkap}+${kamera.gambarHilang}\n" } ?: "") + mesin.buku.isi() + "\n\nKecepatan menyahut\n" + sahutan.isi()
 
     private fun isiLembar(isi: View) {
@@ -2021,8 +1998,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
     private class Ujian(val lensa: Lensa, val ukuran: PilihanVideo) {
         @Volatile var resep: Resep? = null
         @Volatile var permukaan: Surface? = null
-        /** Hanya pada uji bayangan. */
-        @Volatile var cara: CaraRedam? = null
         @Volatile var ditolak: String? = null
         @Volatile var batal = false
     }
@@ -2156,162 +2131,6 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         } finally {
             if (p != null) { mesin.lepasPerekam(); p.batal() }
         }
-    }
-
-    // ---- Uji bayangan ----
-
-    private fun lembarUji(judul: String, isian: String, kecil: String?, vararg tombol: Pair<String, () -> Unit>) {
-        val isi = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(20) + sisiBawah) }
-        isi.addView(teks(20f).apply { text = judul })
-        isi.addView(teks(15f, Warna.PUTIH, false).apply { text = isian; setLineSpacing(0f, 1.25f); setPadding(0, dp(12), 0, dp(16)) })
-        tombol.forEach { (nama, aksi) -> isi.addView(tombolLembar(nama, aksi), lp(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) }) }
-        kecil?.let { k -> isi.addView(teks(12f, Warna.REDUP, false).apply { text = k; setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, dp(6)) }) }
-        isiLembar(isi)
-    }
-
-    private fun petunjukBayangan() = lembarUji("Uji bayangan di tempat redup",
-        "1. Pilih ruangan yang redup, dan jangan arahkan ke lampu atau jendela.\n2. Tekan Mulai.\n3. Letakkan HP di meja dengan layar menghadap ke bawah, sehingga kamera belakang melihat langit-langit.\n4. Jangan disentuh sampai HP bergetar, sekitar satu menit.",
-        null, "Mulai" to { mulaiBayangan() }, "Batal" to { lembar.visibility = View.GONE })
-
-    /** Hasil satu cara pada satu lensa. [ev] = pajanan yang ditambahkan. */
-    private class HasilBayangan(val lensa: Lensa, val cara: CaraRedam, val nilai: Campuran?, val iso: Int, val rana: Long, val terang: Float, val catatan: String, val ev: Int = 0)
-
-    /**
-     * Mencari pajanan yang tidak dicampur kamera. Yang diukur hanya bintik saat HP diam, jadi hasil "bersih" bisa dipercaya, tetapi
-     * hasil "mencampur" tidak menunjukkan cara mana yang bayangannya lebih sedikit saat bergerak. Karena itu jalurnya hanya diganti bila
-     * ada yang bersih; selain itu tetap memakai jalur pratinjau.
-     */
-    private fun mulaiBayangan() {
-        val d = daftar ?: return
-        val utama = d.ambil(Peran.UTAMA) ?: return
-        val v = cocokkanVideo(utama.video, pilihanVideo)
-        if (v == null || !video || merekam || rana.sibuk || ujian != null) return
-        val semula = listOf(stabil, peran, zoom, depan)
-        val evSemula = setelan.ev
-        lepasFokus()
-        bukaPanel(Panel.TIDAK_ADA)
-        rana.sibuk = true
-        setelan = setelan.copy(ev = 0)
-        var u = Ujian(utama, v)
-        ujian = u
-        mesin.isiHilang = false
-        lembarUji("Uji bayangan", "Letakkan HP di meja sekarang, layar menghadap ke bawah.", "Layar akan berkedip setiap berganti cara. Tidak ada yang direkam.", "Batal" to { ujian?.batal = true })
-        kerjaRekam.execute {
-            samakanSiaga(null)
-            val hasil = ArrayList<HasilBayangan>()
-            var langkah = 0
-            fun ukur(c: CaraRedam): HasilBayangan {
-                langkah++
-                diUi { if (ujian != null) lembarUji("Uji bayangan", "Lensa ${u.lensa.peran.label}×, langkah $langkah", "Jangan sentuh HP sampai bergetar.", "Batal" to { ujian?.batal = true }) }
-                val h = try { ujiBayangan(u, c) } catch (e: Exception) { Log.w("KameraPro", "Uji bayangan $c", e); HasilBayangan(u.lensa, c, null, 0, 0, 0f, "gagal, ${e.message}") }
-                hasil += h
-                return h
-            }
-            fun ukurEv(h: HasilBayangan, vararg ev: Int) = try { hasil += ujiEv(u, h, ev) } catch (e: Exception) { Log.w("KameraPro", "Uji pajanan", e) }
-            fun pindah(l: Lensa) = diUiTunggu { u = Ujian(l, v).also { it.batal = u.batal; ujian = it }; depan = false; peran = l.peran; zoom = l.peran.dasar }
-
-            tungguUji(u, 5000)
-            pindah(utama)
-            val acuan = ukur(CaraRedam.PRATINJAU)
-            val pesan = if (acuan.nilai == null) "Lensa 1× tidak bisa dinilai${if ("bergerak" in acuan.catatan) " karena HP bergerak" else ""}. Ulangi sekali lagi."
-                // Di tempat terang bintiknya terlalu sedikit, dan kameranya memang tidak mencampur
-                else if (acuan.iso < 1000) "Ruangannya terlalu terang (ISO ${acuan.iso}). Redupkan dulu, lalu ulangi." else null
-            var ev: Float? = null
-            var jalur = CaraRedam.PRATINJAU
-            if (pesan == null && !u.batal) {
-                val rekam = ukur(CaraRedam.BAKU)
-                if (rekam.nilai != null) ukurEv(rekam, 1, 2, 3)
-                ev = evCepat(acuan.terang, hasil.filter { it.cara == CaraRedam.BAKU }.mapNotNull { h -> h.nilai?.let { CobaEv(h.ev.toFloat(), it.sisa, h.terang, h.rana) } })
-                if (ev == null && acuan.nilai?.bersih != true) for (c in listOf(CaraRedam.PRATINJAU_SEMUA, CaraRedam.PRATINJAU_SATU))
-                    if (!u.batal && ukur(c).nilai?.bersih == true) { jalur = c; break }
-                // Lensa lain hanya dicatat: seberapa terang gambarnya dengan pajanan yang ditambahkan aplikasi
-                for (p in listOf(Peran.TELE, Peran.ULTRA)) d.ambil(p)?.let { l ->
-                    if (u.batal) return@let
-                    pindah(l)
-                    val h = ukur(if (p == Peran.ULTRA || ev != null) CaraRedam.BAKU else jalur)
-                    if (h.nilai != null) ukurEv(h, 2)
-                }
-            }
-            val batal = u.batal
-            diUi {
-                ujian = null
-                mesin.beban = Beban.REKAM
-                mesin.isiHilang = true
-                rana.sibuk = false
-                stabil = semula[0] as Stabil; peran = semula[1] as Peran; zoom = semula[2] as Float; depan = semula[3] as Boolean
-                setelan = setelan.copy(fokus = null, iso = null, rana = null, ev = evSemula)
-                konfig = null
-                if (batal) { lembar.visibility = View.GONE; if (tampil) { terapkan(); beriPesan("Uji dibatalkan.") } }
-                else selesaiBayangan(hasil, pesan, ev, jalur)
-            }
-        }
-    }
-
-    private fun HasilBayangan.baris() = "${lensa.peran.label}× ${cara.label}${if (ev > 0) " EV +$ev" else ""}: ${nilai ?: "tidak terukur"}, ISO $iso, ${rana / 1_000_000} ms$catatan"
-
-    /** Susunan yang sama dengan [h], tetapi pajanannya dinaikkan. */
-    private fun ujiEv(u: Ujian, h: HasilBayangan, daftarEv: IntArray): List<HasilBayangan> {
-        val l = u.lensa; val awal = setelan
-        val satu = l.langkahEv.takeIf { it > 0f }?.let { (1f / it).roundToInt() } ?: return emptyList()
-        return daftarEv.filter { it * satu <= l.rentangEv.upper }.mapNotNull { ev ->
-            if (u.batal) return@mapNotNull null
-            diUiTunggu { setelan = awal.copy(ev = ev * satu); terapkan() }
-            tungguUji(u, 1500)
-            val p = mesin.potretkan(24, kamera.susunanAktif?.video?.fps ?: 30) ?: return@mapNotNull null
-            val k = kamera.pantauan; val terang = terangPotret(p)
-            HasilBayangan(l, h.cara, nilaiCampuran(p), k.iso, k.rana, terang, " x ${k.penguat}%, terang ${terang.roundToInt()}", ev).also { Log.i("KameraPro", "Uji bayangan ${it.baris()}") }
-        }.also { diUiTunggu { setelan = awal; terapkan() }; tungguUji(u, 300) }
-    }
-
-    private fun ujiBayangan(u: Ujian, c: CaraRedam): HasilBayangan {
-        val l = u.lensa
-        u.cara = c
-        pasangUji(u, Resep(luas = true, guna = 1, beban = Beban.LAYAR), null)?.let { return HasilBayangan(l, c, null, 0, 0, 0f, ", $it") }
-        // Fokus sedekat mungkin: langit-langit menjadi polos, sehingga yang tersisa hanya bintiknya
-        if (l.manual && l.dioptriMaks > 0f) diUiTunggu { setelan = setelan.copy(fokus = l.dioptriMaks); terapkan() }
-        tungguUji(u, 900)
-        val fps = kamera.susunanAktif?.video?.fps ?: 30
-        var goyang = 0f
-        repeat(3) {
-            if (u.batal) return HasilBayangan(l, c, null, 0, 0, 0f, ", dibatalkan")
-            val dari = SystemClock.elapsedRealtimeNanos()
-            val p = mesin.potretkan(36, fps) ?: return HasilBayangan(l, c, null, 0, 0, 0f, ", gambarnya tidak datang")
-            // Goyangan terbesar di antara dua gambar, dalam titik gambar
-            val titik = (kamera.susunanAktif?.aliran?.lebar ?: 1920) / 2f / l.tanPanjang
-            goyang = (0 until 30).maxOf { i -> gerak.geseran(dari + i * 33_000_000L, dari + (i + 1) * 33_000_000L).let { (x, y) -> maxOf(kotlin.math.abs(x), kotlin.math.abs(y)) } } * titik
-            val s = kamera.pantauan
-            val terang = terangPotret(p)
-            if (goyang < 1.5f) return HasilBayangan(l, c, nilaiCampuran(p), s.iso, s.rana, terang, " x ${s.penguat}%, terang ${terang.roundToInt()}, ${kamera.susunanAktif?.aliran?.let { "${it.lebar}x${it.tinggi}" } ?: "16:9"}, ${kamera.laporan[l.id]}").also { Log.i("KameraPro", "Uji bayangan ${it.baris()}") }
-            tungguUji(u, 1200)
-        }
-        return HasilBayangan(l, c, null, kamera.pantauan.iso, kamera.pantauan.rana, 0f, ", HP bergerak ${goyang.roundToInt()} titik")
-    }
-
-    private fun selesaiBayangan(hasil: List<HasilBayangan>, pesan: String?, ev: Float?, jalur: CaraRedam) {
-        if (pesan == null) {
-            redamDitolak.clear()
-            simpanan.edit().putFloat("ev_cepat", if (ev == null) 0f else maxOf(ev, 0.01f)).putString("jalur_redam", jalur.name).apply()
-        }
-        val catatan = listOf(pesan
-            ?: if (ev != null) "Berhasil. Di tempat redup lensa 1× sekarang memotret 1/100 detik dan tidak mencampur gambar lama. Gambar yang bergerak lebih tajam, tetapi lebih berbintik."
-            else if (jalur != CaraRedam.PRATINJAU || hasil.firstOrNull()?.nilai?.bersih == true) "Berhasil. Lensa 1× tidak mencampur gambar lama (${jalur.label})."
-            else "Belum ada cara yang bersih dari campuran. Yang dipakai tetap jalur pratinjau, yang bayangannya paling sedikit saat HP bergerak.") + (if (ev != null) listOf("Pajanan +${"%.1f".format(java.util.Locale.ROOT, ev).replace('.', ',')} EV.") else emptyList())
-        val laporan = "Uji bayangan, ${packageManager.getPackageInfo(packageName, 0).versionName}: ${catatan.joinToString(" ")}\n" + hasil.joinToString("\n") { it.baris() }
-        simpanan.edit().putString("uji_bayangan", laporan).apply()
-        Log.i("KameraPro", laporan)
-        terapkan()
-        rana.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        getarkan()
-        lembarUji("Uji selesai", catatan.joinToString("\n"), laporan, "Salin hasil" to {
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Uji bayangan", laporan))
-            beriPesan("Hasil uji disalin.")
-        }, "Tutup" to { lembar.visibility = View.GONE })
-    }
-
-    /** Terasa di meja, walau layarnya tertutup. */
-    private fun getarkan() {
-        try { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 350, 200, 350), -1)) }
-        catch (e: SecurityException) { Log.w("KameraPro", "Getar", e) }
     }
 
     private fun kemajuanUji(v: PilihanVideo, ke: Int, dari: Int) {

@@ -65,7 +65,7 @@ data class Setelan(
 )
 
 data class Pantauan(val iso: Int, val rana: Long, val lensaAktif: String?, /** Penguatan setelah sensor, 100 = tidak ada. */ val penguat: Int = 100,
-    /** Kegelapan adegan, disamakan ke jalur pratinjau dan tanpa pajanan yang ditambahkan aplikasi, lihat [evRedup]. */ val gelap: Float = 0f) {
+    /** Kegelapan adegan, disamakan ke jalur pratinjau dan tanpa pajanan yang ditambahkan aplikasi. */ val gelap: Float = 0f) {
     /** ISO termasuk penguatan setelah sensor. */
     val isoPenuh get() = iso * penguat / 100
 }
@@ -109,10 +109,6 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var zoomKirim = 1f
     private var longgar = LONGGAR
 
-    /** Tambahan pajanan jalur rekam di tempat redup menurut uji bayangan, 0 = belum terbukti. Lihat [evCepat]. */
-    @Volatile var evCepat = 0f
-    /** Mati selama uji, supaya yang diukur pajanan yang diminta uji itu. */
-    @Volatile var evOtomatis = true
     private val evKirim = HashMap<String, Float>()
     private var evNanti = 0L
     @Volatile var tambahanEv = 0f
@@ -120,12 +116,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Kegelapan adegan menurut lensa utama, juga selagi lensa lain yang tampil. */
     private var gelapAdegan = 0f
 
-    /**
-     * Pajanan yang ditambahkan aplikasi untuk lensa ini. Di tempat redup telefoto dan ultra-wide V60 mengejar gambar yang jauh lebih gelap
-     * daripada lensa utama; bagian hitamnya hilang sebelum sempat disamakan. Menaikkannya sesudah itu hanya memperbesar bintik.
-     */
-    private fun evTuju(k: Konfig): Float = if (!evOtomatis || k.video == null || k.lensa.depan || !pajananOtomatis()) 0f
-        else evRedup(gelapAdegan, if (k.lensa.peran != Peran.UTAMA) EV_BANTU else if (k.redam.pratinjau) 0f else evCepat)
+    /** Pajanan yang ditambahkan aplikasi untuk lensa ini, lihat [evTele]. */
+    private fun evTuju(k: Konfig): Float = if (k.video == null || k.lensa.peran != Peran.TELE || !pajananOtomatis()) 0f else evTele(gelapAdegan)
 
     /** Ikuti cahaya sedikit demi sedikit, supaya terangnya tidak terlihat melompat. */
     private fun ikutiEv(k: Konfig) {
@@ -416,13 +408,37 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         return tujuan != null && k.perekam == null && k.menyatu(t) && k.lensa.id != t.lensa.id && buku.baca(kunciSiaga(k, t)) != "tidak"
     }
 
+    /**
+     * Selama telefoto tampil, lensa utama tetap mengirim gambar yang langsung dibuang. Telefoto tidak bisa melihat lebih lebar daripada
+     * gambarnya, jadi zoom keluar baru bisa bergerak setelah lensa utama tampil; membangunkannya dari diam memakan 0,2 detik ditambah
+     * waktu pajanannya menetap. Tidak pada 4K: dua aliran sebesar itu membuat kamera melewatkan gambar.
+     */
+    private fun tetapHangat(l: Lama): Boolean {
+        val k = aktif ?: return false
+        return hangatBoleh && siaga === l && k.lensa.peran == Peran.TELE && l.konfig.lensa.peran == Peran.UTAMA && l.konfig.video.let { it != null && it.lebar <= 1920 && it.fps <= 30 }
+    }
+    private var hangatBoleh = true
+    /** Kalau ternyata gambar telefoto ikut hilang, lensa utama diistirahatkan seperti biasa sampai aplikasi dibuka lagi. */
+    private fun jagaHangat(l: Lama, lalu: Int) {
+        h.postDelayed({
+            if (!tetapHangat(l)) return@postDelayed
+            val n = mesin.hilangKini - lalu
+            if (n < 3) { jagaHangat(l, mesin.hilangKini); return@postDelayed }
+            hangatBoleh = false
+            mesin.buku.tulis("$n gambar hilang selama lensa utama tetap menyala, diistirahatkan")
+            coba { l.sesi.stopRepeating() }
+        }, 2000)
+    }
+
     /** Hentikan aliran gambar [l] tanpa menutup kameranya. */
     private fun istirahatkan(l: Lama) {
         tutupSiaga()
-        coba { l.sesi.stopRepeating() }
-        mesin.buku.tulis("L${l.konfig.lensa.id} dihentikan")
         siaga = l
+        val hangat = tetapHangat(l)
+        if (!hangat) coba { l.sesi.stopRepeating() }
+        mesin.buku.tulis("L${l.konfig.lensa.id} ${if (hangat) "tetap menyala" else "dihentikan"}")
         l.permukaan?.let(mesin::istirahatkan)
+        if (hangat) { hangatkan(l, 1000); h.postDelayed({ if (tetapHangat(l)) jagaHangat(l, mesin.hilangKini) }, 1000) }
         // Di mode foto tidak ada rekaman yang perlu dijaga, jadi baterainya yang didahulukan
         val tahan = if (!bolehSiaga(l.konfig)) 1500L else if (l.konfig.video == null) 20_000L else return
         h.postDelayed({ if (siaga === l) tutupSiaga() }, tahan)
@@ -447,9 +463,10 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val s = siaga ?: return false
         if (!s.konfig.setara(t) || !bolehTumpuk(t)) return false
         val k = checkNotNull(aktif)
+        val hangat = tetapHangat(s)
         siaga = null
         mesin.mulaiGanti = SystemClock.elapsedRealtime()
-        if (s.permukaan == null || !mesin.bangunkan(s.permukaan, t.tahan)) {
+        if (s.permukaan == null || !mesin.bangunkan(s.permukaan, t.tahan, hangat)) {
             Log.w(TAG, "Lensa siaga ${t.lensa.id} tidak bisa dibangunkan")
             siaga = s
             tutupSiaga()
@@ -497,7 +514,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             isi(b, l.konfig, false)
             l.sesi.setRepeatingRequest(b.build(), l.pantau, h)
         }
-        h.postDelayed({ if (siaga === l) coba { l.sesi.stopRepeating() } }, lamanya)
+        h.postDelayed({ if (siaga === l && !tetapHangat(l)) coba { l.sesi.stopRepeating() } }, lamanya)
     }
 
     /** Jari menyentuh tombol lensa [id]; tombolnya sendiri baru bekerja saat jari diangkat. */
@@ -882,22 +899,20 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         }
         b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         SAKELAR_CAMPUR.forEach { nolkan(b, it) }
-        if (k.redam.semua) l.sakelarChip.filter { n -> val x = n.lowercase(); SAKELAR_CURIGA.any { it in x } }.forEach { nolkan(b, it) }
-        if (k.redam.gambar > 0) l.sakelarChip.firstOrNull { it.endsWith("videoNrFrame") }?.let { nolkan(b, it, k.redam.gambar) }
     }
     /** Nilai bawaan tiap lensa sebelum diubah, untuk catatan. */
     val bawaan = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    /** Matikan sakelar chip [nama], atau isi dengan [nilai]. Jenis nilainya tidak disebut sistem, jadi dicoba; hasilnya diingat. False bila HP tidak mengenalnya. */
-    private fun nolkan(b: CaptureRequest.Builder, nama: String, nilai: Int = 0): Boolean {
+    /** Matikan sakelar chip [nama]. Jenis nilainya tidak disebut sistem, jadi dicoba; hasilnya diingat. False bila HP tidak mengenalnya. */
+    private fun nolkan(b: CaptureRequest.Builder, nama: String): Boolean {
         val tahu = jenisSakelar[nama]
         if (tahu == -1) return false
         for (j in tahu?.let { it..it } ?: 0..3) try {
             when (j) {
-                0 -> b.set(CaptureRequest.Key(nama, Int::class.javaObjectType), nilai)
-                1 -> b.set(CaptureRequest.Key(nama, Byte::class.javaObjectType), nilai.toByte())
-                2 -> b.set(CaptureRequest.Key(nama, Float::class.javaObjectType), nilai.toFloat())
-                else -> b.set(CaptureRequest.Key(nama, Long::class.javaObjectType), nilai.toLong())
+                0 -> b.set(CaptureRequest.Key(nama, Int::class.javaObjectType), 0)
+                1 -> b.set(CaptureRequest.Key(nama, Byte::class.javaObjectType), 0.toByte())
+                2 -> b.set(CaptureRequest.Key(nama, Float::class.javaObjectType), 0f)
+                else -> b.set(CaptureRequest.Key(nama, Long::class.javaObjectType), 0L)
             }
             jenisSakelar[nama] = j
             return true
@@ -932,7 +947,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val untuk = k.lensa.id to s.zoom
         if (untuk != longgarUntuk) {
             longgarUntuk = untuk
-            val gelap = pantauan.gelap
+            val gelap = gelapAdegan
             longgar = if (k.video != null && gelap > if (longgar == LONGGAR_REDUP) 4.4f else 5f) LONGGAR_REDUP else LONGGAR
         }
         return zoomKamera(s.zoom, mesin.tampilKini / k.zoomDasar, longgar)
@@ -1153,10 +1168,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         /** Aliran selebar ini atau lebih tidak dijalankan pada dua lensa sekaligus. */
         const val BERAT = 3000
         /** Sakelar chip Snapdragon yang membuat gambar sebelumnya ikut dicampur. */
-        /** Tambahan pajanan telefoto dan ultra-wide di tempat redup. Pada uji 6.1 telefoto baru seterang lensa utama dengan +2. */
-        const val EV_BANTU = 2f
         val SAKELAR_CAMPUR = listOf("org.codeaurora.qcamera3.sessionParameters.enableMCTFwithReferenceFrame",
             "org.codeaurora.qcamera3.temporal_denoise.enable", "org.quic.camera.CustomNoiseReduction.CustomNoiseReduction")
-        val SAKELAR_CURIGA = listOf("denoise", "noise", "tnr", "mctf", "mfnr", "night", "lowlight", "low_light", "superlow", "enhance", "multiframe", "videonr", "twopassnr")
     }
 }
