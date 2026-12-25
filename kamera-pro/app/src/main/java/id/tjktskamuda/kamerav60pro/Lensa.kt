@@ -98,7 +98,7 @@ class Lensa(val id: String, val peran: Peran, c: CC) {
     val catatanPajanan = run {
         fun daftar(nama: String) = try { c.get(CC.Key(nama, IntArray::class.java))?.joinToString("/") } catch (_: RuntimeException) { null } ?: "-"
         "ISO ${rentangIso.lower}-${rentangIso.upper}, analog ${c[CC.SENSOR_MAX_ANALOG_SENSITIVITY] ?: "-"}, penguat ${c[CC.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE] ?: "-"}, rana ${rentangRana.lower / 1000}-${rentangRana.upper / 1000} us, " +
-            "data OIS ${daftar("android.statistics.info.availableOisDataModes")}, prioritas pajanan ${daftar("android.control.aeAvailablePriorityModes")}, adegan ${daftar("android.control.availableSceneModes")}"
+            "data OIS ${daftar("android.statistics.info.availableOisDataModes")}, fokus ${"%.1f".format(java.util.Locale.ROOT, dioptriMaks)} dpt titik $titikFokus takaran ${c[CC.LENS_INFO_FOCUS_DISTANCE_CALIBRATION] ?: "-"}, prioritas pajanan ${daftar("android.control.aeAvailablePriorityModes")}, adegan ${daftar("android.control.availableSceneModes")}"
     }
     val modeDerau: Set<Int> = c[CC.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.toSet().orEmpty()
     /** Mode tanpa peredam bintik, null bila lensa ini tidak menyediakannya. */

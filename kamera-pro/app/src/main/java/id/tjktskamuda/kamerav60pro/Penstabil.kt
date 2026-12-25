@@ -33,6 +33,8 @@ object IntiStabil {
     external fun hitung(a: Long, jalur: Int, id: Long, cara: Int, miring: Float, depan: Float, ax: Float, ay: Float, o: FloatArray): Boolean
     /** Gambar cadangan untuk bingkai pengisi [id]. */
     external fun ganti(a: Long, id: Long, waktu: Double, hx: Float, hy: Float, lx: Float, ly: Float)
+    /** Bingkai pengisi [id]: isinya digeser sejauh (x, y), gambar cadangannya (hx, hy), dan gambarnya milik [asal] bingkai sesudahnya. */
+    external fun geser(a: Long, id: Long, x: Float, y: Float, hx: Float, hy: Float, asal: Int)
     external fun ulang(a: Long, jalur: Int)
     external fun petakan(a: Long, p: FloatArray, balik: Boolean)
     external fun ingat(a: Long, lensa: Int, jam: Float, skala: Float)
@@ -317,10 +319,12 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         val bagianX: Float, val bagianY: Float,
         /** Luas yang berisi gambar, terlepas dari ukuran penampungnya. */
         val batasX: Float, val batasY: Float,
+        /** Sejauh mana isinya sedang digeser supaya sejajar dengan lensa lain, lihat [Sejajar]. */
+        val isiX: Float = 0f, val isiY: Float = 0f,
     ) {
         /** Gambar yang sama, ditayangkan pada saat [tampil] dengan zoom [r] kali lebih besar. */
         fun untuk(r: Float, tampil: Double) = Letak(waktu, tampil, sapuan, hx / r, hy / r, minOf(hx / r, batasX), minOf(hy / r, batasY),
-            sensor, sisi, lensa, null, cx, cy, ax / r, ay / r, bagianX / r, bagianY / r, batasX, batasY)
+            sensor, sisi, lensa, null, cx, cy, ax / r, ay / r, bagianX / r, bagianY / r, batasX, batasY, isiX, isiY)
 
         /** Zoom terkecil yang masih tertutup seluruhnya oleh isi salinannya. */
         val ruang get() = maxOf(ax / lx, ay / ly)
@@ -328,9 +332,13 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         /** Seperti [untuk], tetapi untuk salinan: gambarnya tidak dipotong ulang, jadi pandangannya tidak boleh lebih lebar dari isinya. */
         fun lihat(r: Float, tampil: Double): Letak {
             val q = maxOf(r, ruang)
-            return Letak(waktu, tampil, sapuan, hx, hy, lx, ly, sensor, sisi, lensa, null, cx, cy, ax / q, ay / q, bagianX, bagianY, batasX, batasY)
+            return Letak(waktu, tampil, sapuan, hx, hy, lx, ly, sensor, sisi, lensa, null, cx, cy, ax / q, ay / q, bagianX, bagianY, batasX, batasY, isiX, isiY)
         }
     }
+
+    /** Lihat [GeserIsian]. Dua lensa yang berbeda sudah sejajar satu sama lain tepat ketika berganti, jadi di antaranya tidak ada geseran. */
+    fun geser(a: Letak, b: Letak, x: Float, dariBaru: Boolean, asal: Int) =
+        if (a.lensa == b.lensa && a.sisi == b.sisi) GeserIsian(a.isiX, a.isiY, b.isiX, b.isiY, x, dariBaru, asal) else GeserIsian(0f, 0f, 0f, 0f, x, dariBaru, asal)
 
     private var susunan: SusunanStabil? = null
     private val slot = ArrayList<Slot>()
@@ -485,14 +493,14 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     fun tutup() { pengukur.shutdown(); if (kirimKecil.isInitialized()) kirimKecil.value.tutup() }
 
     /** Terima satu bingkai yang tetap berada di buffer kameranya. */
-    fun tahan(l: Letak, waktuRekam: Long, lapisan: List<Lapisan>, letakCadangan: Letak? = null, cadangan: List<Lapisan>? = null) {
+    fun tahan(l: Letak, waktuRekam: Long, lapisan: List<Lapisan>, letakCadangan: Letak? = null, cadangan: List<Lapisan>? = null, geser: GeserIsian? = null) {
         lapisan.forEach { it.gambar.pemakai++ }
         // Salinan dari susunan sebelumnya tidak dibutuhkan lagi
         if (slot.isNotEmpty()) slot.removeAll { s -> bebas(s).also { if (it) s.salinan?.hapus() } }
         val s = Slot(null, lapisan)
         val c = letakCadangan?.takeIf { cadangan != null && it.lensa == l.lensa && it.sisi == l.sisi }
         if (c != null) { s.cadangan = cadangan; cadangan?.forEach { it.gambar.pemakai++ } }
-        masukkan(s, l, waktuRekam, c)
+        masukkan(s, l, waktuRekam, c, geser)
     }
 
     /**
@@ -508,14 +516,14 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         k.y.gambari { lukis(1, u.lebar, u.tinggi) }
         k.uv.gambari { lukis(2, u.lebar / 2, u.tinggi / 2) }
         val lama = terakhir?.salinan
-        for (p in sebelum) masukkan(Slot((if (p.dariBaru) k else lama) ?: continue), p.letak.lihat(p.besar, p.tampil), p.waktu)
+        for (p in sebelum) masukkan(Slot((if (p.dariBaru) k else lama) ?: continue), p.letak.lihat(p.besar, p.tampil), p.waktu, geser = p.geser)
         masukkan(s, l, waktuRekam)
         return true
     }
 
-    class Pengisi(val dariBaru: Boolean, val letak: Letak, val besar: Float, val tampil: Double, val waktu: Long)
+    class Pengisi(val dariBaru: Boolean, val letak: Letak, val besar: Float, val tampil: Double, val waktu: Long, val geser: GeserIsian)
 
-    private fun masukkan(s: Slot, l: Letak, waktuRekam: Long, cadangan: Letak? = null) {
+    private fun masukkan(s: Slot, l: Letak, waktuRekam: Long, cadangan: Letak? = null, geser: GeserIsian? = null) {
         val u = susunan ?: return
         s.id = idKe++
         s.waktu = waktuRekam
@@ -524,6 +532,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         gerak.kenali(l.lensa)
         IntiStabil.bingkai(gerak.inti, s.id, waktu, luas, l.lensa, l.kecil, l.cx, l.cy)
         if (cadangan != null) IntiStabil.ganti(gerak.inti, s.id, cadangan.waktu, cadangan.hx, cadangan.hy, cadangan.lx, cadangan.ly)
+        if (geser != null) IntiStabil.geser(gerak.inti, s.id, geser.x1, geser.y1, geser.x2, geser.y2, geser.asal)
         val lama = terakhir
         terakhir = s
         letakAkhir = l
@@ -610,6 +619,16 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         val p = floatArrayOf(x, y)
         IntiStabil.petakan(gerak.inti, p, balik)
         return p[0] to p[1]
+    }
+
+    /**
+     * Arah (tangen; x ke kanan, y ke atas) yang dilihat titik ([x], [y]) pada penampung. Untuk lensa
+     * lain yang sebentar lagi tampil, gambarnya sudah disejajarkan dengannya; untuk [lensa] yang mengisinya, geseran itu dikurangkan lagi.
+     */
+    fun arah(x: Float, y: Float, lensa: Int): Pair<Float, Float>? {
+        val l = letakAkhir ?: return null
+        val sama = l.lensa == lensa
+        return (x - 0.5f) * 2 * l.hx - (if (sama) l.isiX else 0f) to (0.5f - y) * 2 * l.hy - (if (sama) l.isiY else 0f)
     }
 
     /** Titik di layar menjadi titik pada gambar utuh dari lensa (0..1 dari kiri atas). */

@@ -43,7 +43,7 @@ for j in range(90):
     if j > 25:
         tajam = np.abs(keluar[..., 0].astype(int) - 128) < 30
         salah.append(np.mean(tajam != m) * 100)
-        k = np.zeros(5, np.float32)
+        k = np.zeros(7, np.float32)
         lib.fokus_keadaan(f, P(k))
         meleset.append(np.hypot((k[3] - pusat[0]) * L, (k[4] - pusat[1]) * T))
 print(f"salah tajam/blur: rata-rata {np.mean(salah):.1f}%, terburuk {np.max(salah):.1f}% | titik fokus meleset paling jauh {np.max(meleset):.0f} dari lebar {L}")
@@ -95,7 +95,9 @@ for nama, orang, besar, luput in (("tanpa topeng", None, 1, ()), ("dikira orang"
     print(f"jeruji, {nama}: ikut dikaburkan rata-rata {np.mean(sobek):.1f}%, terburuk {np.max(sobek):.1f}%, kabur temboknya {np.mean(latar):.0f} (terlemah {np.min(latar):.0f}) dari 127")
     assert np.mean(latar) > 60 and np.min(latar) > 40, "efeknya padam, bukan petanya yang benar"
     assert np.mean(sobek) < 2 and np.max(sobek) < 6, "peta sobek pada pola berulang"
-    assert all(diakui) if orang is False else not any(diakui), "salah membedakan orang dari benda"
+    # Orang baru diakui setelah topengnya pasti selama 1,2 detik; benda yang mirip hanya pasti sebentar
+    assert all(diakui[45:]) and not any(diakui[:30]) if orang is False else not any(diakui), "salah membedakan orang dari benda"
+
 # Lensa 3x berganti ke 1x: sebagian besar gambarnya belum pernah dilihat model. Lemari di bawah gambar 3x bergeser ke tengah, tetapi
 # fokusnya tidak boleh ikut berpindah ke sana sebelum hasil model yang baru datang; kalau tidak, seluruh temboknya mendadak kabur.
 acak = np.random.default_rng(5)
@@ -125,4 +127,36 @@ for j in range(90):
     if j > 40: tembok.append(np.median(np.abs(keluar[..., 0].astype(int) - 128)[~lemari & (yy < T * 0.5)]))
 print(f"ganti lensa 3x ke 1x: kabur tembok yang difokuskan sebelum {np.mean(tembok[:5]):.0f}, sesudahnya terburuk {np.max(tembok[25:]):.0f} dari 127")
 assert np.mean(tembok[:5]) < 20 and np.max(tembok) < 40, "fokus berpindah karena jarak yang baru tebakan"
+
+# Benda dekat di depan tembok, dengan ujung meja yang jauh lebih dekat lagi di tepi bawah. Meja itu menghabiskan rentang petanya; blur
+# temboknya tidak boleh hilang karenanya. Lalu zoom masuk ke 3x dan kembali: petanya harus langsung pas lagi tanpa hasil model yang baru.
+lib.fokus_zoom.argtypes = [C.c_void_p, C.c_float]
+def ruangan(z):
+    v = np.clip(((yy + .5 - T / 2) / z + T / 2) * 3, 0, BT - 1).astype(int); u = np.clip(((xx + .5 - L / 2) / z + L / 2) * 3, 0, BL - 1).astype(int)
+    m = ((u - BL * 0.47) / (BL * 0.13)) ** 2 + ((v - BT * 0.45) / (BT * 0.14)) ** 2 < 1
+    meja = v > BT * 0.93
+    g = np.where(m, dunia[v, u] * 0.35, dunia[v, u]).astype(np.uint8)
+    d = 1.2 - 0.4 * (v < BT * 0.4) + 0.6 * v / BT
+    return np.dstack([g, g, g, np.full_like(g, 255)]), m, np.where(meja, 9.0, np.where(m, 3.0, d)).astype(np.float32)
+lib.fokus_ulang(f)
+minta, H = None, {}
+for j in range(190):
+    z = 3 ** (np.clip((j - 60) / 20, 0, 1) - np.clip((j - 140) / 20, 0, 1))
+    rgba, m, d = ruangan(z)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_zoom(f, z)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 9:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta and j < 128: # sesudah itu model tidak sempat lagi
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    k = np.abs(keluar[..., 0].astype(int) - 128); luar = ~m & (yy < T * 0.8)
+    for _ in range(5): luar = luar & np.roll(luar, 1, 0) & np.roll(luar, -1, 0) & np.roll(luar, 1, 1) & np.roll(luar, -1, 1)
+    H[j] = np.median(k[luar]), np.percentile(k[luar], 10), np.mean(k[m] > 40) * 100
+for nama, a, b in (("1x", 40, 60), ("3x", 110, 128), ("zoom keluar", 141, 160), ("kembali di 1x", 160, 190)):
+    v = np.array([H[j] for j in range(a, b)])
+    print(f"meja di depan, {nama}: kabur tembok {v[:, 0].min():.0f} (bagian terlemah {v[:, 1].min():.0f}) dari 127, benda yang ikut kabur {v[:, 2].max():.1f}%")
+    assert v[:, 0].min() > 70 and v[:, 1].min() > 25 and v[:, 2].max() < 8, "blurnya hilang, atau bendanya ikut kabur"
 print("lulus")
