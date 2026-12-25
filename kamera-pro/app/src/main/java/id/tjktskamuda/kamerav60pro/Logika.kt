@@ -644,20 +644,18 @@ class PenilaiGelap {
 }
 
 /**
- * Kapan 3x dipotong dari lensa utama, bukan diambil dari telefoto. Bukaan telefoto V60 lebih kecil (f/2,65 terhadap f/1,88) dan ISO
- * videonya berhenti di 3200, jadi di tempat gelap gambarnya bisa nyaris hitam sementara lensa utama masih terang. Batas awalnya sengaja
- * longgar; yang menentukan adalah perbandingan gambar kedua lensa sebelum telefoto ditampilkan, lihat [tolak].
+ * 3x selalu diambil dari telefoto. Hanya bila gambarnya terbukti nyaris hitam dibanding lensa utama ([tolak]), 3x dipotong dari lensa
+ * utama sampai cahayanya bertambah.
  */
 class PenilaiTele {
     /** 3x memakai lensa utama. */
     var redup = false
         private set
-    var batas = VIDEO
+    var batas = Float.MAX_VALUE
         private set
     private var sejak = 0L
 
-    /** @param awal [VIDEO] atau [FOTO] */
-    fun ulang(awal: Float) { redup = false; batas = awal; sejak = 0L }
+    fun ulang() { redup = false; batas = Float.MAX_VALUE; sejak = 0L }
 
     /** Telefoto terbukti jauh lebih gelap daripada lensa utama pada kegelapan ini. */
     fun tolak(gelap: Float) { batas = minOf(batas, gelap - 0.3f); redup = true; sejak = 0L }
@@ -674,17 +672,10 @@ class PenilaiTele {
     }
 
     companion object {
-        /**
-         * Di tempat redup 3x dari lensa utama lebih halus: tidak ada lensa yang berganti, jadi zoomnya langsung bergerak ke dua arah dan
-         * tidak ada gambar yang hilang. Telefoto baru dipakai bila cahayanya cukup. Kira-kira ISO 1400 pada 1/30 detik.
-         */
-        const val VIDEO = 5.4f
-        /** Foto lebih mementingkan ketajaman. */
-        const val FOTO = 7f
         /** Selisih cahaya telefoto terhadap lensa utama (EV) karena bukaannya. */
         const val EV_TELE = 1f
-        /** Koreksi terang sekuat ini masih wajar; di atasnya bintiknya ikut membesar dan yang nyaris hitam tetap hitam. */
-        const val KALI = 2.6f
+        /** Dalam cahaya linear. Di atas ini penyamaan terang hanya membesarkan bintik, dan yang nyaris hitam tetap hitam. */
+        const val KALI = 8f
     }
 }
 

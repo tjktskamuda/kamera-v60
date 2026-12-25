@@ -278,8 +278,11 @@ fun kegelapan(iso: Int, rana: Long): Float = ln(maxOf(1, iso) * maxOf(1000L, ran
 /** Jalur rekam di V60 mengejar gambar yang lebih gelap daripada jalur pratinjau pada adegan yang sama (0,7 sampai 0,8 EV pada dua uji). */
 const val EV_JALUR = 0.8f
 
-/** Tambahan pajanan di tempat redup, dari 0 pada adegan terang sampai [penuh]. [gelap] menurut jalur pratinjau lensa utama. */
-fun evRedup(gelap: Float, penuh: Float): Float = penuh * halus((gelap - 4.5f) / 1.5f)
+/**
+ * Pajanan yang ditambahkan ke telefoto di tempat redup. Pada adegan yang sama telefoto V60 mengejar gambar yang jauh lebih gelap daripada
+ * lensa utama (61 terhadap 145 dari 255), dan bagian hitamnya hilang sebelum sempat disamakan. [gelap] menurut jalur pratinjau lensa utama.
+ */
+fun evTele(gelap: Float): Float = 1.5f * halus((gelap - 4.5f) / 1.5f)
 
 /** Cahaya siang dan malam butuh koreksi berbeda, jadi catatannya dipisah per 2 EV. */
 fun kotakCahaya(gelap: Float): Int = floor(gelap / 2f).toInt()
