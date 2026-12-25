@@ -1146,7 +1146,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         }
         if (berikut != null) a.dekatiTujuan(dt)
         if (!menahan) { a.tuju = null; tanpaLetak = null }
-        if (!menahan && a.bobot > 0f) { // sudah tampil sendirian: kembali perlahan ke letaknya sendiri
+        // Sudah tampil sendirian: kembali perlahan ke letaknya sendiri. Juga selagi menunggu lensa yang lebih lebar, karena lensa itulah yang
+        // nanti digeser ke letak ini; pada 3x ke 0,6x lensa utama dulu tertahan di letak pinjamannya, lalu gambarnya bergeser saat 0,6x tampil.
+        if ((!menahan || berikut != null && berikut.besar < a.besar && pudar == 0f) && a.bobot > 0f) {
             a.umurSejajar += dt
             a.bobot = 1f - halus(a.umurSejajar / 0.6f)
             if (a.bobot <= 0f) a.lepasLengkung()

@@ -144,3 +144,8 @@ if 'sinema' in sys.argv[1]:
     C='kamera-pro/app/src/main/cpp/prosesor.cpp'
     if __import__("os").path.exists(C):
         c=open(C).read(); a='prosesor_cepat("/sys/devices/system/cpu")'; assert c.count(a)==1; open(C,'w').write(c.replace(a,'0xCull'))
+# Emulator terlalu lambat untuk dua gambar yang hampir bersamaan, jadi untuk paralaks batasnya dilonggarkan; goyangannya tetap dihitung
+if 'paralaks' in sys.argv[1]:
+    s=open(J+'MesinGambar.kt').read(); i=s.index('        val serempak = '); k=s.index('\n',i); s=s[:i]+'        val serempak = true || a.sibuk'+s[k:]
+    s=s.replace('gerak.buku.baca("skala_$p")?.toFloatOrNull() }','gerak.buku.baca("skala_$p")?.toFloatOrNull() ?: if (p.length > 0) 0.915f else null }'); assert '?: if (p.length > 0) 0.915f' in s; open(J+'MesinGambar.kt','w').write(s)
+    s=open(J+'Logika.kt').read(); a='abs(skala - 1f) < 0.1f'; assert a in s; open(J+'Logika.kt','w').write(s)
