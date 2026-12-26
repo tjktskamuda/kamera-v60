@@ -21,6 +21,7 @@ jobs:
           if [[ "${{ matrix.mode }}" == *lama ]]; then git fetch -q --depth 1 origin main && rm -rf kamera-pro && git checkout -q FETCH_HEAD -- kamera-pro; fi
           if [[ "${{ matrix.mode }}" == dunia* ]]; then python3 uji/dunia.py ${{ matrix.mode }}; fi
           if [[ "${{ matrix.mode }}" == hadang* ]]; then python3 uji/hadang.py; fi
+          if [[ "${{ matrix.mode }}" == *tenanglayar* ]]; then D=kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro; sed -i 's/++dilukis < 30/++dilukis < 3/; s/lamanya > 4000/lamanya > 400000/' $D/Layar.kt; sed -i 's/const val BURUK = 3f/const val BURUK = -1f/' $D/Logika.kt; [ $(grep -c 'dilukis < 3 \|400000\|BURUK = -1f' $D/Layar.kt $D/Logika.kt | cut -d: -f2 | paste -sd+ | bc) = 3 ]; fi
           if [ "${{ matrix.mode }}" = redambayangan ]; then python3 uji/lambat.py; fi
           if [[ "${{ matrix.mode }}" == sahut* ]]; then python3 uji/sahut.py; fi
           if [ "${{ matrix.mode }}" = gelap ]; then sed -i 's/MASUK = 4.32f; const val KELUAR = 3.74f/MASUK = -90f; const val KELUAR = -99f/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Logika.kt; sed -i 's/val bisa24 = rentangFps.any.*/val bisa24 = true/' kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/Lensa.kt; fi

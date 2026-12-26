@@ -875,6 +875,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Lensa terakhir sudah mengirim gambar ukuran penuh, walau mungkin belum sempat diolah. */
     val sudahPenuh get() = (baru ?: calon ?: kini)?.let { it.penuh || it.penampung?.pernahDatang == true } != false
 
+    /** Yang tampil sekarang sudah gambar dari [s], tanpa campuran lensa sebelumnya. */
+    fun sedangTampil(s: Surface?) = s != null && kini?.surface === s
+
     /** Gambar lensa berikutnya sudah datang tetapi belum tampil. */
     val adaCalon get() = calon != null || baru?.sumber?.pernahDatang == true
 

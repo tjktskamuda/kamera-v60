@@ -332,6 +332,17 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         return false
     }
 
+    /**
+     * Lensa barunya sudah menggantikan [lama], tetapi kabarnya ([selesaiTumpuk]) masih mengantre di belakang pilihan pengguna ini. Dibaca dulu:
+     * selama [lama] masih tercatat, lensa berikutnya tidak boleh ditumpuk, dan yang sedang tampil akan ditutup.
+     */
+    private fun tungguKabar(): Boolean {
+        if (lama == null || !mesin.sedangTampil(permukaan)) return false
+        mesin.buku.tulis("L$idPerangkat sudah tampil, kabarnya ditunggu")
+        h.postDelayed({ proses() }, 5)
+        return true
+    }
+
     /** @param segera jangan menunggu peleburan yang sedang berjalan */
     private fun proses(segera: Boolean = false) {
         if (sibuk) return
@@ -344,7 +355,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (menyediakan != null && t != null && idPerangkat != t.lensa.id) return
         when {
             t == null -> { tutupLama(); if (p != null) tutupPerangkat(p) }
-            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !tungguLebur(t) && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t) && !batalkanDulu(p, t) && !tungguLebur(t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
+            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !tungguLebur(t) && !tungguKabar() && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t) && !batalkanDulu(p, t) && !tungguLebur(t) && !tungguKabar()) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
             p == null -> buka(t)
             aktif != t -> if (!gantiLaju(t)) susun(p, t)
         }
