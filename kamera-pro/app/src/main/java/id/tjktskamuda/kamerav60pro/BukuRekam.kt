@@ -95,6 +95,8 @@ object Prosesor {
     external fun hindari(topeng: Long)
     /** Inti yang sedang menjalankan pemanggilnya. */
     external fun kini(): Int
+    /** Berapa lama pemanggilnya sudah mengantre inti prosesor sejak utasnya dibuat (nanodetik), 0 bila tidak diketahui. */
+    external fun antre(): Long
 }
 
 /** Di inti prosesor mana saja sebuah pekerjaan berjalan, untuk catatan rekaman. */
