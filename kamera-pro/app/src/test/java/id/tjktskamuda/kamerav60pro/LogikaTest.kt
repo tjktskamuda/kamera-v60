@@ -108,6 +108,26 @@ class LogikaTest {
         }
     }
 
+    /** Memutar roda atau mencubit pada mode Sinematik: layarnya menempel pada jari, dan berhenti tepat saat jarinya berhenti. */
+    @Test fun zoomDiLayarSinematikMengikutiJari() {
+        for (arah in listOf(1, -1)) {
+            val awal = if (arah > 0) 1f else 3f
+            val g = GerakZoom(awal); val z = ZoomLayar(); val a0 = ln(awal.toDouble()); var jari = a0; val beda = ArrayList<Double>(); val laju = ArrayList<Float>(); var lalu = awal
+            val antre = ArrayDeque<Pair<Double, Float>>(); var tepi = awal / 1.15f * 1.1f
+            for (i in 0..120) {
+                val t = i / 60.0
+                for (k in 0..1) { val s = t - (1 - k) / 120.0; jari = a0 + arah * 1.05 * (s.coerceIn(0.2, 1.0) - 0.2); g.tuju(s, kotlin.math.exp(jari).toFloat(), true) }
+                if (i % 2 == 0) { val tampil = g.pada(t - 0.03, 1f); antre += t + 0.07 to lebarPenampung(tampil, g.ramal(t, 0.15)) / 1.15f * 1.1f }
+                while (antre.isNotEmpty() && antre.first().first <= t) tepi = antre.removeFirst().second
+                val x = z.pada(t, g.titik(t), tepi); beda += (jari - ln(x.toDouble())) * arah; laju += ln(x / lalu) * arah; lalu = x
+            }
+            assertTrue("$arah tertinggal ${beda.max()}", beda.max() < 1.05 * if (arah > 0) 0.055 else 0.11)
+            assertTrue("$arah kebablasan ${beda.min()}", beda.min() > -0.004)
+            assertTrue("$arah rata ${laju.subList(26, 58).max()} ${laju.subList(26, 58).min()}", laju.subList(26, 58).let { it.max() - it.min() } < 0.010f)
+            assertTrue("$arah tidak mundur", laju.min() > -0.001f)
+        }
+    }
+
     /** 3x ke 0,6x lewat lensa utama: lensa 0,6x baru ada 1,45 detik kemudian. Zoomnya tidak boleh lama diam di tengah jalan. */
     @Test fun zoomTidakLamaBerhentiMenungguLensa() {
         fun diam(dari: Float, utama: Double, ultra: Double): Double {

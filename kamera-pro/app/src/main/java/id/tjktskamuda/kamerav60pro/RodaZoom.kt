@@ -85,7 +85,7 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
         dengar.putar(z)
     }
 
-    override fun lepas() { removeCallbacks(hilang); if (tampil) postDelayed(hilang, 1400) }
+    override fun lepas(segera: Boolean) { removeCallbacks(hilang); if (segera) tutup(true) else if (tampil) postDelayed(hilang, 1400) }
 
     fun tutup(halus: Boolean = false) {
         removeCallbacks(hilang)
@@ -163,7 +163,7 @@ class RodaZoom(ctx: Context, private val dengar: Pendengar) : View(ctx), GeserZo
 }
 
 /** Yang digerakkan oleh geseran jari pada deretan angka zoom. */
-interface GeserZoom { fun mulai(); fun geser(dx: Float); fun lepas() }
+interface GeserZoom { fun mulai(); fun geser(dx: Float); fun lepas(segera: Boolean = false) }
 
 /** Deretan angka zoom. Diketuk = langsung ke angka itu; ditahan sebentar atau digeser = memutar [roda]. */
 @SuppressLint("ViewConstructor")
@@ -172,6 +172,7 @@ class BarisKeping(ctx: Context, private val roda: GeserZoom) : LinearLayout(ctx)
     private var awal = 0f
     private var lalu = 0f
     private var aktif = false
+    private var digeser = false
     private val tahan = Runnable { nyalakan() }
 
     private fun nyalakan() { removeCallbacks(tahan); if (!aktif) { aktif = true; roda.mulai() } }
@@ -179,15 +180,23 @@ class BarisKeping(ctx: Context, private val roda: GeserZoom) : LinearLayout(ctx)
     /** Mengembalikan true bila sentuhannya sudah menjadi geseran, jadi tidak lagi milik angka yang disentuh. */
     private fun olah(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { aktif = false; awal = e.x; lalu = e.x; removeCallbacks(tahan); postDelayed(tahan, 200) }
+            MotionEvent.ACTION_DOWN -> { aktif = false; digeser = false; awal = e.x; lalu = e.x; removeCallbacks(tahan); postDelayed(tahan, 250) }
             MotionEvent.ACTION_MOVE -> {
-                if (!aktif && abs(e.x - awal) > ambang) { nyalakan(); lalu = e.x }
+                if (abs(e.x - awal) > ambang) { digeser = true; if (!aktif) { nyalakan(); lalu = e.x } }
                 if (aktif) roda.geser(e.x - lalu)
                 lalu = e.x
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(tahan)
-                if (aktif) { aktif = false; roda.lepas(); return true }
+                if (aktif) {
+                    aktif = false
+                    // Ketukan yang agak lama tetap ketukan; tanpa ini tombolnya seolah tidak menyahut
+                    val ketukan = !digeser && e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 500
+                    roda.lepas(ketukan)
+                    if (ketukan)
+                        (0 until childCount).map(::getChildAt).firstOrNull { it.hasOnClickListeners() && awal >= it.left && awal < it.right }?.performClick()
+                    return true
+                }
             }
         }
         return aktif

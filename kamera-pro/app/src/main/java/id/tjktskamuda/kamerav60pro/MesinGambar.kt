@@ -19,6 +19,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.pow
 
 /**
@@ -1200,8 +1201,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (siap) sasaran = tersempit(b)
             if (pudar > 0f) batas = maxOf(batas, sasaran)
             if (siap && ruangSiap && tampil >= tersempit(b) * 0.997f) {
-                // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama
-                if (pudar == 0f) lamaLebur = if (!letak || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang) LEBUR_PULANG else LEBUR
+                // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama. Selagi zoomnya
+                // melaju pun begitu: pergantian seketika tidak kentara, sedangkan gambar ganda benda dekat terlihat (0,6x ke 1x di video 6.9)
+                val melaju = abs(gerakZoom.titik(detik(saat)).laju) > 0.8
+                if (pudar == 0f) lamaLebur = if (!letak || melaju || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang) LEBUR_PULANG else LEBUR
                 pudar += dt / lamaLebur
                 pengenal.tunda = 0L
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
@@ -1693,7 +1696,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val slot = s.kosong()
         if (slot == null) { if (dari != null && perekam != null) lewatSinema++; return } // HP kewalahan: lewati bingkai daripada blur meleset
         efekKe++
-        val besar = if (penstabilJalan) lebarPenampung(tampil, gerakZoom.lihat(detik(jam) + SAMPAI_LAYAR)) else tampil
+        val besar = if (penstabilJalan) lebarPenampung(tampil, gerakZoom.ramal(detik(jam), SAMPAI_LAYAR)) else tampil
         ukurEfek(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f, besar) } }
         val m = b ?: a
         var kecil: (() -> Unit)? = null
@@ -1779,11 +1782,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private var sejakTampil = -10_000L
     private val penjagaWarna = PenjagaWarna()
     private var jagaLalu = 0L
+    private var dijaga = floatArrayOf(1f, 1f, 1f)
     private fun jagaWarna(s: Sinematik, slot: Sinematik.Slot) {
         if (beku != null || !slot.terbaca && !slot.jaga) penjagaWarna.lupakan()
         else if (slot.terbaca && (slot.jaga || calon != null || !penjagaWarna.netral)) {
             val dt = if (jagaLalu == 0L) 0.033f else ((slot.waktu - jagaLalu) / 1e9f).coerceIn(0.005f, 0.2f)
             penjagaWarna.terima(slot.analisis.rgba, Inti.L, Inti.T, slot.tampil * slot.lebar, dt, slot.jaga)
+            if (slot.jaga) { val p = penjagaWarna.pengali; if (p.maxOf { abs(ln(it)) } > dijaga.maxOf { abs(ln(it)) }) dijaga = p.copyOf() }
+            else if (dijaga.maxOf { abs(ln(it)) } > 0.03f) { buku.tulis("warna ditahan paling banyak %.2f %.2f %.2f kali sesudah ganti lensa".format(java.util.Locale.ROOT, dijaga[0], dijaga[1], dijaga[2])); dijaga = floatArrayOf(1f, 1f, 1f) }
         } else if (penjagaWarna.netral) penjagaWarna.lupakan()
         jagaLalu = slot.waktu
         s.jaga = penjagaWarna.pengali

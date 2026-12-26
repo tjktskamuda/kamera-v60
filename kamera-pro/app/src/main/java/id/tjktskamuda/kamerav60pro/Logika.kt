@@ -111,6 +111,7 @@ class GerakZoom(awal: Float = 1f) {
     private var tepi = Double.NEGATIVE_INFINITY
     private var diminta = -9.0
     private var versi = 0
+    private var lajuJari = 0.0
     /** Zoom yang diminta; yang tampil bisa tertahan lebih sempit oleh batas pada [pada]. */
     @Volatile var tujuan = awal
         private set
@@ -155,9 +156,11 @@ class GerakZoom(awal: Float = 1f) {
     /** Minta zoom baru pada saat [t] (detik). [dariJari] = mengikuti cubitan, tanpa animasi. */
     @Synchronized fun tuju(t: Double, z: Float, dariJari: Boolean) {
         if (z == tujuan) return
+        val ke = ln(maxOf(z, 0.01f).toDouble())
+        val jeda = t - diminta
+        lajuJari = if (!dariJari || !jari || jeda > 0.12) 0.0 else lajuJari + ((ke - ln(tujuan.toDouble())) / maxOf(jeda, 0.004) - lajuJari) * minOf(1.0, jeda / 0.04)
         tujuan = z
         diminta = t
-        val ke = ln(maxOf(z, 0.01f).toDouble())
         arahkan(t, maxOf(ke, tepi), dariJari, segera = tepi > ke + 0.05)
     }
 
@@ -180,11 +183,15 @@ class GerakZoom(awal: Float = 1f) {
     /** Zoom pada saat [t] untuk layar, yang digambar di antara gambar kamera. Gerakannya sendiri tidak berubah. */
     @Synchronized fun lihat(t: Double): Float = exp(maxOf(keadaan(t).first, tepi)).toFloat()
 
+    /** Perkiraan zoom [depan] detik sesudah [t]. Gerakan jari diperkirakan terus dengan laju yang sama. */
+    @Synchronized fun ramal(t: Double, depan: Double): Float =
+        if (jari && t - diminta < 0.1) exp(maxOf(akhir + lajuJari.coerceIn(-6.0, 6.0) * depan, tepi)).toFloat() else lihat(t + depan)
+
     /** Lihat [ZoomLayar]: letak (logaritma zoom), lajunya, dan [versi] yang bertambah setiap kali gerakannya diarahkan ulang. */
-    class Titik(val letak: Double, val laju: Double, val versi: Int, val bergerak: Boolean, val diminta: Double)
+    class Titik(val letak: Double, val laju: Double, val versi: Int, val bergerak: Boolean, val diminta: Double, val jari: Boolean = false)
     @Synchronized fun titik(t: Double): Titik {
         val (p, v) = keadaan(t)
-        return if (p < tepi) Titik(tepi, 0.0, versi, !selesai(t), diminta) else Titik(p, v, versi, !selesai(t), diminta)
+        return if (p < tepi) Titik(tepi, 0.0, versi, !selesai(t), diminta, jari) else Titik(p, v, versi, !selesai(t), diminta, jari)
     }
 
     @Synchronized fun selesai(t: Double) = abs(keadaan(t).first - akhir) < 0.0008 && (jari || t - mulai >= lama)
@@ -220,7 +227,8 @@ class ZoomLayar {
         val h = (t - lalu).coerceIn(0.0, 0.05)
         if (mula) { sisa = 0.0; lajuSisa = 0.0 }
         else {
-            if (versi != g.versi) { sisa = x + v * h - g.letak; lajuSisa = v - g.laju }
+            // Jari meminta zoom baru di hampir setiap detak, dan letaknya selalu menyambung; layarnya menempel saja
+            if (versi != g.versi && !g.jari) { sisa = x + v * h - g.letak; lajuSisa = v - g.laju }
             else {
                 val w = lajuSisa + LAJU * sisa
                 val e = exp(-LAJU * h)

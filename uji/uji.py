@@ -44,6 +44,7 @@ import atexit
 def simpanlog(): # juga saat uji terhenti di tengah jalan karena aplikasinya keluar sendiri
     if os.path.exists(f'{O}/crash.txt'): return
     log=sh('logcat','-d').decode(errors='replace'); open(f'{O}/log.txt','w').write('\n'.join(l for l in log.split('\n') if re.search(r'KameraPro|kamerav60pro|FATAL|ANR in',l))[-300000:])
+    if 'ANR in id.tjkt' in log: sh('root'); time.sleep(3); open(f'{O}/anr.txt','w').write(s('cat $(ls -t /data/anr/* | head -4)')[:400000])
     i=log.find('FATAL EXCEPTION'); open(f'{O}/crash.txt','w').write(log[i:i+4000] if i>=0 else '')
 atexit.register(simpanlog)
 def tap(b): s(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
@@ -114,7 +115,7 @@ elif MODE.startswith('lensaroda'):
     foto('01-diam'); tap(d); time.sleep(3); foto('02-dua'); tap(a); time.sleep(3); pegang('03-kecil',250); pegang('04-tele',-420); foto('05-hilang'); pegang('06-besar',-420); pegang('07-besar',-420); tap(a); time.sleep(3)
     ketuk('Video',7); a=cari('Lensa Utama'); x,y=(a[0]+a[2])//2,(a[1]+a[3])//2; pegang('08-video',-300); rekamlayar('09-putar',lambda:(s(f'input swipe {x} {y} {x-300} {y} 2500'),s(f'input swipe {x-300} {y+200} {x+400} {y+200} 2500')),10)
     rana(4); pegang('10-rekam',-300,2000); pegang('11-rekam',380,2000); rana(6); tap(cari('Lensa Utama')); time.sleep(2); ketuk('Kontrol manual',2); foto('12-panel'); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2; pegang('13-panel-roda',-200); foto('14-panel-kembali'); s('input keyevent 4'); time.sleep(1); b=cari('Lensa Utama'); x,y=(b[0]+b[2])//2,(b[1]+b[3])//2
-    s(f'input swipe {x} {y} {x} {y} 700'); foto('15-tahan'); s('input keyevent 3'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('16-kembali')
+    s(f'input swipe {x} {y} {x} {y} 700'); foto('15-tahan'); s('input keyevent 3'); time.sleep(2); s(f'am start -W -n {A}/.MainActivity'); time.sleep(5); foto('16-kembali'); d=cari('Zoom 2 kali'); u,v=(d[0]+d[2])//2,(d[1]+d[3])//2; s(f'input swipe {u} {v} {u} {v} 380'); time.sleep(3); foto('17-ketuk-lama')
 elif MODE.startswith('zoompotong'): # 3x dipotong dari lensa utama; bolak-balik dengan jeda berbeda-beda, termasuk tepat saat kamera baru diminta menyempit
     ketuk('Video',8); ketuk('Penstabil',2); ketuk('Mati',4); s('input keyevent 4'); time.sleep(2)
     for m in ('Video','Video lagi'):
