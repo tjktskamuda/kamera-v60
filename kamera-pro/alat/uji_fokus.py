@@ -222,4 +222,29 @@ pindah = np.abs(v[:, :2] - v[0, :2]).max()
 print(f"fokus telefoto: sebelum tampil di {v[0, 0] * 100:.0f} {v[0, 1] * 100:.0f}, sesudahnya bergeser paling jauh {pindah * 100:.0f} dari 100, di bendanya {v[:, 2].mean() * 100:.0f}% waktu")
 assert v[:, 2].all() and v[:, :2].min() > 0.15 and v[:, :2].max() < 0.85, "telefoto diarahkan ke luar objeknya"
 assert pindah < 0.1, "tempat fokusnya berpindah sesudah telefoto tampil"
+
+# Pucuk benda yang tembus pandang: model kadang melihatnya, kadang melihat tembok di belakangnya. Di video 6.9 pucuknya kabur lalu tajam lagi.
+pola1, pola2 = tekstur(400, 500, (90, 120, 150)), tekstur(400, 400, (190, 90, 60))
+def botol(tampak):
+    m = (abs(xx - 84) < 16) & (yy > 100) & (yy < 215); pucuk = m & (yy < 128)
+    g = np.where(m[..., None], pola2[yy, xx], pola1[yy + 60, xx + 60])
+    return np.dstack([g, np.full((T, L), 255)]).astype(np.uint8), m, pucuk, np.where(m & (tampak | ~pucuk), 3.0, 1 + yy / T * 0.3).astype(np.float32)
+lib.fokus_tele(f, 0.)
+lib.fokus_zoom(f, 1.)
+lib.fokus_ulang(f)
+minta, ke, H = None, 0, []
+for j in range(330):
+    tampak = ke < 4 or (ke % 2 == 0 and j < 240) # berselang-seling, lalu benar-benar hilang
+    rgba, m, pucuk, d = botol(tampak)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 12:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0); minta = None; ke += 1
+    if not minta: lib.fokus_mulai(f); minta = (j, d)
+    b = np.abs(keluar[..., 0].astype(int) - 128); inti = pucuk & (abs(xx - 84) < 11) & (yy > 106) & (yy < 122)
+    H.append((b[inti].mean(), b[(abs(xx - 84) < 11) & (yy > 140) & (yy < 200)].mean(), b[(abs(xx - 84) > 40)].mean()))
+H = np.array(H)
+print(f"pucuk tembus pandang: selagi berselang kaburnya paling banyak {H[60:240, 0].max():.0f}, bendanya {H[60:, 1].max():.0f}, latarnya {H[60:, 2].min():.0f} dari 127; sesudah benar-benar hilang {H[300:, 0].min():.0f}")
+assert H[60:240, 0].max() < 30 and H[60:, 1].max() < 20, "pucuknya kabur lalu tajam lagi"
+assert H[300:, 0].min() > 40 and H[60:, 2].min() > 60, "bagian yang benar-benar jauh harus tetap kabur"
 print("lulus")

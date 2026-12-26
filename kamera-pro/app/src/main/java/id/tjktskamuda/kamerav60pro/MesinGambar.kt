@@ -1706,6 +1706,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         slot.waktu = tempat?.saat ?: pengisi?.isi() ?: if (dari != null) waktuPerekam(dari.stempel) else antreWaktu + (jam - antreJam)
         slot.tampil = tampil
         slot.lebar = besar / tampil
+        if (b != null) sejakTampil = SystemClock.elapsedRealtime()
+        slot.jaga = SystemClock.elapsedRealtime() - sejakTampil < PenjagaWarna.LAMA
         // Menurut saat dipotretnya: gambar yang sempat menunggu diolah beruntun dalam sekejap
         val jeda = if (antreJam == 0L) dt else ((slot.waktu - antreWaktu) / 1e9f).coerceIn(0.005f, 0.1f)
         antreWaktu = slot.waktu
@@ -1717,7 +1719,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val kemiringan = sudut
         val dikirim = System.nanoTime()
         val zoom = besar
-        fun olah(ada: Boolean) = pengenal.olah(slot.analisis, kemiringan, jeda, zoom, ada, dikirim) { h.post { slot.siap = true; keluarkanSinema(s) } }
+        fun olah(ada: Boolean) { slot.terbaca = ada; pengenal.olah(slot.analisis, kemiringan, jeda, zoom, ada, dikirim) { h.post { slot.siap = true; keluarkanSinema(s) } } }
         val kanvas = kirimSinema.getOrPut(slot) { KanvasKirim(egl, Inti.L, Inti.T + IntiStabil.T, pembaca) }
         if (!rincian.ukur("kirim kecil") { s.siapkan(slot, kanvas, kecil, ::olah) }) olah(false)
         egl.pakaiKosong()
@@ -1773,6 +1775,20 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private val rincianSinema = Rincian(70, System::nanoTime, android.os.Debug::threadCpuTimeNanos) { buku.tulis("Sinematik: ${intiGambar.pada(it)}") }
     private val intiGambar = CatatanInti()
 
+    /** Kapan lensa terakhir mulai tampil, untuk [PenjagaWarna]. */
+    private var sejakTampil = -10_000L
+    private val penjagaWarna = PenjagaWarna()
+    private var jagaLalu = 0L
+    private fun jagaWarna(s: Sinematik, slot: Sinematik.Slot) {
+        if (beku != null || !slot.terbaca && !slot.jaga) penjagaWarna.lupakan()
+        else if (slot.terbaca && (slot.jaga || calon != null || !penjagaWarna.netral)) {
+            val dt = if (jagaLalu == 0L) 0.033f else ((slot.waktu - jagaLalu) / 1e9f).coerceIn(0.005f, 0.2f)
+            penjagaWarna.terima(slot.analisis.rgba, Inti.L, Inti.T, slot.tampil * slot.lebar, dt, slot.jaga)
+        } else if (penjagaWarna.netral) penjagaWarna.lupakan()
+        jagaLalu = slot.waktu
+        s.jaga = penjagaWarna.pengali
+    }
+
     private fun tampilkanSinema(s: Sinematik, slot: Sinematik.Slot) {
         slot.bebas = true
         pompa.bangunkan()
@@ -1785,6 +1801,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         if (prosesLalu != 0L) jedaMs += (((jam - prosesLalu) / 1e6f).coerceAtMost(1000f) - jedaMs) * 0.1f
         prosesLalu = jam
         if (perekam != null) tampilSinema++
+        rincianSinema.ukur("jaga") { jagaWarna(s, slot) }
         val l = slot.letak
         val st = penstabil
         if (l != null && st != null) {

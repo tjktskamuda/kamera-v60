@@ -93,6 +93,7 @@ struct Fokus {
     std::vector<float> px, py;                   // pergeseran per piksel: isi x berasal dari x + p di bingkai lalu
     std::vector<float> peta, sasaran, orang, sem; // kedalaman tampil, kedalaman tujuan, topeng orang, sementara
     std::vector<float> utuh;                     // permukaan yang menyambung dengan titik fokus
+    std::vector<uint8_t> raguTitik;              // baru sekali terlihat lepas dari objeknya, lihat terimaKedalaman
     std::vector<float> asing;                    // lihat hitungAsing
     std::vector<float> lamaAsing = std::vector<float>(N);
     float bagianAsing = 0;
@@ -665,7 +666,15 @@ struct Fokus {
         if (cocok < 0.5) { std::swap(sasaran, sem); jangkar(sem, lamaAsing); ingatPeta(); return; } // pemandangan berganti
         float s = (float) std::min(1.33, std::max(0.75, c / vx)), t = float((sy - s * sx) / n);
         // Sebagian kembali ke skala asli agar penyelarasan tidak hanyut dalam jangka panjang
-        for (int i = 0; i < N; i++) sasaran[i] = (baru[i] * s + t) * 0.88f + baru[i] * 0.12f;
+        // Bagian objek yang tembus pandang atau licin kadang terlihat sejauh latarnya di satu peta, lalu kembali di peta berikutnya, dan
+        // ujungnya kabur-tajam bergantian. Selama objeknya diam, bagian itu baru dilepas bila peta berikutnya berkata sama.
+        raguTitik.resize(N, 0);
+        const bool diam = putus < 0.3f && fabsf(logf(zoomMinta / zoom)) < 0.02f;
+        for (int i = 0; i < N; i++) {
+            const float b = (baru[i] * s + t) * 0.88f + baru[i] * 0.12f;
+            const bool lepas = diam && utuh[i] > 0.5f && fabsf(sasaran[i] - dalam) < 0.25f && b < sasaran[i] - 0.18f && fabsf(gx[i]) + fabsf(gy[i]) < 4;
+            if (lepas && !raguTitik[i]) raguTitik[i] = 1; else { raguTitik[i] = 0; sasaran[i] = b; }
+        }
         ingatPeta();
     }
 

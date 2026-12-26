@@ -157,7 +157,7 @@ void main(){
  * terlihat sebagai bayangan di sekeliling tiap garis. Selama lingkarannya masih kecil, kaburnya dihitung langsung dari gambar penuh; begitu
  * cukup besar untuk disimpan di gambar kecil tanpa terlihat bedanya, barulah hasil [BOKEH] yang dipakai.
  */
-private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform sampler2D uKasar; uniform float uJari; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
+private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform sampler2D uKasar; uniform float uJari; uniform float uAda; uniform vec3 uJaga; uniform float uCermin; uniform vec2 uUkuran;\n" +
     NILAI + WARNA + KELUAR + """
 void main(){
   vec2 s = vP;
@@ -176,6 +176,7 @@ void main(){
     }
     if (t > 0.0) c = mix(c, texture(uBlur, s).rgb, t);
   }
+  if (uJaga != vec3(1.0)) { vec3 l = c*c; c = sqrt(uJaga*l/(1.0 + (uJaga - 1.0)*l)); } // lihat PenjagaWarna; putih tetap putih
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = keluar(c, 1.0);
 }"""
@@ -203,6 +204,9 @@ class Sinematik {
         var tampil = 1f
         /** Zoom gambarnya sendiri dibanding [tampil]; di bawah 1 selama zoom keluar, lihat [lebarPenampung]. */
         var lebar = 1f
+        /** Lensanya baru saja berganti, jadi warnanya dijaga; dan gambar kecilnya sudah terbaca. */
+        var jaga = false
+        @Volatile var terbaca = false
         /** Gambar kecil untuk penstabil: sudah terisi, dan masih dibaca utas lain. */
         @Volatile var kecilAda = false
         @Volatile var kecilSibuk = false
@@ -255,6 +259,8 @@ class Sinematik {
     private val pBokeh by malas { Program(BOKEH) }
     private val pRata by malas { Program(RATA) }
     private val pGabung by malas { Program(GABUNG) }
+    /** Pengali terang linear tiap warna, lihat [PenjagaWarna]. */
+    var jaga = floatArrayOf(1f, 1f, 1f)
     private var jari = 0f
     /** [jari] pada gambar yang sedang diolah: gambar yang lebih lebar isinya lebih kecil, jadi blurnya juga. */
     private var jariKini = 0f
@@ -370,6 +376,7 @@ class Sinematik {
         pGabung.tekstur(5, kDekat.tekstur, "uDekat")
         pGabung.tekstur(6, kKasar.tekstur, "uKasar")
         GLES30.glUniform1f(pGabung.u("uJari"), jariKini)
+        GLES30.glUniform3f(pGabung.u("uJaga"), jaga[0], jaga[1], jaga[2])
         val t = ((jariKini - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
         GLES30.glUniform1f(pGabung.u("uCermin"), cermin.toFloat())

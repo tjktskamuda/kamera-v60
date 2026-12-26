@@ -37,9 +37,9 @@ if MODE=='a':
     s(f'am start -W -n {A}/.MainActivity'); time.sleep(4); foto('00-izin'); s(f'am force-stop {A}')
 s(f'pm grant {A} android.permission.CAMERA'); s(f'pm grant {A} android.permission.RECORD_AUDIO')
 mulai(); foto('01-foto')
-def rekamlayar(n,aksi,dur=9):
+def rekamlayar(n,aksi,dur=9,jeda=1.2):
     p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {dur} --size 540x1196 --bit-rate 8000000 /sdcard/{n}.mp4'])
-    time.sleep(1.2); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
+    time.sleep(jeda); aksi(); p.wait(timeout=60); sh('pull',f'/sdcard/{n}.mp4',f'{O}/{n}.mp4')
 import atexit
 def simpanlog(): # juga saat uji terhenti di tengah jalan karena aplikasinya keluar sendiri
     if os.path.exists(f'{O}/crash.txt'): return
@@ -103,7 +103,7 @@ elif MODE.startswith('dunia'):
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
     if 'layar' in MODE: # layar direkam selagi zoomnya bergerak, untuk dibandingkan dengan rekamannya
         for i in range(3):
-            rekamlayar(f'layar{i}a',lambda:(tap(a),time.sleep(3)),6); time.sleep(3); rekamlayar(f'layar{i}b',lambda:(tap(c),time.sleep(3)),6); time.sleep(3)
+            rekamlayar(f'layar{i}a',lambda:(tap(a),time.sleep(3)),13,4); rekamlayar(f'layar{i}b',lambda:(tap(c),time.sleep(3)),13,4)
     if 'bolak' in MODE:
         for w in (1.2,.9,1.6,1.1): tap(a); time.sleep(w); tap(c); time.sleep(2.5)
     rana(20)
