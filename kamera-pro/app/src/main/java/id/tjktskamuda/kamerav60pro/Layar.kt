@@ -117,6 +117,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         utas.quitSafely()
     }
 
+    private fun antre(): Long = try { Prosesor.antre() } catch (e: Throwable) { 0L }
     private fun tempatkan() { try { berbeda = Prosesor.tempatkan(null, pilihan.diCepat) != 0L } catch (e: Throwable) { Log.w("KameraPro", "Inti cepat", e) } }
 
     /** Sekitar sedetik sekali: berapa lama utas ini mengantre, dan apakah lebih baik pindah; lihat [PilihanInti]. */
@@ -173,12 +174,14 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         // Layar 120 Hz cukup digambar 60 kali per detik. Bila GPU-nya sedang penuh, lebih jarang lagi, supaya rekamannya tidak ikut tertahan
         if (lalu != 0L && saat - lalu < maxOf(11_000_000L, lama * 3 / 2)) { jadwalkan(); return@FrameCallback }
         val mulai = System.nanoTime()
+        val antreMula = antre()
         menunggu = 0L
         try { gambar(saat); gagal = 0 } catch (e: RuntimeException) {
             Log.w("KameraPro", "Menggambar layar", e)
             if (++gagal > 20) bisa = false
         }
-        lama += (minOf(System.nanoTime() - mulai - menunggu, 200_000_000L) - lama) / 4
+        // Mengantre prosesor bukan tanda GPU-nya penuh. Dulu ikut dihitung: satu gambar yang terlambat membuat beberapa berikutnya sengaja dijarangkan
+        lama += (minOf(System.nanoTime() - mulai - menunggu - (antre() - antreMula), 200_000_000L).coerceAtLeast(0L) - lama) / 4
         timbangInti()
         if (zoom.bergerak || synchronized(kunci) { berikut != null }) jadwalkan()
     }
@@ -207,7 +210,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         if (pagarKini != 0L) GLES30.glDeleteSync(pagarKini)
         pagarKini = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         e.tampilkan(tujuan)
-        catatan.catat(System.nanoTime(), zoom.bergerak, z, g.diminta, s, System.nanoTime() - b.waktu)
+        catatan.catat(System.nanoTime(), zoom.bergerak, z, g.diminta, s, System.nanoTime() - b.waktu, antre())
         buang(lama, pagarLama)
     }
 

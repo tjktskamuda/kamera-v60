@@ -727,23 +727,28 @@ class CatatanLayar(private val tulis: (String) -> Unit) {
     private var sahut = -1
     private var belum = false
     private var umur = 0L
+    private var antreLalu = 0L
+    private var antreJeda = 0L
 
-    @Synchronized fun ulang() { mula = 0L; lalu = 0L; banyak = 0; terlama = 0L; sahut = -1; umur = 0L }
+    @Synchronized fun ulang() { mula = 0L; antreJeda = 0L; lalu = 0L; banyak = 0; terlama = 0L; sahut = -1; umur = 0L }
 
     /**
      * Dipanggil setiap kali layar digambar pada saat [jam] (nanodetik).
      * @param zoom yang tergambar, 0 = tidak dicatat; [minta] = saat pengguna memintanya dan [kini] = saat ini, dalam detik
      * @param usia umur gambarnya sejak dipotret (nanodetik)
+     * @param antre jumlah waktu utasnya mengantre prosesor sejak dibuat (nanodetik), supaya sebab jedanya diketahui
      */
-    @Synchronized fun catat(jam: Long, bergerak: Boolean, zoom: Float = 0f, minta: Double = 0.0, kini: Double = 0.0, usia: Long = 0L) {
-        if (mula != 0L) { banyak++; terlama = maxOf(terlama, jam - lalu); umur = maxOf(umur, usia) }
+    @Synchronized fun catat(jam: Long, bergerak: Boolean, zoom: Float = 0f, minta: Double = 0.0, kini: Double = 0.0, usia: Long = 0L, antre: Long = 0L) {
+        if (mula != 0L) { banyak++; if (jam - lalu > terlama) { terlama = jam - lalu; antreJeda = antre - antreLalu }; umur = maxOf(umur, usia) }
         lalu = jam
+        antreLalu = antre
         if (zoom > 0f) {
             if (minta != diminta) { diminta = minta; sahut = -1; belum = true } else if (belum && abs(ln(zoom / awal)) > 0.004f) { sahut = ((kini - minta) * 1000).toInt(); belum = false }
             if (!bergerak) awal = zoom
         }
         if (bergerak) { if (mula == 0L) mula = jam; return }
         if (mula != 0L && jam > mula && banyak > 2) tulis("zoom di layar: ${(banyak * 1_000_000_000L + (jam - mula) / 2) / (jam - mula)} gambar/detik, jeda terlama ${terlama / 1_000_000} ms" +
+            (if (antreJeda >= 1_000_000) " (mengantre ${antreJeda / 1_000_000})" else "") +
             (if (sahut > 0) ", menyahut $sahut ms" else "") + if (umur > 0) ", gambarnya paling lama ${umur / 1_000_000} ms sejak dipotret" else "")
         ulang()
     }

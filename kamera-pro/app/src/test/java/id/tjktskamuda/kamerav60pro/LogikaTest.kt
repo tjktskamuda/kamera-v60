@@ -554,6 +554,9 @@ class LogikaTest {
         for (i in 1..60) c.catat(300 * ms + i * 16 * ms + (if (i > 30) 40 * ms else 0), i < 60)
         assertEquals(listOf("zoom di layar: 60 gambar/detik, jeda terlama 56 ms"), b)
         c.catat(2000 * ms, false); c.catat(2300 * ms, false); assertEquals(1, b.size)
+        c.catat(3000 * ms, true, antre = 100 * ms)
+        for (i in 1..30) c.catat(3000 * ms + i * 16 * ms + (if (i > 9) 60 * ms else 0), i < 30, antre = 100 * ms + (if (i > 9) 45 * ms else 0))
+        assertEquals("sebab jedanya disebut", "zoom di layar: 56 gambar/detik, jeda terlama 76 ms (mengantre 45)", b.last())
     }
 
     @Test fun iramaRekamanRata() {

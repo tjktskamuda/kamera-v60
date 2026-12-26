@@ -743,7 +743,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         m.diminta = SystemClock.elapsedRealtime().let { kini -> mulaiGanti.takeIf { kini - it < 5000 } ?: kini }
         hilangAwal = hilang
         baru = m
-        if (modeSinema) pengenal.tunda = SystemClock.elapsedRealtime() + 600
+        if (modeSinema) { pengenal.tunda = SystemClock.elapsedRealtime() + 600; pengenal.hentikanKedalaman() }
         jadwalkan()
     }
 

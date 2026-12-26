@@ -133,7 +133,11 @@ class Pengenal(private val ctx: Context) {
     @Volatile private var dalamSibuk = false
     @Volatile private var dalamGagal = false
     @Volatile private var hasilDalam: Hasil? = null
-    private var mulaiDalam = 0L
+    /** Untuk menghentikan hitungan yang sedang berjalan; dijaga oleh [kunciHenti]. */
+    private var pilihanJalan: OrtSession.RunOptions? = null
+    private val kunciHenti = Any()
+    @Volatile private var dihentikan = false
+    @Volatile private var mulaiDalam = 0L
     /** Tingkat panas HP menurut Android, dan sejak kapan zoomnya tidak berubah; lihat [jedaKedalaman]. */
     @Volatile private var panas = 0
     private var mendengar = false
@@ -320,6 +324,12 @@ class Pengenal(private val ctx: Context) {
         baca()
     }
 
+    /**
+     * Lensa mulai berganti: hentikan hitungan jarak yang telanjur berjalan. Ia memakai tiga inti cepat, dan selagi kamera lain dibuka
+     * lamanya menjadi hampir satu detik; selama itu layarnya tersendat sampai 148 ms (log 7.5). Peta yang ada tetap mengikuti gerakan.
+     */
+    fun hentikanKedalaman() = synchronized(kunciHenti) { pilihanJalan?.let { dihentikan = true; try { it.setTerminate(true) } catch (e: Exception) { Log.w(TAG, "Menghentikan kedalaman", e) } }; Unit }
+
     private fun hindariYangPenuh(tunggu: Float) {
         val di = Prosesor.kini()
         val hindari = penghindar.lapor(SystemClock.elapsedRealtime(), tunggu, di) ?: return
@@ -330,13 +340,15 @@ class Pengenal(private val ctx: Context) {
     private fun hitungDalam(l: Int, t: Int, sudut: Int, g: Int) {
         val s = bukaDalam()
         if (s == null) { dalamSibuk = false; return }
+        val pilihan = OrtSession.RunOptions()
+        synchronized(kunciHenti) { dihentikan = false; pilihanJalan = pilihan }
         try {
             if (utasDalamnya.isNotEmpty()) sisihkan(utasDalamnya)
             rincianDalam.mulai()
             val mulai = SystemClock.elapsedRealtimeNanos()
             masukDalam.rewind()
             OnnxTensor.createTensor(lingkungan, masukDalam.asFloatBuffer().apply { limit(3 * l * t) }, longArrayOf(1, 3, t.toLong(), l.toLong())).use { x ->
-                s.run(mapOf("image" to x, "posisi" to posisi(l, t))).use { r ->
+                s.run(mapOf("image" to x, "posisi" to posisi(l, t)), pilihan).use { r ->
                     val y = r[0] as OnnxTensor
                     val d = buffer(l * t * 4)
                     d.asFloatBuffer().put(y.floatBuffer)
@@ -351,9 +363,17 @@ class Pengenal(private val ctx: Context) {
             rataDalam = if (rataDalam == 0f) ms else rataDalam + (ms - rataDalam) * 0.15f
             sesuaikanUkuran()
         } catch (e: Exception) {
-            Log.e(TAG, "Menghitung kedalaman", e)
-            dalamGagal = true
+            if (dihentikan) {
+                catat("kedalaman dihentikan, lensa berganti")
+                mulaiDalam = SystemClock.elapsedRealtime()
+            } else {
+                Log.e(TAG, "Menghitung kedalaman", e)
+                dalamGagal = true
+            }
             dalamSibuk = false
+        } finally {
+            synchronized(kunciHenti) { pilihanJalan = null }
+            pilihan.close()
         }
     }
 

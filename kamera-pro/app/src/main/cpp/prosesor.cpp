@@ -58,6 +58,9 @@ int prosesor_batasi(pid_t tid, unsigned long long topeng) {
 
 #ifdef __ANDROID__
 #include <jni.h>
+#include <cstdio>
+#include <fcntl.h>
+#include <unistd.h>
 
 static unsigned long long cepat() { static const unsigned long long t = prosesor_cepat("/sys/devices/system/cpu", nullptr); return t; }
 static unsigned long long berat() { static const unsigned long long t = prosesor_berat("/sys/devices/system/cpu"); return t; }
@@ -89,6 +92,17 @@ JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_hindari(JNIEnv*
 }
 
 JNIEXPORT jint JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_kini(JNIEnv*, jobject) { return sched_getcpu(); }
+
+/** Berapa lama pemanggilnya sudah mengantre inti prosesor sejak utasnya dibuat (nanodetik), 0 bila tidak diketahui. */
+JNIEXPORT jlong JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_antre(JNIEnv*, jobject) {
+    static thread_local struct Berkas { int f = open("/proc/thread-self/schedstat", O_RDONLY | O_CLOEXEC); ~Berkas() { if (f >= 0) close(f); } } b;
+    char isi[96];
+    const ssize_t n = b.f < 0 ? -1 : pread(b.f, isi, sizeof(isi) - 1, 0);
+    if (n <= 0) return 0;
+    isi[n] = 0;
+    long long jalan = 0, antre = 0;
+    return sscanf(isi, "%lld %lld", &jalan, &antre) == 2 ? (jlong) antre : 0;
+}
 
 }
 #endif
