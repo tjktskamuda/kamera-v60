@@ -45,7 +45,7 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
 
     @Synchronized fun isi() = baris.joinToString("\n") + if (terbuang > 0) "\n($terbuang baris lagi tidak dimuat)" else ""
 
-    private companion object { const val BATAS = 1600 }
+    private companion object { const val BATAS = 1200 }
 }
 
 /**
