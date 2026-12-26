@@ -555,3 +555,85 @@ fun kotakCahaya(gelap: Float): Int = floor(gelap / 2f).toInt()
 /** Seberapa jauh koreksi masih berlaku setelah cahaya berubah sejak diukur. */
 fun bobotTerang(selisihEv: Float): Float = exp(-(selisihEv / 3f) * (selisihEv / 3f))
 fun bobotRona(selisihMerah: Float, selisihBiru: Float): Float = exp(-(selisihMerah * selisihMerah + selisihBiru * selisihBiru) / 0.1225f)
+
+// ---- Warna tidak melompat saat lensa berganti ----
+
+/**
+ * Menahan lompatan warna dan terang sesaat sesudah lensa berganti pada mode Sinematik.
+ *
+ * Kamera yang baru dibuka masih mencari putih dan pajanannya. Di video 6.9 ultra-wide berubah 1,5 kali lebih biru dalam dua gambar, dan
+ * koreksinya ([PencocokWarna]) baru menyusul seperempat detik kemudian. Gambar kecil tiap bingkai sudah ada di prosesor sebelum bingkainya
+ * tampil, jadi lompatannya bisa diukur dan ditahan pada bingkai itu juga. Yang ditahan hanya perubahan mendadak: penahannya mengendur
+ * perlahan, sehingga warna yang sebenarnya tetap tercapai.
+ */
+class PenjagaWarna {
+    private var lalu = FloatArray(0)
+    private var kini = FloatArray(L * T * 3)
+    private var zoomLalu = 0f
+    private val tahan = FloatArray(3)
+    private val banding = Array(3) { FloatArray(MX * MY) }
+
+    /** Pengali terang linear untuk merah, hijau, dan biru. */
+    val pengali = floatArrayOf(1f, 1f, 1f)
+    val netral get() = pengali.all { it == 1f }
+
+    fun lupakan() { zoomLalu = 0f; tahan.fill(0f); pengali.fill(1f) }
+
+    /**
+     * @param rgba gambar kecil bingkai ini, [lebar] x [tinggi], dan [zoom] = zoomnya
+     * @param jaga lensanya baru saja berganti; selain itu penahannya hanya dilepas
+     */
+    fun terima(rgba: ByteBuffer, lebar: Int, tinggi: Int, zoom: Float, dt: Float, jaga: Boolean) {
+        cuplik(rgba, lebar, tinggi)
+        if (zoomLalu > 0f && jaga) ukur(zoom)?.let { for (i in 0..2) tahan[i] = (tahan[i] - it[i]).coerceIn(-0.8f, 0.8f) }
+        val e = exp(-dt / if (jaga) KENDUR else KENDUR / 2)
+        for (i in 0..2) { tahan[i] *= e; if (abs(tahan[i]) < 0.004f) tahan[i] = 0f; pengali[i] = exp(tahan[i]) }
+        val t = lalu; lalu = kini; kini = if (t.size == kini.size) t else FloatArray(L * T * 3)
+        zoomLalu = zoom
+    }
+
+    private fun cuplik(b: ByteBuffer, lebar: Int, tinggi: Int) {
+        for (y in 0 until T) for (x in 0 until L) for (c in 0..2) {
+            var s = 0f
+            for (j in 0..1) for (i in 0..1) s += LINEAR[b.get(((y * 2 + j) * tinggi / (2 * T) * lebar + (x * 2 + i) * lebar / (2 * L)) * 4 + c).toInt() and 255]
+            kini[(y * L + x) * 3 + c] = s / 4
+        }
+    }
+
+    private fun ambil(k: FloatArray, u: Float, v: Float, c: Int): Float {
+        val x = (u * L - 0.5f).coerceIn(0f, L - 1.001f); val y = (v * T - 0.5f).coerceIn(0f, T - 1.001f)
+        val i = x.toInt(); val j = y.toInt(); val p = x - i; val q = y - j; val o = (j * L + i) * 3 + c
+        return (k[o] * (1 - p) + k[o + 3] * p) * (1 - q) + (k[o + L * 3] * (1 - p) + k[o + L * 3 + 3] * p) * q
+    }
+
+    /** Seberapa jauh warnanya berubah sejak bingkai lalu (logaritma), pada bagian pandangan yang sama. Null bila terlalu sedikit yang bisa dibandingkan. */
+    private fun ukur(zoom: Float): FloatArray? {
+        val sempit = maxOf(zoom, zoomLalu)
+        var n = 0
+        for (y in 0 until MY) for (x in 0 until MX) {
+            val u = (x + 0.5f) / MX - 0.5f; val v = (y + 0.5f) / MY - 0.5f
+            val a = zoomLalu / sempit * 0.94f; val b = zoom / sempit * 0.94f
+            var terang = 0f; var gelap = 1f
+            for (c in 0..2) {
+                val p = ambil(lalu, 0.5f + u * a, 0.5f + v * a, c); val q = ambil(kini, 0.5f + u * b, 0.5f + v * b, c)
+                terang = maxOf(terang, p, q); gelap = minOf(gelap, p, q)
+                banding[c][n] = ln((q + 0.0008f) / (p + 0.0008f))
+            }
+            if (terang < 0.7f && gelap > 0.0012f) n++ // yang jenuh atau hitam tidak menunjukkan warnanya
+        }
+        if (n < 24) return null
+        return FloatArray(3) { c -> banding[c].sort(0, n); banding[c][n / 2] }
+    }
+
+    companion object {
+        private const val L = 21
+        private const val T = 38
+        private const val MX = 10
+        private const val MY = 18
+        /** Tetapan waktu mengendurnya (detik). */
+        private const val KENDUR = 0.8f
+        /** Lamanya dijaga sesudah lensa berganti (milidetik). */
+        const val LAMA = 1500L
+        private val LINEAR = FloatArray(256) { (it / 255f) * (it / 255f) }
+    }
+}

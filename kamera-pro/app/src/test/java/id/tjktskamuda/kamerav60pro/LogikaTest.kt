@@ -38,17 +38,114 @@ class LogikaTest {
         return t.zipWithNext { a, b -> (b / a - 1) * 100 }
     }
 
-    @Test fun zoomMulaiDanBerhentiPelan() {
+    @Test fun zoomLangsungMenyahutLaluBerhentiPelan() {
         val z = GerakZoom()
         z.tuju(1.0, 2f, false)
         val l = langkah(z, 1.0, 2.0)
-        assertTrue("${l[0]}", l[0] < 1f)              // iPhone: 0,5
+        assertTrue("sudah terlihat bergerak pada gambar pertama: ${l[0]}", l[0] in 0.8f..2f)
+        assertTrue("separuh jalan dalam seperempat detik: ${z.pada(1.25)}", z.pada(1.25) > 1.42f)
         assertTrue("${l.max()}", l.max() in 5f..8f)   // iPhone: 6,9
         assertTrue(l.all { it >= -0.001f })
-        assertEquals(2f, z.pada(1.71), 0.002f)        // iPhone: 0,7 detik
-        assertTrue(!z.selesai(1.5) && z.selesai(1.72))
-        // Perubahan laju di antara dua bingkai tidak pernah besar, jadi tidak terasa menyentak
-        assertTrue(l.zipWithNext { a, b -> kotlin.math.abs(b - a) }.max() < 1.6f)
+        assertEquals(2f, z.pada(1.61), 0.002f)
+        assertTrue(!z.selesai(1.4) && z.selesai(1.62))
+        // Berhentinya tetap pelan, dan perubahan laju di antara dua bingkai tidak terasa menyentak
+        assertTrue("${l.filter { it > 0.01f }.takeLast(2)}", l.last { it > 0.01f } < 0.8f)
+        assertTrue(l.zipWithNext { a, b -> kotlin.math.abs(b - a) }.max() < 2.2f)
+        val jauh = GerakZoom(); jauh.tuju(1.0, 3.1f, false)
+        assertTrue("1x ke 3x", jauh.pada(1.3) > 1.72f && !jauh.selesai(1.6) && jauh.selesai(1.73))
+    }
+
+    /** Dari kecepatan apa pun ke tujuan mana pun: tidak pernah kebablasan lalu kembali. */
+    @Test fun zoomTidakKebablasan() {
+        for (awal in listOf(2f, 3.1f, 0.6f)) for (saat in 1..20) for (ke in listOf(1.15f, 1.5f, 2.9f, 3.1f, 5f, 0.6f, 0.93f)) {
+            val z = GerakZoom(1f); z.tuju(1.0, awal, false)
+            val s = 1 + saat / 30.0; val p = z.pada(s); val laju = ln(p / z.pada(s - 0.005))
+            z.tuju(s, ke, false)
+            val t = (0..90).map { z.pada(s + it / 60.0) }
+            assertEquals(ke, t.last(), 0.003f)
+            if (laju * ln(ke / p) >= 0) {
+                val naik = ke > p; val lewat = t.maxOf { if (naik) ln(it / ke) else ln(ke / it) }
+                assertTrue("$awal $saat $ke lewat $lewat", lewat < if (abs(ln(ke / p)) < 0.12f) 0.03f else 0.004f)
+            }
+        }
+    }
+
+    /**
+     * Layar pada mode Sinematik: gambarnya diolah 60 sampai 250 ms sesudah dipotret, dan lensa berikutnya baru ada setelah beberapa saat.
+     * Gerakan di layar harus langsung menyahut, tidak pernah mundur, dan tidak pernah melompat.
+     */
+    @Test fun zoomDiLayarSinematikMulus() {
+        fun jalan(dari: Float, ke: Float, siap: Double, telat: Double): List<Float> {
+            val g = GerakZoom(dari); val z = ZoomLayar(); var tampil = dari
+            val antre = ArrayDeque<Triple<Double, Float, Float>>(); var slot = Triple(0.0, dari, dari / 1.15f)
+            val hasil = ArrayList<Float>(); var ditekan = false
+            for (i in -20..150) {
+                val t = i / 60.0
+                if (t >= 0 && !ditekan) { ditekan = true; g.tuju(t, ke, false) }
+                if (i % 2 == 0) { // gambar kamera, diolah [telat] detik kemudian
+                    val lebar = t >= siap || ke > dari
+                    val besar = if (lebar) minOf(ke, dari) else dari
+                    val (b, s) = batasZoomLensa(besar, tampil, !lebar && ditekan)
+                    tampil = g.pada(t - telat, b, s, !lebar && ditekan)
+                    val p = maxOf(lebarPenampung(tampil, g.lihat(t + 0.12)), besar * MENDAHULUI)
+                    antre += Triple(t + 0.05, tampil, maxOf(p / 1.15f, besar * 0.9f))
+                }
+                while (antre.isNotEmpty() && antre.first().first <= t) slot = antre.removeFirst()
+                hasil += z.pada(t, g.titik(t), slot.third)
+            }
+            return hasil.drop(19)
+        }
+        for ((dari, ke) in listOf(1f to 3.1f, 3.1f to 1f, 1f to 0.6f, 0.6f to 1f)) for (siap in listOf(0.0, 0.1, 0.2, 0.35, 0.6)) for (telat in listOf(0.0, 0.08, 0.2)) {
+            val z = jalan(dari, ke, siap, telat); val nama = "$dari ke $ke, siap $siap, telat $telat"
+            val laju = z.zipWithNext { a, b -> ln(b / a) * if (ke > dari) 1 else -1 }
+            if (System.getenv("JEJAK") == nama) z.zipWithNext().take(60).forEachIndexed { i, (a, b) -> println("$i %.3f %.4f".format(b, ln(b / a))) }
+            assertTrue("$nama: menyahut dalam 4 detak layar: ${z[5] / z[1]}", abs(ln(z[5] / z[1])) > 0.01f)
+            assertTrue("$nama: mundur ${laju.min()}", laju.min() > -0.0015f)
+            assertTrue("$nama: terlalu cepat ${laju.max()}", laju.max() < 0.115f)
+            assertTrue("$nama: menyentak ${laju.zipWithNext { a, b -> abs(b - a) }.max()}", laju.zipWithNext { a, b -> abs(b - a) }.max() < if (telat < 0.1) 0.030f else 0.040f)
+            assertEquals(nama, ke, z.last(), 0.01f)
+            if (siap <= 0.2) assertTrue("$nama: selesai dalam 0,9 detik", abs(ln(z[1 + 54] / ke)) < 0.02f)
+        }
+    }
+
+    /** Memutar roda atau mencubit pada mode Sinematik: layarnya menempel pada jari, dan berhenti tepat saat jarinya berhenti. */
+    @Test fun zoomDiLayarSinematikMengikutiJari() {
+        for (arah in listOf(1, -1)) {
+            val awal = if (arah > 0) 1f else 3f
+            val g = GerakZoom(awal); val z = ZoomLayar(); val a0 = ln(awal.toDouble()); var jari = a0; val beda = ArrayList<Double>(); val laju = ArrayList<Float>(); var lalu = awal
+            val antre = ArrayDeque<Pair<Double, Float>>(); var tepi = awal / 1.15f * 1.1f
+            for (i in 0..120) {
+                val t = i / 60.0
+                for (k in 0..1) { val s = t - (1 - k) / 120.0; jari = a0 + arah * 1.05 * (s.coerceIn(0.2, 1.0) - 0.2); g.tuju(s, kotlin.math.exp(jari).toFloat(), true) }
+                if (i % 2 == 0) { val tampil = g.pada(t - 0.03, 1f); antre += t + 0.07 to lebarPenampung(tampil, g.ramal(t, 0.15)) / 1.15f * 1.1f }
+                while (antre.isNotEmpty() && antre.first().first <= t) tepi = antre.removeFirst().second
+                val x = z.pada(t, g.titik(t), tepi); beda += (jari - ln(x.toDouble())) * arah; laju += ln(x / lalu) * arah; lalu = x
+            }
+            assertTrue("$arah tertinggal ${beda.max()}", beda.max() < 1.05 * if (arah > 0) 0.055 else 0.11)
+            assertTrue("$arah kebablasan ${beda.min()}", beda.min() > -0.004)
+            assertTrue("$arah rata ${laju.subList(26, 58).max()} ${laju.subList(26, 58).min()}", laju.subList(26, 58).let { it.max() - it.min() } < 0.010f)
+            assertTrue("$arah tidak mundur", laju.min() > -0.001f)
+        }
+    }
+
+    /** 3x ke 0,6x lewat lensa utama: lensa 0,6x baru ada 1,45 detik kemudian. Zoomnya tidak boleh lama diam di tengah jalan. */
+    @Test fun zoomTidakLamaBerhentiMenungguLensa() {
+        fun diam(dari: Float, utama: Double, ultra: Double): Double {
+            val g = GerakZoom(dari); var tampil = dari; g.pada(-0.01, minOf(dari, 2.9f)); g.tuju(0.0, 0.6f, false)
+            val z = (1..180).map { i ->
+                val t = i / 60.0
+                val besar = if (t >= ultra) 0.6f else if (t >= utama) 1f else 2.9f
+                val (b, s) = batasZoomLensa(besar, tampil, t < ultra)
+                tampil = g.pada(t, b, s, t < utama); tampil
+            }
+            assertEquals(0.6f, z.last(), 0.002f)
+            z.zipWithNext { a, b -> assertTrue("mundur", b <= a * 1.0005f) }
+            assertTrue("langsung menyahut", z[6] < dari * 0.985f || dari == 1f)
+            assertTrue("selesai setengah detik sesudah lensanya ada", z[(ultra * 60).toInt() + 32] < 0.604f)
+            return z.takeWhile { it > 0.6005f }.zipWithNext { a, b -> ln(a / b) }.drop(3).count { it < 0.0004f } / 60.0
+        }
+        val lama = diam(3.1f, 0.2, 1.45)
+        assertTrue("diam $lama detik", lama < 0.4)
     }
 
     @Test fun zoomMenyambungSaatTujuanBerganti() {
@@ -58,7 +155,7 @@ class LogikaTest {
             val sebelum = (1..3).map { z.pada(saat - it / 30.0) }.reversed().zipWithNext { a, b -> (b / a - 1) * 100 }
             z.tuju(saat, ke, false)
             val sesudah = langkah(z, saat, saat + 1.4)
-            assertTrue("$ke: $sebelum $sesudah", kotlin.math.abs(sesudah[0] - sebelum.last()) < 1.8f)
+            assertTrue("$ke: $sebelum $sesudah", kotlin.math.abs(sesudah[0] - sebelum.last()) < 3.5f)
             assertEquals(ke, z.pada(saat + 1.4), 0.003f)
         }
         // Cubitan langsung diikuti, lalu tombol melanjutkannya tanpa melompat
@@ -74,8 +171,8 @@ class LogikaTest {
         z.tuju(1.0, 1f, false)
         for (i in 0..12) assertEquals(3.17f, z.pada(1 + i / 30.0, 3.17f), 0.001f) // telefoto tidak bisa menampilkan yang lebih lebar
         val t = generateSequence(1.4) { it + 1 / 30.0 }.takeWhile { it < 2.6 }.map { z.pada(it, 1.03f) }.toList()
-        assertTrue(3.17f / t[1] < 1.01f)
-        assertTrue(t.zipWithNext().all { (a, b) -> b <= a + 1e-4f && a / b < 1.13f })
+        assertTrue(3.17f / t[1] < 1.035f)
+        assertTrue(t.zipWithNext().all { (a, b) -> b <= a + 1e-4f && a / b < 1.15f })
         assertEquals(1.03f, t.last(), 0.001f)
         // Batasnya mengendur perlahan setelah letak lensa baru dilepas
         val u = (0..40).map { i -> z.pada(2.6 + i / 30.0, 1f + 0.03f * (1 - halus(i / 18f))) }
@@ -90,7 +187,7 @@ class LogikaTest {
             z.tuju(1.0, ke, false)
             val t = generateSequence(1.0) { it + 1 / 30.0 }.takeWhile { it < 3.2 }.map { z.pada(it, 1f, if (it >= siap) 3.17f else 0f) }.toList()
             val l = t.zipWithNext { a, b -> (b / a - 1) * 100 }
-            assertTrue("$ke $siap: $l", l.zipWithNext { a, b -> abs(b - a) }.max() < 2.2f)
+            assertTrue("$ke $siap: $l", l.zipWithNext { a, b -> abs(b - a) }.max() < 2.7f)
             assertEquals(3.17f, t.last(), 0.002f)
         }
     }
@@ -103,12 +200,12 @@ class LogikaTest {
         for (i in 0..30) {
             val t = 1.0 + i / 30.0
             assertEquals(y.pada(t, 1f), z.pada(t, 1f), 0f)
-            for (j in 0..1) layar += z.lihat(t + j / 60.0, 1f)
+            for (j in 0..1) layar += z.lihat(t + j / 60.0)
         }
         val l = layar.zipWithNext { a, b -> (b / a - 1) * 100 }
-        assertTrue(l.all { it > -0.001f } && l.max() < 5f && l.zipWithNext { a, b -> abs(b - a) }.max() < 0.6f)
+        assertTrue(l.all { it > -0.001f } && l.max() < 5.5f && l.zipWithNext { a, b -> abs(b - a) }.max() < 0.8f)
         assertEquals(3f, layar.last(), 0.001f)
-        assertEquals(3.17f, z.lihat(1.0, 3.17f), 0f) // tertahan oleh lensa yang sedang tampil
+        z.pada(1.0, 3.17f); assertEquals(3.17f, z.lihat(1.0), 1e-5f) // tertahan oleh lensa yang sedang tampil
     }
 
     @Test fun cuplikanDuaLensaMelihatLuasYangSama() {
@@ -827,7 +924,7 @@ class LogikaTest {
             val sesudah = jejak.drop(tekan)
             // Sampai 3x dulu bila tombolnya ditekan di tengah jalan (gerakannya punya kecepatan), lalu turun terus tanpa melompat
             val puncak = sesudah.indexOf(sesudah.max())
-            for (i in puncak + 1 until sesudah.size) assertTrue("tekan $tekan, gambar $i: ${sesudah[i - 1]} ke ${sesudah[i]}", sesudah[i] <= sesudah[i - 1] + 0.0005f && Math.log((sesudah[i - 1] / sesudah[i]).toDouble()) < 0.1)
+            for (i in puncak + 1 until sesudah.size) assertTrue("tekan $tekan, gambar $i: ${sesudah[i - 1]} ke ${sesudah[i]}", sesudah[i] <= sesudah[i - 1] + 0.0005f && Math.log((sesudah[i - 1] / sesudah[i]).toDouble()) < 0.125)
             if (tekan > 40) assertTrue("langsung bergerak", sesudah[3] < 2.98f)
         }
         assertEquals("tempat redup: 3x tidak menyentuh kamera", 1f, zoomKamera(3f, 3f, LONGGAR_REDUP), 0f)

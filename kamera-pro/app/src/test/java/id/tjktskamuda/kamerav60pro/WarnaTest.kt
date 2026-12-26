@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -242,5 +243,39 @@ class WarnaTest {
         for (gelap in listOf(59f, 61f, 90f)) assertEquals(145f, kotlin.math.sqrt(Koreksi.terapkan(l(gelap), Koreksi.kasar(l(145f), l(gelap)).g)) * 255f, 6f)
         assertEquals("sama terang, tidak diubah", 1f, Koreksi.kasar(0.2f, 0.2f).g, 0.001f)
         assertTrue("yang hitam tidak dipaksa", Koreksi.kasar(0.3f, 0.0001f).g < 8.5f)
+    }
+
+    /**
+     * Video 6.9: sesudah 3x ke 0,6x, ultra-wide berubah 1,5 kali lebih biru dalam dua gambar dan baru dibetulkan delapan gambar kemudian,
+     * selagi zoomnya melebar. Warna di layar tidak boleh ikut melompat, dan pada akhirnya harus tetap warna yang sebenarnya.
+     */
+    @Test fun warnaTidakMelompatSaatLensaBerganti() {
+        fun gambar(zoom: Float, kali: FloatArray, n: Int): java.nio.ByteBuffer {
+            val b = java.nio.ByteBuffer.allocateDirect(168 * 308 * 4)
+            for (y in 0 until 308) for (x in 0 until 168) {
+                val u = (x - 84f) / 84 / zoom + 0.004f * sin(n * 0.7f); val v = (y - 154f) / 84 / zoom
+                val a = when { u * u + v * v < 0.05f -> floatArrayOf(0.9f, 0.88f, 0.85f); u > 0.6f -> floatArrayOf(0.30f, 0.28f, 0.10f); v > 0.5f -> floatArrayOf(0.10f, 0.09f, 0.05f); else -> floatArrayOf(0.12f, 0.06f, 0.04f) }
+                val pola = 0.7f + 0.3f * sin(u * 23f) * sin(v * 19f)
+                for (c in 0..2) { val l = a[c] * pola * kali[c]; b.put((y * 168 + x) * 4 + c, (255 * sqrt(l / (1 + l * 0.1f)).coerceIn(0f, 1f) + acak.nextGaussian().toFloat()).coerceIn(0f, 255f).toInt().toByte()) }
+            }
+            return b
+        }
+        for (telat in listOf(4, 7)) {
+            val j = PenjagaWarna(); val nampak = ArrayList<FloatArray>()
+            for (n in 0 until 75) {
+                val lensa = if (n < 12) 1f else 0f
+                val putih = floatArrayOf(if (n in 15..15 + telat) 0.68f else 1f, if (n in 15..15 + telat) 0.9f else 1f, if (n in 15..15 + telat) 1.35f else 1f)
+                val kali = FloatArray(3) { c -> putih[c] * if (lensa > 0f || n > 14) 1f else floatArrayOf(0.84f, 0.97f, 1.1f)[c] }
+                j.terima(gambar(1f - 0.4f * (n / 20f).coerceAtMost(1f), kali, n), 168, 308, 1f - 0.4f * (n / 20f).coerceAtMost(1f), 1 / 30f, n in 12..57)
+                nampak += FloatArray(3) { c -> kali[c] * j.pengali[c] }
+            }
+            val lompat = nampak.zipWithNext { a, b -> (0..2).maxOf { abs(kotlin.math.ln(b[it] / a[it])) } }
+            assertTrue("lompatan terbesar ${lompat.max()} (tanpa penjaga 0,39)", lompat.max() < 0.07f)
+            val jauh = nampak.maxOf { a -> (0..2).maxOf { abs(kotlin.math.ln(a[it])) } }
+            assertTrue("penyimpangan terbesar $jauh", jauh < 0.16f)
+            for (c in 0..2) assertEquals("warna akhirnya", 1f, nampak.last()[c], 0.02f)
+        }
+        val d = PenjagaWarna(); repeat(20) { d.terima(gambar(1f, floatArrayOf(1f + it * 0.01f, 1f, 1f), it), 168, 308, 1f, 1 / 30f, false) }
+        assertTrue("tanpa ganti lensa gambarnya tidak disentuh", d.netral)
     }
 }

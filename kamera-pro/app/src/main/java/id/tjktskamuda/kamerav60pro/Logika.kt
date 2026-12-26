@@ -95,9 +95,11 @@ fun angkaMenyala(angka: List<Float>, zoom: Float) = angka.indexOfLast { it <= zo
 // ---- Pergantian lensa ----
 
 /**
- * Zoom yang tampil sebagai fungsi waktu: mulai pelan, cepat di tengah, lalu berhenti pelan, seperti iPhone (2x dalam 0,7 detik).
+ * Zoom yang tampil sebagai fungsi waktu: langsung menyahut, cepat di tengah, lalu berhenti pelan. Lajunya yang tertinggi sama dengan iPhone.
  * Karena dihitung dari waktu bingkai dan bukan dari bingkai sebelumnya, bingkai yang terlambat diolah tidak membuatnya tersendat.
  * Bila tujuannya berganti di tengah jalan, kecepatannya menyambung. Semua hitungan memakai logaritma zoom supaya lajunya terasa rata.
+ *
+ * Diminta dari utas mana pun; dijalankan dengan [pada] oleh utas gambar dan dibaca dengan [lihat] oleh [ZoomLayar].
  */
 class GerakZoom(awal: Float = 1f) {
     private val c = DoubleArray(6).also { it[0] = ln(awal.toDouble()) } // polinom derajat lima terhadap (t - mulai)
@@ -105,74 +107,157 @@ class GerakZoom(awal: Float = 1f) {
     private var lama = 0.0
     private var akhir = c[0]
     private var jari = false
+    /** Batas terakhir pada [pada], dan saat pengguna meminta zoom yang sekarang. */
+    private var tepi = Double.NEGATIVE_INFINITY
+    private var diminta = -9.0
+    private var versi = 0
+    private var lajuJari = 0.0
     /** Zoom yang diminta; yang tampil bisa tertahan lebih sempit oleh batas pada [pada]. */
-    var tujuan = awal
+    @Volatile var tujuan = awal
         private set
 
     /** Posisi, kecepatan, dan percepatan pada [t]. */
-    private fun keadaan(t: Double): Triple<Double, Double, Double> {
+    private fun keadaan(t: Double): Pair<Double, Double> {
         val x = maxOf(0.0, t - mulai)
-        if (jari) {
-            val e = c[0] * exp(-x / TAU_JARI)
-            return Triple(akhir + e, -e / TAU_JARI, 0.0) // percepatannya tidak diteruskan, supaya tidak kebablasan
-        }
-        if (x >= lama) return Triple(akhir, 0.0, 0.0)
-        return Triple(c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * (c[4] + x * c[5])))),
-            c[1] + x * (2 * c[2] + x * (3 * c[3] + x * (4 * c[4] + x * 5 * c[5]))),
-            2 * c[2] + x * (6 * c[3] + x * (12 * c[4] + x * 20 * c[5])))
+        if (jari) { val e = c[0] * exp(-x / TAU_JARI); return akhir + e to -e / TAU_JARI }
+        if (x >= lama) return akhir to 0.0
+        return c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * (c[4] + x * c[5])))) to
+            c[1] + x * (2 * c[2] + x * (3 * c[3] + x * (4 * c[4] + x * 5 * c[5])))
     }
 
-    private fun arahkan(t: Double, ke: Double, denganJari: Boolean, segera: Boolean = false) {
-        val (p, v0, a) = keadaan(t)
-        val dariJari = jari
+    /** @param tertahan [ke] bukan tujuannya, hanya ujung lensa yang sedang tampil; lensa berikutnya belum siap */
+    private fun arahkan(t: Double, ke: Double, denganJari: Boolean, segera: Boolean = false, tertahan: Boolean = false) {
+        val (p, v0) = keadaan(t)
         mulai = t
         akhir = ke
         jari = denganJari
+        versi++
         if (denganJari) { c[0] = p - ke; return }
         val d = ke - p
         val v = v0.coerceIn(-4.0, 4.0)
-        val a0 = if (dariJari) 0.0 else a
-        val l = if (segera) 0.35 else (0.5 + 0.2 * abs(d) / LN2).coerceIn(0.35, 1.1)
+        val sejak = (t - diminta).coerceIn(0.0, 1.0)
+        val biasa = 0.42 + 0.18 * abs(d) / LN2
+        var l = when {
+            segera -> 0.3
+            // Lensa berikutnya baru ada lebih dari satu detik lagi: jalannya dipanjangkan, supaya tidak lama berhenti di tengah
+            tertahan -> maxOf(biasa, 1.15 - sejak)
+            else -> maxOf(0.75 * biasa, biasa - 0.5 * sejak) // sebagian waktunya sudah habis untuk menunggu lensanya
+        }.coerceIn(0.3, 1.2)
+        if (v * d > 0) l = minOf(l, maxOf(0.08, 3.0 * abs(d) / abs(v))) // sudah dekat dan masih cepat: jangan kebablasan
         lama = l
-        // Jerk minimum dari keadaan sekarang sampai diam di tujuan
-        c[0] = p; c[1] = v; c[2] = a0 / 2
-        c[3] = (20 * d - 12 * v * l - 3 * a0 * l * l) / (2 * l * l * l)
-        c[4] = (-30 * d + 16 * v * l + 3 * a0 * l * l) / (2 * l * l * l * l)
-        c[5] = (12 * d - 6 * v * l - a0 * l * l) / (2 * l * l * l * l * l)
+        // Dari keadaan sekarang sampai diam di tujuan. Percepatan awalnya sengaja besar: gerakan yang mulainya terlalu pelan terasa terlambat
+        val a0 = (10 * d - 6 * v * l).let { if (d >= 0) it.coerceIn(-8 * d, 16 * d) else it.coerceIn(16 * d, -8 * d) }
+        c[0] = p; c[1] = v; c[2] = a0 / 2 / (l * l)
+        c[3] = (20 * d - 12 * v * l - 3 * a0) / (2 * l * l * l)
+        c[4] = (-30 * d + 16 * v * l + 3 * a0) / (2 * l * l * l * l)
+        c[5] = (12 * d - 6 * v * l - a0) / (2 * l * l * l * l * l)
     }
 
     /** Minta zoom baru pada saat [t] (detik). [dariJari] = mengikuti cubitan, tanpa animasi. */
-    fun tuju(t: Double, z: Float, dariJari: Boolean) {
+    @Synchronized fun tuju(t: Double, z: Float, dariJari: Boolean) {
         if (z == tujuan) return
+        val ke = ln(maxOf(z, 0.01f).toDouble())
+        val jeda = t - diminta
+        lajuJari = if (!dariJari || !jari || jeda > 0.12) 0.0 else lajuJari + ((ke - ln(tujuan.toDouble())) / maxOf(jeda, 0.004) - lajuJari) * minOf(1.0, jeda / 0.04)
         tujuan = z
-        arahkan(t, ln(maxOf(z, 0.01f).toDouble()), dariJari)
+        diminta = t
+        arahkan(t, maxOf(ke, tepi), dariJari, segera = tepi > ke + 0.05)
     }
 
     /** Langsung di [z] tanpa gerakan. */
-    fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0 }
+    @Synchronized fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0; versi++ }
 
     /**
      * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
-     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika. [segera] = gerakannya
-     * pendek dan harus langsung terasa, lihat [MENDAHULUI].
+     * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika. [segera] = lensa berikutnya
+     * sudah siaga, jadi gerakan pendek sampai batas ini akan segera disambung, lihat [MENDAHULUI].
      */
-    fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
-        val b = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
-        val ke = maxOf(ln(maxOf(tujuan, sasaran, 0.01f).toDouble()), b)
-        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari, segera)
-        return exp(maxOf(keadaan(t).first, b)).toFloat()
+    @Synchronized fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
+        tepi = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
+        val ingin = ln(maxOf(tujuan, sasaran, 0.01f).toDouble())
+        val ke = maxOf(ingin, tepi)
+        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari, segera, tepi > ingin + 0.05)
+        return exp(maxOf(keadaan(t).first, tepi)).toFloat()
     }
 
     /** Zoom pada saat [t] untuk layar, yang digambar di antara gambar kamera. Gerakannya sendiri tidak berubah. */
-    fun lihat(t: Double, batas: Float = 0f): Float = maxOf(exp(keadaan(t).first).toFloat(), batas)
+    @Synchronized fun lihat(t: Double): Float = exp(maxOf(keadaan(t).first, tepi)).toFloat()
 
-    fun selesai(t: Double) = abs(keadaan(t).first - akhir) < 0.0008 && (jari || t - mulai >= lama)
+    /** Perkiraan zoom [depan] detik sesudah [t]. Gerakan jari diperkirakan terus dengan laju yang sama. */
+    @Synchronized fun ramal(t: Double, depan: Double): Float =
+        if (jari && t - diminta < 0.1) exp(maxOf(akhir + lajuJari.coerceIn(-6.0, 6.0) * depan, tepi)).toFloat() else lihat(t + depan)
+
+    /** Lihat [ZoomLayar]: letak (logaritma zoom), lajunya, dan [versi] yang bertambah setiap kali gerakannya diarahkan ulang. */
+    class Titik(val letak: Double, val laju: Double, val versi: Int, val bergerak: Boolean, val diminta: Double, val jari: Boolean = false)
+    @Synchronized fun titik(t: Double): Titik {
+        val (p, v) = keadaan(t)
+        return if (p < tepi) Titik(tepi, 0.0, versi, !selesai(t), diminta, jari) else Titik(p, v, versi, !selesai(t), diminta, jari)
+    }
+
+    @Synchronized fun selesai(t: Double) = abs(keadaan(t).first - akhir) < 0.0008 && (jari || t - mulai >= lama)
 
     private companion object {
         const val TAU_JARI = 0.03
         const val LN2 = 0.6931471805599453
     }
 }
+
+/**
+ * Zoom di layar pada mode Sinematik, dihitung sendiri pada tiap detak layar. Gambar yang tampil sudah diolah beberapa saat yang lalu,
+ * dan gerakan zoom diarahkan ulang menurut waktu gambar itu, bukan menurut jam. Tanpa kelas ini layarnya melompat ketika itu terjadi:
+ * selisihnya di sini dihabiskan perlahan seperti pegas tanpa pantulan, dengan kecepatan yang menyambung.
+ */
+class ZoomLayar {
+    private var versi = Int.MIN_VALUE
+    private var lalu = 0.0
+    private var x = 0.0
+    private var v = 0.0
+    private var sisa = 0.0
+    private var lajuSisa = 0.0
+    /** Masih ada yang harus digambar pada detak berikutnya. */
+    var bergerak = false
+        private set
+
+    fun lupakan() { versi = Int.MIN_VALUE }
+
+    /** @param terlebar zoom terlebar yang masih tertutup gambar yang ada di layar */
+    fun pada(t: Double, g: GerakZoom.Titik, terlebar: Float): Float {
+        val mula = versi == Int.MIN_VALUE
+        val dari = x
+        val h = (t - lalu).coerceIn(0.0, 0.05)
+        if (mula) { sisa = 0.0; lajuSisa = 0.0 }
+        else {
+            // Jari meminta zoom baru di hampir setiap detak, dan letaknya selalu menyambung; layarnya menempel saja
+            if (versi != g.versi && !g.jari) { sisa = x + v * h - g.letak; lajuSisa = v - g.laju }
+            else {
+                val w = lajuSisa + LAJU * sisa
+                val e = exp(-LAJU * h)
+                lajuSisa = (lajuSisa - LAJU * w * h) * e
+                sisa = (sisa + w * h) * e
+            }
+        }
+        versi = g.versi
+        lalu = t
+        x = g.letak + sisa
+        v = g.laju + lajuSisa
+        // Tepi gambar didekati makin pelan, supaya zoomnya tidak berhenti mendadak bila gambar yang lebih lebar terlambat datang
+        val tepi = ln(maxOf(terlebar, 0.01f).toDouble())
+        val terjauh = if (mula || dari <= tepi) tepi else tepi + (dari - tepi) * exp(-LAJU_TEPI * h)
+        if (x < terjauh) { x = terjauh; v = if (mula || h <= 0.0) 0.0 else minOf(0.0, (x - dari) / h); sisa = x - g.letak; lajuSisa = v - g.laju }
+        bergerak = g.bergerak || abs(sisa) > 0.0008 || abs(lajuSisa) > 0.01
+        if (!bergerak) { sisa = 0.0; lajuSisa = 0.0 }
+        return exp(x).toFloat()
+    }
+
+    private companion object { const val LAJU = 13.0; const val LAJU_TEPI = 20.0 }
+}
+
+/**
+ * Selama zoom keluar, gambar Sinematik dibuat lebih lebar daripada yang tampil saat itu: di layar ia baru muncul sekian lama kemudian,
+ * ketika zoomnya sudah lebih lebar lagi. [nanti] = zoom ketika gambar ini digantikan yang berikutnya. Yang terekam tetap zoom [tampil].
+ */
+fun lebarPenampung(tampil: Float, nanti: Float): Float = tampil * (nanti / tampil).coerceIn(LEBAR_TAMBAHAN, 1f)
+const val LEBAR_TAMBAHAN = 0.6f
 
 /**
  * Zoom yang dikerjakan kamera sendiri; sisanya dipotong di GPU. Kamera memotong dari sensornya, jadi lebih tajam daripada memotong
@@ -347,7 +432,7 @@ class Lengkung(private val tambah: FloatArray, private val letak: Sejajar, val l
          * dipercaya. Lengkungan yang tidak menambah apa-apa dibuang, tetapi letak bersamanya tetap berguna.
          */
         fun dari(tambah: FloatArray, mirip: FloatArray, letak: Sejajar, luasX: Float, luasY: Float): Lengkung? = when {
-            mirip.any { !it.isFinite() } || tambah.any { !it.isFinite() || abs(it) > 0.12f } || mirip[1] < 0.42f -> null
+            mirip.any { !it.isFinite() } || tambah.any { !it.isFinite() || abs(it) > 0.12f } || mirip[1] < 0.5f -> null
             mirip[1] - mirip[0] < 0.012f -> Lengkung(FloatArray(tambah.size), letak, luasX, luasY)
             else -> Lengkung(tambah, letak, luasX, luasY)
         }
@@ -566,21 +651,35 @@ class Penimbang {
     private companion object { const val MASA = 10_000_000_000L }
 }
 
-/** Mencatat seberapa rata layar digambar selama zoom bergerak. Satu baris untuk tiap gerakan. */
+/** Seberapa rata layar bergerak selama zoom, dan seberapa cepat ia menyahut. Ditulis sebagai satu baris setiap kali zoomnya selesai. */
 class CatatanLayar(private val tulis: (String) -> Unit) {
     private var mula = 0L
     private var lalu = 0L
     private var banyak = 0
     private var terlama = 0L
+    private var diminta = -9.0
+    private var awal = 1f
+    private var sahut = -1
+    private var belum = false
+    private var umur = 0L
 
-    fun ulang() { mula = 0L; lalu = 0L; banyak = 0; terlama = 0L }
+    @Synchronized fun ulang() { mula = 0L; lalu = 0L; banyak = 0; terlama = 0L; sahut = -1; umur = 0L }
 
-    /** Dipanggil setiap kali layar digambar pada saat [jam] (nanodetik). */
-    fun catat(jam: Long, bergerak: Boolean) {
-        if (mula != 0L) { banyak++; terlama = maxOf(terlama, jam - lalu) }
+    /**
+     * Dipanggil setiap kali layar digambar pada saat [jam] (nanodetik).
+     * @param zoom yang tergambar, 0 = tidak dicatat; [minta] = saat pengguna memintanya dan [kini] = saat ini, dalam detik
+     * @param usia umur gambarnya sejak dipotret (nanodetik)
+     */
+    @Synchronized fun catat(jam: Long, bergerak: Boolean, zoom: Float = 0f, minta: Double = 0.0, kini: Double = 0.0, usia: Long = 0L) {
+        if (mula != 0L) { banyak++; terlama = maxOf(terlama, jam - lalu); umur = maxOf(umur, usia) }
         lalu = jam
+        if (zoom > 0f) {
+            if (minta != diminta) { diminta = minta; sahut = -1; belum = true } else if (belum && abs(ln(zoom / awal)) > 0.004f) { sahut = ((kini - minta) * 1000).toInt(); belum = false }
+            if (!bergerak) awal = zoom
+        }
         if (bergerak) { if (mula == 0L) mula = jam; return }
-        if (mula != 0L && jam > mula && banyak > 2) tulis("zoom di layar: ${(banyak * 1_000_000_000L + (jam - mula) / 2) / (jam - mula)} gambar/detik, jeda terlama ${terlama / 1_000_000} ms")
+        if (mula != 0L && jam > mula && banyak > 2) tulis("zoom di layar: ${(banyak * 1_000_000_000L + (jam - mula) / 2) / (jam - mula)} gambar/detik, jeda terlama ${terlama / 1_000_000} ms" +
+            (if (sahut > 0) ", menyahut $sahut ms" else "") + if (umur > 0) ", gambarnya paling lama ${umur / 1_000_000} ms sejak dipotret" else "")
         ulang()
     }
 }

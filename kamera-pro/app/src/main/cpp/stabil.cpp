@@ -97,6 +97,11 @@ struct Bingkai {
     int asal = 0;          // gambarnya milik bingkai sekian nomor sesudah ini, 0 = sebelumnya
     int asalGanti = 0;     // demikian juga gambar cadangannya
     float oxGanti = 0, oyGanti = 0; // geseran gambar cadangan yang tidak terbaca giroskop
+    float keluar = 0;      // setengah tinggi keluarannya, sebelum dikoreksi panjang fokusnya; 0 = sebanding dengan penampungnya
+    // Letak kamera khayal terakhir untuk layar, lihat [zoomkan]
+    Q layar;
+    double miringLayar = 0;
+    int caraLayar = 0;
 };
 
 constexpr int LAMPAUNYA = 48;              // cukup untuk 0,5 detik pada 60 bingkai/detik
@@ -415,10 +420,9 @@ struct Stabil {
                 d.id = -9; // tanpa tetangga
                 // Bingkai pengisi pun dianggap dipotret pada saat tayangnya, supaya jalurnya sama dengan rekaman yang lengkap
                 d.t = d.tampil = x;
-                // Selama zoom berjalan, luas keluaran bingkai itu berbeda dari bingkai ini. Penampungnya selalu sebanding dengan
-                // keluarannya, jadi dari situlah luasnya diketahui. Kalau luas bingkai ini yang dipakai, tetangganya tampak kehabisan
-                // ruang dan penstabilnya lepas mendadak di awal dan akhir setiap zoom.
-                const float zoom = (d.hx / d.fokus) / (b.hx / b.fokus), kx = axAsli * zoom * d.fokus, ky = ayAsli * zoom * d.fokus;
+                // Selama zoom berjalan, luas keluaran bingkai itu berbeda dari bingkai ini. Kalau luas bingkai ini yang dipakai, tetangganya
+                // tampak kehabisan ruang dan penstabilnya lepas mendadak di awal dan akhir setiap zoom.
+                const float zoom = d.keluar > 0 && b.keluar > 0 ? d.keluar / b.keluar : (d.hx / d.fokus) / (b.hx / b.fokus), kx = axAsli * zoom * d.fokus, ky = ayAsli * zoom * d.fokus;
                 const double tx = d.t + geserWaktu;
                 Q v = j.v;
                 if (n < 0) { if (!j.pada(tj + n / 30.0, v)) continue; }
@@ -468,11 +472,31 @@ struct Stabil {
             if (pakai(lain, g) < pakai(h, b)) { h = lain; h.ganti = true; } else g = b;
         }
         // Pengaman terakhir: tepi gambar tidak boleh terlihat
-        if (pakai(h, g) > 0.999f) cariIkut(g, akhir, arahJalur(g.t + geserWaktu, horizon, j.miring), putarMiring, horizon, ax, ay, h);
+        if (pakai(h, g) > 0.999f) {
+            const Q aman = arahJalur(g.t + geserWaktu, horizon, j.miring);
+            akhir = antara(akhir, aman, cariIkut(g, akhir, aman, putarMiring, horizon, ax, ay, h));
+        }
         j.ada = true;
         j.cara = cara;
         j.t = tj;
         j.simpan(tj, baru);
+        if (depan <= 0.2) { Bingkai& c = cincin[id % NB]; c.layar = akhir; c.miringLayar = j.miring; c.caraLayar = cara; }
+        return true;
+    }
+
+    /**
+     * Bingkai yang sudah dihitung untuk layar, dilihat pada zoom [r] kali lebih besar. Letaknya tetap sama persis selama gambarnya cukup.
+     * Hanya bila zoomnya melebar sampai tepi gambar akan terlihat, kamera khayalnya ditarik ke tengah secukupnya.
+     */
+    bool zoomkan(int64_t id, float r, Hasil& h) {
+        h.ax /= r; h.ay /= r;
+        if (r >= 1) return true;
+        std::lock_guard<std::mutex> kk(kunci);
+        const Bingkai* p = cari(id);
+        if (!p || !jumlah || p->caraLayar == 0) return p != nullptr;
+        if (pakai(h, *p) <= 0.985f) return true;
+        const bool horizon = p->caraLayar == 2;
+        cariIkut(*p, p->layar, arahJalur(p->t + geserWaktu, horizon, p->miringLayar), dariPutaran({0, 0, p->miringLayar}), horizon, h.ax, h.ay, h);
         return true;
     }
 
@@ -755,11 +779,11 @@ void stabil_hapus(void* a) { delete (Alat*) a; }
 void stabil_giroskop(void* a, int64_t t, float x, float y, float z) { ((Alat*) a)->s.giroskop(t * 1e-9, {x, y, z}); }
 void stabil_percepatan(void* a, int64_t t, float x, float y, float z) { ((Alat*) a)->s.percepatan(t * 1e-9, {x, y, z}); }
 
-// d: {t, tampil, sapuan} detik; f: {hx, hy, lx, ly, sensor, sisi}; gambar kecil boleh kosong
+// d: {t, tampil, sapuan} detik; f: {hx, hy, lx, ly, sensor, sisi, setengah tinggi keluaran atau 0}; gambar kecil boleh kosong
 void stabil_bingkai(void* a, int64_t id, const double* d, const float* f, int lensa, const uint8_t* kecil, float cx, float cy) {
     Bingkai b;
     b.id = id; b.t = d[0]; b.tampil = d[1]; b.sapuan = (float) d[2];
-    b.hx = f[0]; b.hy = f[1]; b.lx = f[2]; b.ly = f[3]; b.sensor = f[4]; b.sisi = f[5]; b.lensa = lensa;
+    b.hx = f[0]; b.hy = f[1]; b.lx = f[2]; b.ly = f[3]; b.sensor = f[4]; b.sisi = f[5]; b.keluar = f[6]; b.lensa = lensa;
     Stabil& s = ((Alat*) a)->s;
     if (kecil) s.ukur(kecil, b, cx, cy);
     s.tambah(b);
@@ -800,6 +824,18 @@ bool stabil_hitung(void* a, int jalur, int64_t id, int cara, float miring, float
     const float r[7] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay, h.ganti ? 1.f : 0.f};
     memcpy(o + 9 * BARIS, r, sizeof r);
     return true;
+}
+// Hasil hitungan jalur layar [dari] untuk bingkai [id], pada zoom [r] kali lebih besar. Boleh dipanggil dari utas lain.
+bool stabil_zoomkan(void* a, int64_t id, float r, const float* dari, float* o) {
+    Hasil h;
+    for (int k = 0; k < BARIS; k++) memcpy(h.m[k].m, dari + 9 * k, sizeof h.m[k].m);
+    const float* e = dari + 9 * BARIS;
+    h.sapu = e[0]; h.hx = e[1]; h.hy = e[2]; h.sisi = e[3]; h.ax = e[4]; h.ay = e[5]; h.ganti = e[6] > 0.5f;
+    const bool ada = ((Alat*) a)->s.zoomkan(id, r, h);
+    for (int k = 0; k < BARIS; k++) memcpy(o + 9 * k, h.m[k].m, sizeof h.m[k].m);
+    const float x[7] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay, e[6]};
+    memcpy(o + 9 * BARIS, x, sizeof x);
+    return ada;
 }
 void stabil_ulang(void* a, int jalur) { ((Alat*) a)->jalur[jalur].ada = false; }
 
@@ -843,9 +879,9 @@ JNIEXPORT void JNICALL FN(giroskop)(JNIEnv*, jobject, jlong a, jlong t, jfloat x
 JNIEXPORT void JNICALL FN(percepatan)(JNIEnv*, jobject, jlong a, jlong t, jfloat x, jfloat y, jfloat z) { stabil_percepatan((void*) a, t, x, y, z); }
 JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong a, jlong id, jdoubleArray d, jfloatArray f, jint lensa, jobject kecil, jfloat cx, jfloat cy) {
     double dd[3];
-    float ff[6];
+    float ff[7];
     env->GetDoubleArrayRegion(d, 0, 3, dd);
-    env->GetFloatArrayRegion(f, 0, 6, ff);
+    env->GetFloatArrayRegion(f, 0, 7, ff);
     stabil_bingkai((void*) a, id, dd, ff, lensa, kecil ? (const uint8_t*) env->GetDirectBufferAddress(kecil) : nullptr, cx, cy);
 }
 JNIEXPORT void JNICALL FN(ukur)(JNIEnv* env, jobject, jlong a, jlong id, jobject kecil, jfloat cx, jfloat cy) { stabil_ukur((void*) a, id, (const uint8_t*) env->GetDirectBufferAddress(kecil), cx, cy); }
@@ -854,6 +890,12 @@ JNIEXPORT jboolean JNICALL FN(hitung)(JNIEnv* env, jobject, jlong a, jint jalur,
     if (!stabil_hitung((void*) a, jalur, id, cara, miring, depan, ax, ay, r)) return false;
     env->SetFloatArrayRegion(o, 0, 9 * BARIS + 7, r);
     return true;
+}
+JNIEXPORT void JNICALL FN(zoomkan)(JNIEnv* env, jobject, jlong a, jlong id, jfloat r, jfloatArray dari, jfloatArray o) {
+    float d[9 * BARIS + 7], h[9 * BARIS + 7];
+    env->GetFloatArrayRegion(dari, 0, 9 * BARIS + 7, d);
+    stabil_zoomkan((void*) a, id, r, d, h);
+    env->SetFloatArrayRegion(o, 0, 9 * BARIS + 7, h);
 }
 JNIEXPORT void JNICALL FN(ganti)(JNIEnv* env, jobject, jlong a, jlong id, jdouble waktu, jfloat hx, jfloat hy, jfloat lx, jfloat ly) {
     const float f[4] = {hx, hy, lx, ly};

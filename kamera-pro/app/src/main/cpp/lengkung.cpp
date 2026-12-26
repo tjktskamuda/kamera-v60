@@ -102,6 +102,33 @@ struct Lengkung {
         }
     }
 
+    /**
+     * Perbaiki memakai seluruh permukaan kemiripannya, bukan hanya puncaknya. Benda dekat yang sempit di depan tembok polos punya puncak yang
+     * landai dan semua tetangganya diam, sehingga dengan [ratakan] saja ia dianggap salah ukur: pucuknya tetap melompat 40 titik dari 1080.
+     * Di sini tiap titik memilih geseran yang paling mirip dikurangi selisihnya dengan tetangga, dan selisih yang besar tidak dihukum makin berat.
+     */
+    void pilih(float lentur, float batas) {
+        const float b2 = batas * batas;
+        for (int p = 0; p < 8; p++) for (int kk = 0; kk < K; kk++) {
+            const int k = p & 1 ? K - 1 - kk : kk, i = k % KX, j = k / KX;
+            int t[4], n = 0;
+            if (i > 0) t[n++] = k - 1;
+            if (i < KX - 1) t[n++] = k + 1;
+            if (j > 0) t[n++] = k - KX;
+            if (j < KY - 1) t[n++] = k + KX;
+            float c[NY][NX], terbaik = 1e9f; int bx = 1, by = 1;
+            for (int y = 0; y < NY; y++) for (int x = 0; x < NX; x++) {
+                float e = -pola[k] * cocok[k][y][x] + 0.0002f * ((x - LX) * (x - LX) + (y - LY) * (y - LY));
+                for (int l = 0; l < n; l++) { const float u = x - LX - d[t[l]][0], v = y - LY - d[t[l]][1], q = u * u + v * v; e += lentur * q * b2 / (q + b2); }
+                c[y][x] = e;
+                if (y > 0 && y < NY - 1 && x > 0 && x < NX - 1 && e < terbaik) { terbaik = e; bx = x; by = y; }
+            }
+            const float xx = c[by][bx - 1] + c[by][bx + 1] - 2 * terbaik, yy = c[by - 1][bx] + c[by + 1][bx] - 2 * terbaik;
+            d[k][0] = bx - LX + (xx > 1e-5f ? jepit((c[by][bx - 1] - c[by][bx + 1]) / (2 * xx), -0.5f, 0.5f) : 0);
+            d[k][1] = by - LY + (yy > 1e-5f ? jepit((c[by - 1][bx] - c[by + 1][bx]) / (2 * yy), -0.5f, 0.5f) : 0);
+        }
+    }
+
     // Kemiripan rata-rata petak yang berpola, dengan atau tanpa lengkungannya. Nol bila hampir semuanya polos.
     float mirip(bool pakai) const {
         float s = 0, n = 0;
@@ -131,6 +158,7 @@ void lengkung_hitung(const uint8_t* lebar, const uint8_t* sempit, float x, float
     for (int k = 0; k < K; k++) { s.bandingkan(k); s.puncak(k, 0, 0, 0.0005f); }
     s.ratakan(0.02f, 0.0005f, 3);
     for (int p = 0; p < 3; p++) { for (int k = 0; k < K; k++) s.puncak(k, s.d[k][0], s.d[k][1], 0.004f); s.ratakan(0.012f, 0.0003f, 2); }
+    s.pilih(0.002f, 5);
     hasil[0] = s.mirip(false); hasil[1] = s.mirip(true);
     // s.geserA dibaca pada p + d, jadi di gambar lebar geserannya d·skala
     for (int k = 0; k < K; k++) { keluar[2 * k] = s.d[k][0] * skala / W; keluar[2 * k + 1] = s.d[k][1] * skala / H; }

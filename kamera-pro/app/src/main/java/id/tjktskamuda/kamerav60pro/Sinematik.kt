@@ -157,7 +157,7 @@ void main(){
  * terlihat sebagai bayangan di sekeliling tiap garis. Selama lingkarannya masih kecil, kaburnya dihitung langsung dari gambar penuh; begitu
  * cukup besar untuk disimpan di gambar kecil tanpa terlihat bedanya, barulah hasil [BOKEH] yang dipakai.
  */
-private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform sampler2D uKasar; uniform float uJari; uniform float uAda; uniform float uCermin; uniform vec2 uUkuran;\n" +
+private const val GABUNG = KEPALA + SATU + "uniform sampler2D uGambar; uniform sampler2D uBlur; uniform sampler2D uDekat; uniform sampler2D uKasar; uniform float uJari; uniform float uAda; uniform vec3 uJaga; uniform float uCermin; uniform vec2 uUkuran;\n" +
     NILAI + WARNA + KELUAR + """
 void main(){
   vec2 s = vP;
@@ -176,6 +176,7 @@ void main(){
     }
     if (t > 0.0) c = mix(c, texture(uBlur, s).rgb, t);
   }
+  if (uJaga != vec3(1.0)) { vec3 l = c*c; c = sqrt(uJaga*l/(1.0 + (uJaga - 1.0)*l)); } // lihat PenjagaWarna; putih tetap putih
   if (uLook > 0.001) c = mix(c, applyLook(c, vec2(vP.x, 1.0 - vP.y), uUkuran), uLook);
   o = keluar(c, 1.0);
 }"""
@@ -201,6 +202,11 @@ class Sinematik {
         var siap = false
         /** Zoom di layar saat bingkai ini diterima. */
         var tampil = 1f
+        /** Zoom gambarnya sendiri dibanding [tampil]; di bawah 1 selama zoom keluar, lihat [lebarPenampung]. */
+        var lebar = 1f
+        /** Lensanya baru saja berganti, jadi warnanya dijaga; dan gambar kecilnya sudah terbaca. */
+        var jaga = false
+        @Volatile var terbaca = false
         /** Gambar kecil untuk penstabil: sudah terisi, dan masih dibaca utas lain. */
         @Volatile var kecilAda = false
         @Volatile var kecilSibuk = false
@@ -253,7 +259,11 @@ class Sinematik {
     private val pBokeh by malas { Program(BOKEH) }
     private val pRata by malas { Program(RATA) }
     private val pGabung by malas { Program(GABUNG) }
+    /** Pengali terang linear tiap warna, lihat [PenjagaWarna]. */
+    var jaga = floatArrayOf(1f, 1f, 1f)
     private var jari = 0f
+    /** [jari] pada gambar yang sedang diolah: gambar yang lebih lebar isinya lebih kecil, jadi blurnya juga. */
+    private var jariKini = 0f
 
     // Menyiapkan semuanya sekaligus membuat gambar kamera berhenti sesaat, jadi dicicil satu per bingkai.
     private val persiapan = ArrayDeque<() -> Any>().apply {
@@ -323,6 +333,7 @@ class Sinematik {
         s.analisis.peta.rewind()
         GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, Inti.L, Inti.T, GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, s.analisis.peta)
         jari += (jariBlur(bukaan) - jari) * (1f - kotlin.math.exp(-dt / 0.12f))
+        jariKini = jari * s.lebar
 
         lewat(pMasuk, kMasuk) { tekstur(0, s.gambar.tekstur, "uGambar"); tekstur(1, peta[0], "uPeta") }
         lewat(pRentangX, kRentangX) { tekstur(0, kMasuk.tekstur, "uA"); tekstur(1, kMasuk[1], "uO") }
@@ -336,7 +347,7 @@ class Sinematik {
         lewat(pBokeh, kBokeh) {
             tekstur(0, kKasar.tekstur, "uA")
             tekstur(1, kDekat.tekstur, "uDekat")
-            GLES30.glUniform1f(u("uJari"), jari)
+            GLES30.glUniform1f(u("uJari"), jariKini)
             GLES30.glUniform1f(u("uSampel"), SAMPEL[mutu])
         }
         lewat(pRata, kRata) { tekstur(0, kBokeh.tekstur, "uA") }
@@ -351,7 +362,7 @@ class Sinematik {
     private fun dekat(p: Program, dari: Int, x: Float, y: Float, awal: Float) {
         p.tekstur(0, dari, "uA")
         GLES30.glUniform2f(p.u("uArahGeser"), x, y)
-        GLES30.glUniform1f(p.u("uJari"), jari / 2)
+        GLES30.glUniform1f(p.u("uJari"), jariKini / 2)
         GLES30.glUniform1f(p.u("uAwal"), awal)
     }
 
@@ -364,8 +375,9 @@ class Sinematik {
         pGabung.tekstur(4, kRata.tekstur, "uBlur")
         pGabung.tekstur(5, kDekat.tekstur, "uDekat")
         pGabung.tekstur(6, kKasar.tekstur, "uKasar")
-        GLES30.glUniform1f(pGabung.u("uJari"), jari)
-        val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
+        GLES30.glUniform1f(pGabung.u("uJari"), jariKini)
+        GLES30.glUniform3f(pGabung.u("uJaga"), jaga[0], jaga[1], jaga[2])
+        val t = ((jariKini - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
         GLES30.glUniform1f(pGabung.u("uCermin"), cermin.toFloat())
         GLES30.glUniform1i(pGabung.u("uYuv"), yuv)

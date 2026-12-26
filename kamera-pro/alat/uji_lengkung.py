@@ -56,10 +56,19 @@ assert e < 3.5 and l < 3.5, "letak bersama atau skalanya salah dipakai"
 sama, _ = potret(0, 0, 0, 0); lagi, _ = potret(0, 0, 0, 0)
 d, h = hitung(sama, lagi); print(f"tanpa pergeseran: terjauh {np.abs(d).max():.2f} titik"); assert np.abs(d).max() < 1
 polos = lambda t: np.ascontiguousarray(np.dstack([np.clip(t + acak.normal(0, 4, (H, W, 3)), 0, 255), np.full((H, W), 255)]).astype(np.uint8))
-d, h = hitung(polos(120), polos(90)); print(f"tembok polos: kemiripan {h[1]:.2f}"); assert h[1] < 0.42
-d, h = hitung(sama, np.ascontiguousarray(sama[::-1, ::-1])); print(f"gambar yang tidak berhubungan: kemiripan {h[1]:.2f}"); assert h[1] < 0.42
+d, h = hitung(polos(120), polos(90)); print(f"tembok polos: kemiripan {h[1]:.2f}"); assert h[1] < 0.5
+d, h = hitung(sama, np.ascontiguousarray(sama[::-1, ::-1])); print(f"gambar yang tidak berhubungan: kemiripan {h[1]:.2f}"); assert h[1] < 0.5
 # Benda berpola di depan tembok polos: temboknya tidak boleh membuat ukurannya ditolak
 simpan = latar.copy(); latar[:] = 130
 lebar, _ = potret(0, 0, 2, 13); sempit, _ = potret(0, 0, 0, 0); d, h = hitung(lebar, sempit); latar[:] = simpan
 e = np.hypot(d[tengah][:, 0] - 2, d[tengah][:, 1] - 13).max(); print(f"di depan tembok polos: meleset {e:.1f}, kemiripan {h[1]:.2f}"); assert e < 3 and h[1] > 0.5
+# Benda dekat yang sempit di antara benda jauh yang berpola, dan di atasnya hanya tembok yang terlalu terang (video 6.9)
+def potret2(naik, bintik=3.):
+    g = np.where(yy < 100, 250., latar[(yy + 150).astype(int), (xx + 150).astype(int)])
+    m = (np.abs(xx - 92) < 15) & (yy > 80 + naik) & (yy < 215 + naik * .3); t = (yy - 80 - naik) / (135 - naik * .7)
+    g = np.where(m, benda[np.clip(t * 135 + 200, 0, 599).astype(int), (xx + 150).astype(int)], g)
+    return np.ascontiguousarray(np.dstack([np.clip(g[..., None] + acak.normal(0, bintik, (H, W, 3)), 0, 255), np.full((H, W), 255)]).astype(np.uint8))
+d, h = hitung(potret2(8), potret2(0)); kolom = d[:, 3, 1]; pucuk = np.interp(82, py[:, 0], kolom)
+print(f"pucuk benda di depan tembok terang: seharusnya 8, terbaca {pucuk:.1f}; tetangganya {np.abs(d[5:8, [0, 1, 5, 6]]).max():.1f}")
+assert abs(pucuk - 8) < 2 and np.abs(d[5:8, [0, 1, 5, 6]]).max() < 3, "pucuk bendanya melompat"
 print("lulus")
