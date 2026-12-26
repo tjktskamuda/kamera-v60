@@ -179,7 +179,7 @@ class LogikaTest {
         for ((ke, saat) in listOf(5f to 1.3, 1f to 1.35, 0.7f to 1.2, 3f to 1.6)) {
             val z = GerakZoom()
             z.tuju(1.0, 2f, false)
-            val sebelum = (1..3).map { z.pada(saat - it / 30.0) }.reversed().zipWithNext { a, b -> (b / a - 1) * 100 }
+            val sebelum = (3 downTo 1).map { z.pada(saat - it / 30.0) }.zipWithNext { a, b -> (b / a - 1) * 100 }
             z.tuju(saat, ke, false)
             val sesudah = langkah(z, saat, saat + 1.4)
             assertTrue("$ke: $sebelum $sesudah", kotlin.math.abs(sesudah[0] - sebelum.last()) < 3.5f)
@@ -198,21 +198,33 @@ class LogikaTest {
      * sedangkan bingkai yang diolah sesudahnya dipotret sampai 0,18 detik sebelumnya. Zoom di videonya tetap menyambung.
      */
     @Test fun zoomTidakMelompatSelagiTertinggal() {
-        for (tertinggal in listOf(0.02, 0.09, 0.15, 0.18)) for (irama in listOf(0.23, 0.37, 0.51)) for (kecepatan in listOf(1.0, 1.7)) {
-            val z = GerakZoom(1f)
-            val tekan = generateSequence(1.0) { it + irama * (if ((it * 10).toInt() % 2 == 0) 1.0 else kecepatan) }.takeWhile { it < 6 }.toMutableList()
-            var tiga = false; val jejak = ArrayList<Float>()
-            for (i in 27 until 240) {
-                val dipotret = i / 30.0
-                // Antreannya naik turun: kadang bingkainya langsung diolah, kadang beberapa menunggu lalu diolah beruntun
-                val jam = dipotret + if (i % 13 < 6) 0.02 else tertinggal
-                while (tekan.isNotEmpty() && tekan[0] <= jam) { tiga = !tiga; z.tuju(tekan.removeAt(0), if (tiga) 3.1f else 1f, false) }
-                jejak += z.pada(dipotret, MENDAHULUI, 1f)
+        for (macet in listOf(0L, 90L, 150L, 220L)) for (irama in listOf(230L, 370L, 510L, 900L)) for (selang in listOf(17, 26, 41)) {
+            val z = GerakZoom(1f); val jz = JamZoom()
+            val tekan = generateSequence(1000L) { it + irama + it * 7 % 130 }.takeWhile { it < 7000 }.toMutableList()
+            var tiga = false; var bergerak = false; var jam = 0L; val jejak = ArrayList<Float>()
+            fun ketuk(sampai: Long) { while (tekan.isNotEmpty() && tekan[0] <= sampai) { tiga = !tiga; z.tuju(tekan.removeAt(0) / 1000.0, if (tiga) 3.1f else 1f, false) } }
+            fun gambar(saat: Long): Float = z.pada(saat / 1e9, MENDAHULUI, 1f).also { bergerak = !z.selesai(saat / 1e9) }
+            for (i in 27 until 270) {
+                val dipotret = i * 1000L / 30
+                // Satu bingkai 21 ms; sesekali HP tertahan, lalu antreannya terkejar beruntun
+                jam = maxOf(jam, dipotret + 25) + (if (i % selang == 0) macet else 0L)
+                ketuk(jam)
+                jejak += gambar(jz.saat(dipotret * 1_000_000, jam * 1_000_000, bergerak))
+                jam += 21; ketuk(jam)
+                if (jam < dipotret + 50) gambar(minOf(jam * 1_000_000, (dipotret + 33) * 1_000_000 + jz.jeda)) // detak di antara dua bingkai
             }
             val l = jejak.zipWithNext { a, b -> ln(b / a) }
-            assertTrue("$tertinggal $irama $kecepatan: terbesar ${l.maxOf { abs(it) }}", l.all { abs(it) < 0.135f })
-            assertTrue("$tertinggal $irama $kecepatan: menyentak ${l.zipWithNext { a, b -> abs(b - a) }.max()}", l.zipWithNext { a, b -> abs(b - a) }.max() < 0.055f)
+            val nama = "tertahan $macet tiap $selang, tekan tiap $irama"
+            assertTrue("$nama: terbesar ${l.maxOf { abs(it) }}", l.all { abs(it) < 0.14f })
+            assertTrue("$nama: menyentak ${l.zipWithNext { a, b -> abs(b - a) }.max()}", l.zipWithNext { a, b -> abs(b - a) }.max() < 0.075f)
+            assertEquals(nama, if (tiga) 3.1f else 1f, jejak.last(), 0.01f)
         }
+    }
+
+    @Test fun zoomYangSudahSampaiTidakMundur() {
+        val z = GerakZoom(3.1f); z.tuju(1.0, 1f, false)
+        for (i in 0..30) z.pada(1 + i / 30.0)
+        assertEquals("antreannya terkejar 0,9 detik", 1f, z.pada(1.1), 0.001f)
     }
 
     @Test fun intiYangPenuhDihindariSebentar() {

@@ -1310,19 +1310,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Diisi [Kamera] saat lensa mulai diganti. */
     @Volatile var mulaiGanti = 0L
 
-    private var jedaZoom = 0L
-    /**
-     * Zoom mengikuti waktu bingkai dipotret, bukan saat bingkai itu sempat diolah, supaya langkahnya rata di video. Selisih
-     * kedua waktu itu dikunci selama zoom bergerak, juga ketika lensa yang memandu berganti.
-     */
-    private fun saatZoom(dari: Masukan, jam: Long): Long {
-        val dipotret = waktuPerekam(dari.stempel)
-        if (!zoomBergerak || jedaZoom == 0L) {
-            val jeda = jam - dipotret
-            jedaZoom = if (jedaZoom == 0L || abs(jeda - jedaZoom) > 60_000_000L) jeda else jedaZoom + (jeda - jedaZoom) / 8
-        }
-        return dipotret + jedaZoom
-    }
+    private val jamZoom = JamZoom()
 
     /** Gambar ke semua keluaran. [dari] = kamera yang baru mengirim bingkai, null bila hanya animasi. */
     private fun lukis(dari: Masukan?) {
@@ -1332,7 +1320,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val geser = if (dari != null && tempat != null) tempat.saat - waktuPerekam(dari.stempel) else 0L
         egl.pakaiKosong()
         beku?.let { if (it.tahap == 1) { lukisLalu = jam; lukisBeku(it, jam); return } }
-        val saat = if (dari != null) saatZoom(dari, jam) + geser else if (irama != null && irama.akhir != 0L) minOf(jam, irama.akhir + irama.langkah + jedaZoom) else jam
+        val saat = if (dari != null) jamZoom.saat(waktuPerekam(dari.stempel), jam, zoomBergerak) + geser else if (irama != null && irama.akhir != 0L) minOf(jam, irama.akhir + irama.langkah + jamZoom.jeda) else jam
         // Animasi maju menurut waktu bingkainya, bukan saat ia sempat diolah. Kalau tidak, setiap kali HP tersendat sebentar, geseran dan
         // peleburan di videonya meloncat walau gambarnya lengkap.
         val dt = if (lukisLalu == 0L) 0.016f else ((saat - lukisLalu) / 1e9f).coerceIn(0.001f, 0.1f)
@@ -1561,7 +1549,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** Kamera terlambat mengirim gambar untuk tempat berikutnya, dan tidak ada yang sedang menunggu diolah. */
     private fun sudahTelat(r: Irama, a: Masukan, jam: Long) = r.akhir != 0L &&
-        jam - r.akhir - r.langkah - jedaZoom.coerceAtMost(150_000_000L) > r.langkah * 5 / 2 &&
+        jam - r.akhir - r.langkah - jamZoom.jeda.coerceAtMost(150_000_000L) > r.langkah * 5 / 2 &&
         listOfNotNull(a, calon).none { (it.penampung?.menunggu ?: 0) > 0 }
 
     private fun stabilkan(a: Masukan, b: Masukan?, dari: Masukan?, jam: Long, irama: Irama?, tempat: Irama.Tempat?, geser: Long) {

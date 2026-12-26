@@ -188,12 +188,20 @@ class GerakZoom(awal: Float = 1f) {
     @Synchronized fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0; lalu.clear(); versi++ }
 
     /**
-     * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
+     * Zoom pada [saat] bingkai, tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
      * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika. [segera] = lensa berikutnya
      * sudah siaga, jadi gerakan pendek sampai batas ini akan segera disambung, lihat [MENDAHULUI]. Bila ternyata tidak siaga, sisa
      * jalannya diperlambat supaya tidak lama berhenti di batas itu.
      */
-    @Synchronized fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
+    @Synchronized fun pada(saat: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
+        // Jam bingkainya bisa mundur sedikit bila antreannya baru saja terkejar; gerakan yang sama tidak ikut mundur
+        val t = if (versi == versiPada) maxOf(saat, saatPada) else saat
+        try { return hitung(t, batas, sasaran, segera) } finally { versiPada = versi; saatPada = t }
+    }
+    private var versiPada = -1
+    private var saatPada = 0.0
+
+    private fun hitung(t: Double, batas: Float, sasaran: Float, segera: Boolean): Float {
         tepi = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
         ujung = if (sasaran > 0f) ln(sasaran.toDouble()) else Double.NEGATIVE_INFINITY
         val ingin = ln(maxOf(tujuan, sasaran, 0.01f).toDouble())
@@ -1199,6 +1207,25 @@ fun buramkan(p: IntArray, l: Int, t: Int, jari: Int) {
     repeat(2) {
         for (y in 0 until t) geser(y * l, 1, l)
         for (x in 0 until l) geser(x, l, t)
+    }
+}
+
+/**
+ * Zoom mengikuti waktu bingkai dipotret, bukan saat bingkai itu sempat diolah, supaya langkahnya rata di video. Selisih kedua waktu itu
+ * dikunci selama zoom bergerak, juga ketika lensa yang memandu berganti. Bila antreannya terkejar selagi zoom bergerak, selisihnya
+ * dikurangi pelan-pelan; kalau tidak, bingkainya mendahului jam yang sebenarnya, lalu melompat begitu gerakannya selesai.
+ */
+class JamZoom {
+    /** Selisihnya sekarang (nanodetik). */
+    var jeda = 0L
+        private set
+
+    fun saat(dipotret: Long, jam: Long, bergerak: Boolean): Long {
+        val ini = jam - dipotret
+        // Satu bingkai yang tertahan belum berarti lensanya memang lambat: kalau langsung diikuti, zoom yang diminta selama itu mulai di tengah jalan
+        if (!bergerak || jeda == 0L) jeda = if (jeda == 0L || jeda - ini > 60_000_000L) ini else jeda + (ini - jeda) / 8
+        else if (ini < jeda) jeda -= minOf(jeda - ini, 4_000_000L)
+        return dipotret + jeda
     }
 }
 
