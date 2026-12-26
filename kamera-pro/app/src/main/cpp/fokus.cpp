@@ -113,6 +113,7 @@ struct Fokus {
     static constexpr float ORANG_PASTI = 1.2f;
     float lamaPasti = 0, sejakTopeng = 0;        // sudah berapa lama topengnya pasti, dan sejak topeng terakhir (detik)
     static constexpr float LATAR_JAUH = 0.4f;
+    static constexpr float LEPAS = 0.12f;        // bagian per bingkai
     static constexpr float ASING_DEKAT = 12, ASING_JAUH = 40;
     float latar = LATAR_JAUH;                    // jarak rata-rata latar dari bidang fokus
 
@@ -999,7 +1000,9 @@ struct Fokus {
         // Sesudah petanya berganti skala, seluruhnya beralih dengan laju tetap, supaya blurnya memudar dan bukan berkedip.
         const float alih = gantiPeta > dt ? dt / gantiPeta : 1.f;
         gantiPeta = std::max(0.f, gantiPeta - dt);
-        for (int i = 0; i < N; i++) { float d = sasaran[i] - peta[i]; peta[i] += d * std::min(alih, fabsf(d) > 0.2f ? 0.6f : 0.25f); }
+        // Bagian yang baru saja masih milik objeknya dilepas pelan: kalau memang keliru, kaburnya tidak muncul mendadak. Di video 7.0 bagian
+        // atas kipas yang sedang menoleh menjadi kabur dalam satu bingkai, lalu tajam lagi setengah detik kemudian.
+        for (int i = 0; i < N; i++) { float d = sasaran[i] - peta[i]; peta[i] += d * std::min(alih, d < -0.2f && utuh[i] > 0.5f && !terbuka[i] ? LEPAS : terbuka[i] && fabsf(d) > 0.2f ? 0.6f : 0.25f); }
 
         if (adaOrang && topeng) nilaiTopeng();
         if (dipilih) lacak();

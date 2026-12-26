@@ -1211,11 +1211,17 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama. Selagi zoomnya
                 // melaju pun begitu: pergantian seketika tidak kentara, sedangkan gambar ganda benda dekat terlihat (0,6x ke 1x di video 6.9)
                 val melaju = abs(gerakZoom.titik(detik(saat)).laju) > 0.8
-                if (pudar == 0f) lamaLebur = if (!letak || melaju || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang && b.besar < a.besar) LEBUR_PULANG else LEBUR
+                if (pudar == 0f) lamaLebur = when {
+                    // Pulang dari 3x ke lensa utama: zoomnya belum bisa melebar selama dilebur, jadi langsung saja supaya segera bergerak
+                    !letak || melaju || lajuHp(b) >= 0.02f || pulang && b.besar < a.besar -> LEBUR_SINGKAT
+                    b.besar < a.besar -> LEBUR_KELUAR
+                    else -> LEBUR
+                }
                 pudar += langkahLebur(a, dt, saat, bingkai) / lamaLebur
             }
             if (pudar > 0f) {
                 pengenal.tunda = 0L
+                sejakTampil = SystemClock.elapsedRealtime()
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
@@ -1254,10 +1260,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
      */
     private fun langkahLebur(a: Masukan, dt: Float, saat: Long, bingkai: Boolean): Float {
         if (!penstabilJalan) return dt
-        val sejak = if (pudar == 0f) 0L else saat - leburLalu
-        if (!bingkai) return if (if (pudar == 0f) !a.masihJalan else sejak > 400_000_000L) dt else 0f // kameranya berhenti mengirim
+        val langkah = if (pudar == 0f) 0.033f else ((saat - leburLalu) / 1e9f).coerceIn(0.01f, 0.04f)
+        if (!bingkai && if (pudar == 0f) a.masihJalan else saat - leburLalu < 400_000_000L) return 0f // tunggu bingkai berikutnya, kecuali kameranya sudah berhenti
         leburLalu = saat
-        return if (pudar == 0f) dt.coerceAtLeast(0.033f) else (sejak / 1e9f).coerceIn(0.01f, 0.04f)
+        return if (bingkai || pudar == 0f) langkah else 0.2f
     }
     /** Hanya penstabil biasa yang punya ruang untuk itu, termasuk di Sinematik; keluarannya tetap di dalam gambar lensanya, lihat [letakkan]. */
     private val bolehMendahului get() = penstabilJalan && (modeSinema || stabil?.first == Stabil.STABIL)
@@ -1733,7 +1739,6 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         slot.waktu = tempat?.saat ?: pengisi?.isi() ?: if (dari != null) waktuPerekam(dari.stempel) else antreWaktu + (jam - antreJam)
         slot.tampil = tampil
         slot.lebar = besar / tampil
-        if (b != null) sejakTampil = SystemClock.elapsedRealtime()
         slot.jaga = SystemClock.elapsedRealtime() - sejakTampil < PenjagaWarna.LAMA
         // Menurut saat dipotretnya: gambar yang sempat menunggu diolah beruntun dalam sekejap
         val jeda = if (antreJam == 0L) dt else ((slot.waktu - antreWaktu) / 1e9f).coerceIn(0.005f, 0.1f)
@@ -2095,8 +2100,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         const val LEBUR = 0.14f
         /** Praktis langsung berganti, tanpa gambar ganda. */
         const val LEBUR_SINGKAT = 0.03f
-        /** Zoom keluar ke lensa utama: selama lebur zoomnya belum bisa melebar, jadi cukup satu bingkai campuran. */
-        const val LEBUR_PULANG = 0.065f
+        /** Zoom keluar ke ultra-wide: selama lebur zoomnya belum bisa melebar, jadi lebih singkat. */
+        const val LEBUR_KELUAR = 0.1f
         /** Paling lama menunggu warna telefoto tenang sesudah gambar pertamanya (milidetik). */
         const val SABAR_WARNA = 650
         const val CONTOH_L = 132
