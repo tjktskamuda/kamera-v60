@@ -111,6 +111,7 @@ class Pengenal(private val ctx: Context) {
     private var sampaiMs = 0f
     private var utasDalamnya = IntArray(0)
     private var intiCepat = 0L
+    private val penghindar = PenghindarInti()
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
@@ -149,7 +150,7 @@ class Pengenal(private val ctx: Context) {
 
     private fun buka(): Boolean {
         // Diulang sesekali: Android menghapusnya saat aplikasi sempat berpindah ke belakang. Utas milik model mewarisinya saat dibuat.
-        if (bingkaiKe % 60 == 0) intiCepat = tempatkan(null)
+        if (bingkaiKe % 60 == 0 && penghindar.hindari == 0L) intiCepat = tempatkan(null)
         if (inti == 0L && !gagal) try { inti = Inti.buat(); if (Build.VERSION.SDK_INT >= 31) pacuAnalisis?.mulai() } catch (e: Throwable) { Log.e(TAG, "Inti Sinematik", e); gagal = true }
         if (alatOrang == null && !orangGagal) try {
             alatOrang = Interpreter(aset("orang.tflite"), Interpreter.Options().setNumThreads(2))
@@ -275,7 +276,9 @@ class Pengenal(private val ctx: Context) {
         val mulai = SystemClock.elapsedRealtimeNanos()
         bingkaiKe++
         val orang = topengOrang(b, sudut, sisa)
+        val jam = System.nanoTime(); val kerja = Debug.threadCpuTimeNanos()
         rincianAnalisis.ukur("lacak") { Inti.bingkai(inti, b.rgba, orang, SISI, sudut, dt, b.peta) }
+        if (intiCepat != 0L) hindariYangPenuh((System.nanoTime() - jam - (Debug.threadCpuTimeNanos() - kerja)) / 1e6f)
         val ns = SystemClock.elapsedRealtimeNanos() - mulai
         if (Build.VERSION.SDK_INT >= 31) pacuAnalisis?.lapor(ns)
         rataMs += (ns / 1e6f - rataMs) * 0.1f
@@ -301,6 +304,13 @@ class Pengenal(private val ctx: Context) {
             hDalam.post { hitungDalam(l, t, sudut, g) }
         }
         baca()
+    }
+
+    private fun hindariYangPenuh(tunggu: Float) {
+        val di = Prosesor.kini()
+        val hindari = penghindar.lapor(SystemClock.elapsedRealtime(), tunggu, di) ?: return
+        if (hindari != 0L) catat("analisis menunggu %.0f ms di inti %d, pindah".format(java.util.Locale.ROOT, tunggu, di))
+        try { Prosesor.hindari(hindari) } catch (e: Throwable) { Log.w(TAG, "Pindah inti", e) }
     }
 
     private fun hitungDalam(l: Int, t: Int, sudut: Int, g: Int) {

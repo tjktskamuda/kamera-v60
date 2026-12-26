@@ -119,18 +119,33 @@ class GerakZoom(awal: Float = 1f) {
     @Volatile var tujuan = awal
         private set
 
-    /** Posisi, kecepatan, dan percepatan pada [t]. */
-    private fun keadaan(t: Double): Pair<Double, Double> {
-        val x = maxOf(0.0, t - mulai)
-        if (jari) { val e = c[0] * exp(-x / TAU_JARI); return akhir + e to -e / TAU_JARI }
-        if (x >= lama) return akhir to 0.0
-        return c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * (c[4] + x * c[5])))) to
-            c[1] + x * (2 * c[2] + x * (3 * c[3] + x * (4 * c[4] + x * 5 * c[5])))
+    /** Jalannya zoom antara dua permintaan. */
+    private class Ruas(val c: DoubleArray, val mulai: Double, val lama: Double, val akhir: Double, val jari: Boolean) {
+        fun pada(t: Double): Pair<Double, Double> {
+            val x = maxOf(0.0, t - mulai)
+            if (jari) { val e = c[0] * exp(-x / TAU_JARI); return akhir + e to -e / TAU_JARI }
+            if (x >= lama) return akhir to 0.0
+            return c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * (c[4] + x * c[5])))) to
+                c[1] + x * (2 * c[2] + x * (3 * c[3] + x * (4 * c[4] + x * 5 * c[5])))
+        }
     }
+    /**
+     * Ruas-ruas sebelumnya, yang terbaru di belakang. Permintaan baru berlaku sejak jam sekarang, sedangkan bingkai yang sedang diolah
+     * dipotret sampai seperlima detik sebelumnya. Dulu bingkai itu memakai zoom yang belum waktunya: di video 7.2 gambarnya melompat
+     * sampai 1,8 kali dalam satu bingkai lalu diam beberapa bingkai, setiap kali lensanya diganti cepat-cepat.
+     */
+    private val lalu = ArrayDeque<Ruas>()
+
+    /** Posisi dan kecepatan pada [t]. */
+    private fun keadaan(t: Double): Pair<Double, Double> =
+        (if (t < mulai) lalu.lastOrNull { it.mulai <= t } ?: lalu.firstOrNull() else null)?.pada(t) ?: Ruas(c, mulai, lama, akhir, jari).pada(t)
 
     /** @param tertahan [ke] bukan tujuannya, hanya ujung lensa yang sedang tampil; lensa berikutnya belum siap */
     private fun arahkan(t: Double, ke: Double, denganJari: Boolean, segera: Boolean = false, tertahan: Boolean = false) {
         val (p, v0) = keadaan(t)
+        if (mulai < t) lalu += Ruas(c.copyOf(), mulai, lama, akhir, jari)
+        while (lalu.isNotEmpty() && lalu.last().mulai >= t) lalu.removeLast()
+        while (lalu.size > 1 && lalu[1].mulai < t - INGATAN) lalu.removeFirst()
         mulai = t
         akhir = ke
         jari = denganJari
@@ -170,7 +185,7 @@ class GerakZoom(awal: Float = 1f) {
     }
 
     /** Langsung di [z] tanpa gerakan. */
-    @Synchronized fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0; versi++ }
+    @Synchronized fun lompat(z: Float) { tujuan = z; akhir = ln(maxOf(z, 0.01f).toDouble()); jari = false; lama = 0.0; mulai = 0.0; lalu.clear(); versi++ }
 
     /**
      * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
@@ -184,7 +199,7 @@ class GerakZoom(awal: Float = 1f) {
         val ingin = ln(maxOf(tujuan, sasaran, 0.01f).toDouble())
         val ke = maxOf(ingin, tepi)
         val tertahan = tepi > ingin + 0.05
-        if (abs(ke - akhir) > 1e-6 || kejar && !segera && tertahan && !jari && t - mulai < lama) arahkan(t, ke, jari, segera, tertahan)
+        if (abs(ke - akhir) > 1e-6 || kejar && !segera && tertahan && !jari && t - mulai < lama) arahkan(maxOf(t, mulai), ke, jari, segera, tertahan)
         return exp(maxOf(keadaan(t).first, tepi)).toFloat()
     }
 
@@ -206,6 +221,8 @@ class GerakZoom(awal: Float = 1f) {
 
     private companion object {
         const val TAU_JARI = 0.03
+        /** Setua apa bingkai yang masih mungkin diolah (detik). */
+        const val INGATAN = 1.0
         val LN_PINDAH = ln(PASTI_PINDAH.toDouble())
         const val LN2 = 0.6931471805599453
     }
@@ -280,8 +297,11 @@ fun zoomKamera(ingin: Float, tampil: Float, longgar: Float): Float = minOf(zoomK
 /** [zoomKamera] sesudah gerakannya selesai. */
 fun zoomKameraAkhir(ingin: Float, longgar: Float): Float = maxOf(1f, ingin / longgar)
 const val LONGGAR = 1.5f
-/** Di tempat redup potongan sensor hanya menambah bintik yang muncul mendadak, bukan ketajaman. Sampai 3x kameranya tidak diminta apa-apa. */
-const val LONGGAR_REDUP = 3f
+/**
+ * Di mode video, sampai 3x kameranya tidak diminta apa-apa. Potongan yang masih di jalan menahan zoom keluar: di video 7.2 zoomnya berhenti
+ * setengah detik di tengah jalan, lalu melompat. Di tempat redup potongannya malah hanya menambah bintik yang muncul mendadak.
+ */
+const val LONGGAR_VIDEO = 3.2f
 /** Selagi zoom masuk, kamera sudah boleh menyempit asal yang tampil sekian kali lebih sempit lagi, supaya masih bisa berbalik. */
 const val SELA_ZOOM = 1.25f
 
@@ -1180,4 +1200,31 @@ fun buramkan(p: IntArray, l: Int, t: Int, jari: Int) {
         for (y in 0 until t) geser(y * l, 1, l)
         for (x in 0 until l) geser(x, l, t)
     }
+}
+
+/**
+ * Utas yang dikejar waktu kadang terus ditaruh Android di inti yang sedang dipakai pekerjaan lain: di detik 32 log 7.2 pelacak Sinematik
+ * yang hitungannya 9 ms menunggu 90 ms di inti 5, 22 bingkai berturut-turut, padahal inti lain ada. Inti seperti itu dihindari sebentar.
+ */
+class PenghindarInti {
+    /** Inti yang sedang dihindari, satu bit per inti. */
+    var hindari = 0L
+        private set
+    private var sampai = 0L
+
+    /**
+     * @param jam milidetik, [tunggu] lama pekerjaan terakhir menunggu giliran di [inti] (milidetik)
+     * @return inti yang harus dihindari mulai sekarang (0 = tidak ada lagi), null bila tidak berubah
+     */
+    fun lapor(jam: Long, tunggu: Float, inti: Int): Long? {
+        if (tunggu > LAMA) {
+            sampai = jam + SEBENTAR
+            val ini = 1L shl inti.coerceIn(0, 62)
+            val baru = if (hindari and ini != 0L) hindari else if (java.lang.Long.bitCount(hindari) >= 2) ini else hindari or ini
+            return if (baru == hindari) null else baru.also { hindari = it }
+        }
+        return if (hindari != 0L && jam >= sampai) 0L.also { hindari = 0L } else null
+    }
+
+    private companion object { const val LAMA = 35f; const val SEBENTAR = 1500L }
 }

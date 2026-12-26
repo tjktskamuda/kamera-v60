@@ -169,7 +169,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     @Volatile private var baru: Masukan? = null  // menunggu bingkai pertama
     @Volatile private var calon: Masukan? = null // sudah hidup, sedang dilebur masuk
     private var kini: Masukan? = null  // yang tampil
-    private var pudar = 0f
+    @Volatile private var pudar = 0f
     private var layar: Keluaran? = null
     private var perekam: Keluaran? = null
     private var kanvasKecil: KanvasBitmap? = null
@@ -398,7 +398,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private var acuan: Acuan? = null
     private val isiAcuan = bufferCuplik()
     private val isiBaru = bufferCuplik()
-    private val pencocok = Executors.newSingleThreadExecutor { kerja -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); kerja.run() }, "pencocok") }
+    private val pencocok = Executors.newSingleThreadExecutor { kerja -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY); kerja.run() }, "pencocok") }
     /** Lensa berikutnya baru tampil setelah dicocokkan, jadi hitungannya di inti cepat. Di inti pelan V60 perlu sampai 0,5 detik, bukan 0,03. */
     private fun keIntiCepat() { try { Prosesor.tempatkan(null, true) } catch (e: Throwable) { Log.w("KameraPro", "Inti cepat", e) } }
     private var pencocokHangat = false
@@ -416,7 +416,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     private fun bufferCuplik() = ByteBuffer.allocateDirect(Cuplikan.L * Cuplikan.T * Cuplikan.PETAK * Cuplikan.PETAK * 4).order(ByteOrder.nativeOrder())
 
     /** Yang menunggu GPU menyelesaikan gambar kecil, supaya utas gambar tidak ikut menunggu. */
-    private val utasBaca = HandlerThread("pembaca", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val utasBaca = HandlerThread("pembaca", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val pembaca = Handler(utasBaca.looper)
     /** Satu untuk gambar lensa lama, satu untuk lensa baru, karena keduanya dikirim beruntun. */
     private val kirimAcuan = lazy(LazyThreadSafetyMode.NONE) { KanvasKirim(egl, Cuplikan.L * Cuplikan.PETAK, Cuplikan.T * Cuplikan.PETAK, pembaca) }
@@ -868,7 +868,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Lensa yang sudah digantikan tetapi kameranya belum selesai ditutup; permukaannya baru boleh dilepas sesudah itu. */
     private val pensiun = ArrayList<Masukan>()
     /** Lensa lama tidak dibutuhkan lagi: kameranya boleh ditutup, lalu panggil [buangPensiun]. */
-    @Volatile var tergantikan: (() -> Unit)? = null
+    @Volatile var tergantikan: ((Surface) -> Unit)? = null
+    /** Peleburan dua lensa sedang berjalan; sesudahnya [selesaiLebur] dipanggil. */
+    val melebur get() = pudar > 0f
+    @Volatile var selesaiLebur: (() -> Unit)? = null
     /** Lensa terakhir sudah mengirim gambar ukuran penuh, walau mungkin belum sempat diolah. */
     val sudahPenuh get() = (baru ?: calon ?: kini)?.let { it.penuh || it.penampung?.pernahDatang == true } != false
 
@@ -1203,7 +1206,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // Kembali ke lensa yang lebih lebar: sebentar saja menunggu letaknya terukur. Yang diingat dari beberapa detik lalu tidak cukup:
             // penstabil optik di kedua lensa bergerak sendiri-sendiri, dan di video 7.1 gambarnya melompat sampai 18 titik. Zoomnya tidak
             // tertahan, karena sejak tombolnya ditekan ia sudah bergerak di ruang penstabil.
-            val lengkungSiap = !penstabilJalan || b.besar >= a.besar || b.lengkungBaru || umur > (if (b.lengkung != null) SABAR_LETAK else 160) || acuan?.lengkungGagal != false
+            val lengkungSiap = !penstabilJalan || b.besar >= a.besar || b.lengkungBaru || umur > SABAR_LETAK || acuan?.lengkungGagal != false
             val siap = lengkungSiap && acuan?.let { it.untuk === b && b.lensa != a.lensa && masihGelap(it, b) } != true && ((pajananSiap && umur > (if (pulang) 30 else 60)) || umur > (if (b.lewatKecil) 600 else 300)) && (warnaSiap || umur > sabar + if (menggeser || !letak) 350 else 0)
             if (siap && pudar == 0f && b.bobot > 0f && !penstabilJalan) {
                 // Geseran yang terlalu jauh akan membuat zoomnya memantul; cukup sejajarkan sebagian
@@ -1233,7 +1236,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
                 // sekaligus membuat seluruh HP tersendat sampai setengah detik.
-                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}, lengkung ${(if (a.tuju != null) a else b).let { l -> l.lengkung?.let { "%.1f%%".format(java.util.Locale.ROOT, l.lentur.kini.maxOf { v -> abs(v) } * 100) + if (b.lengkungBaru) "" else " diingat" } ?: "-" }}${if (lamaLebur == LEBUR_SINGKAT) ", tanpa lebur" else ""}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta, warna ${b.koreksi.ringkas}"); tergantikan?.invoke() }
+                if (a.bertumpuk && !a.dilepas) { a.dilepas = true; if (b.lewatKecil) b.dimintaPenuh = SystemClock.elapsedRealtime(); buku.tulis("L${b.lensa} mulai tampil, letak ${(if (a.tuju != null) a else b).letak.ringkas}${if (b.terukur) "" else if (letak) " diingat" else " tak terukur"}, lengkung ${(if (a.tuju != null) a else b).let { l -> l.lengkung?.let { "%.1f%%".format(java.util.Locale.ROOT, l.lentur.kini.maxOf { v -> abs(v) } * 100) + if (b.lengkungBaru) "" else " diingat" } ?: "-" }}${if (lamaLebur == LEBUR_SINGKAT) ", tanpa lebur" else ""}, ${SystemClock.elapsedRealtime() - b.diminta} ms sejak diminta, warna ${b.koreksi.ringkas}"); tergantikan?.invoke(b.surface) }
             }
             if (pudar >= 1f) {
                 if (a === akanSiaga) parkir(a) else if (a.bertumpuk) pensiunkan(a) else hapus(a)
@@ -1243,6 +1246,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 kini = b
                 calon = null
                 pudar = 0f
+                selesaiLebur?.invoke()
                 Log.i("KameraPro", "Lensa ${a.lensa} ke ${b.lensa}: ${if (b.dariSiaga) "dari siaga, " else ""}${if (b.lewatKecil) "ringan (penuh ${b.penuh}, diminta ${b.dimintaPenuh - b.sejak} ms)" else if (a.bertumpuk) "bertumpuk" else "berurutan"}, siap setelah $umur ms, " +
                     (if (a.tuju != null) a else b).let { "geser ${it.lensa} %.3f %.3f skala %.3f".format(java.util.Locale.ROOT, it.letak.x, it.letak.y, it.letak.skala) })
             }
@@ -2116,7 +2120,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         /** Dua bingkai: yang pertama campuran, yang kedua sudah lensa utama sepenuhnya. */
         const val LEBUR_PULANG = 0.065f
         /** Paling lama menunggu letaknya terukur bila yang diingat ada (milidetik sesudah gambar pertamanya). */
-        const val SABAR_LETAK = 130
+        const val SABAR_LETAK = 160
         /** Paling lama menunggu warna telefoto tenang sesudah gambar pertamanya (milidetik). */
         const val SABAR_WARNA = 650
         /** Sama, untuk lensa yang lebih lebar: di sana zoomnya sedang tertahan, dan perubahan warnanya sudah ditahan [PenjagaWarna]. */

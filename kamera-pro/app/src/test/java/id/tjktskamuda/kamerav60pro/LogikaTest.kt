@@ -193,6 +193,37 @@ class LogikaTest {
         assertTrue(langkah(z, 1.02, 2.0).all { kotlin.math.abs(it) < 15f })
     }
 
+    /**
+     * Tombolnya ditekan cepat-cepat selagi HP tertinggal, seperti detik 33 sampai 38 di video 7.2: permintaannya berlaku saat itu juga,
+     * sedangkan bingkai yang diolah sesudahnya dipotret sampai 0,18 detik sebelumnya. Zoom di videonya tetap menyambung.
+     */
+    @Test fun zoomTidakMelompatSelagiTertinggal() {
+        for (tertinggal in listOf(0.02, 0.09, 0.15, 0.18)) for (irama in listOf(0.23, 0.37, 0.51)) for (kecepatan in listOf(1.0, 1.7)) {
+            val z = GerakZoom(1f)
+            val tekan = generateSequence(1.0) { it + irama * (if ((it * 10).toInt() % 2 == 0) 1.0 else kecepatan) }.takeWhile { it < 6 }.toMutableList()
+            var tiga = false; val jejak = ArrayList<Float>()
+            for (i in 27 until 240) {
+                val dipotret = i / 30.0
+                // Antreannya naik turun: kadang bingkainya langsung diolah, kadang beberapa menunggu lalu diolah beruntun
+                val jam = dipotret + if (i % 13 < 6) 0.02 else tertinggal
+                while (tekan.isNotEmpty() && tekan[0] <= jam) { tiga = !tiga; z.tuju(tekan.removeAt(0), if (tiga) 3.1f else 1f, false) }
+                jejak += z.pada(dipotret, MENDAHULUI, 1f)
+            }
+            val l = jejak.zipWithNext { a, b -> ln(b / a) }
+            assertTrue("$tertinggal $irama $kecepatan: terbesar ${l.maxOf { abs(it) }}", l.all { abs(it) < 0.135f })
+            assertTrue("$tertinggal $irama $kecepatan: menyentak ${l.zipWithNext { a, b -> abs(b - a) }.max()}", l.zipWithNext { a, b -> abs(b - a) }.max() < 0.055f)
+        }
+    }
+
+    @Test fun intiYangPenuhDihindariSebentar() {
+        val p = PenghindarInti()
+        assertNull("pekerjaan biasa", p.lapor(0, 8f, 5)); assertEquals(1L shl 5, p.lapor(100, 88f, 5))
+        assertNull("sudah dihindari", p.lapor(133, 60f, 5)); assertNull(p.lapor(1000, 5f, 7))
+        assertEquals("inti lain juga penuh", (1L shl 5) or (1L shl 6), p.lapor(1100, 40f, 6))
+        assertEquals("tidak menghabiskan semua inti cepat", 1L shl 4, p.lapor(1200, 40f, 4))
+        assertNull(p.lapor(2600, 5f, 7)); assertEquals("boleh dipakai lagi", 0L, p.lapor(2700, 5f, 7)); assertNull(p.lapor(2800, 5f, 7))
+    }
+
     @Test fun zoomMenungguLensaYangLebihLebar() {
         val z = GerakZoom(3.17f)
         z.tuju(1.0, 1f, false)
@@ -934,7 +965,7 @@ class LogikaTest {
      * ditampilkan lebih lebar, jadi zoom keluar tidak boleh tertahan olehnya dan tidak boleh melompat, kapan pun tombolnya ditekan.
      */
     @Test fun zoomKeluarTidakMenungguKamera() {
-        for (longgar in listOf(LONGGAR, LONGGAR_REDUP)) for (tekan in 1..60) {
+        for (longgar in listOf(LONGGAR, 3f, LONGGAR_VIDEO)) for (tekan in 1..60) {
             val g = GerakZoom(1f); val antre = ArrayDeque(List(7) { 1f }); var diminta = 1f; var tunggu = Float.MAX_VALUE
             fun kirim(ingin: Float, tampil: Float) { diminta = zoomKamera(ingin, tampil, longgar); tunggu = if (diminta < zoomKameraAkhir(ingin, longgar) - 0.001f) zoomKameraAkhir(ingin, longgar) * SELA_ZOOM else Float.MAX_VALUE }
             var ingin = 3f; g.tuju(0.0, 3f, false); kirim(ingin, 1f)
@@ -954,7 +985,7 @@ class LogikaTest {
             for (i in puncak + 1 until sesudah.size) assertTrue("tekan $tekan, gambar $i: ${sesudah[i - 1]} ke ${sesudah[i]}", sesudah[i] <= sesudah[i - 1] + 0.0005f && Math.log((sesudah[i - 1] / sesudah[i]).toDouble()) < 0.125)
             if (tekan > 40) assertTrue("langsung bergerak", sesudah[3] < 2.98f)
         }
-        assertEquals("tempat redup: 3x tidak menyentuh kamera", 1f, zoomKamera(3f, 3f, LONGGAR_REDUP), 0f)
+        assertEquals("video: sampai 3,1x kameranya tidak disentuh", 1f, zoomKamera(3.1f, 3.1f, LONGGAR_VIDEO), 0f)
         assertEquals("ketajamannya tidak berkurang: potongan 2x masih penuh", 2f, zoomKamera(3f, 3f, LONGGAR), 0.001f)
     }
 

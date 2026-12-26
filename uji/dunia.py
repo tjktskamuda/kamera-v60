@@ -162,3 +162,22 @@ if 'langkahLebur' in open(J+'MesinGambar.kt').read():
 # hanyut: penstabil optik kedua lensa bergeser sendiri-sendiri, jadi letak yang diingat dari beberapa detik lalu sudah meleset
 if 'hanyut' in sys.argv[1]:
     ed('Logika.kt',[('                o[(j * KISI_X + i) * 2 + c] = (n(a, b)','                o[(j * KISI_X + i) * 2 + c] = (if (c == 0) 0.03f else -0.025f) + (n(a, b)',1)])
+# kalut: selagi merekam, tombol lensanya ditekan cepat dan acak, sementara membuka dan menutup kamera menahan pemanggilnya seperti di V60
+if 'kalut' in sys.argv[1]:
+    K=open(J+'Kamera.kt').read()
+    if 'fun bukakan' in K: ed('Kamera.kt',[('try { manager.openCamera(id','try { Thread.sleep(600); manager.openCamera(id',1),('try { c.close(); sekalian','try { Thread.sleep(400); c.close(); sekalian',1)])
+    else: ed('Kamera.kt',[('            manager.openCamera(t.lensa.id','            Thread.sleep(600); manager.openCamera(t.lensa.id',2),('        l.perangkat.close()\n','        Thread.sleep(400); l.perangkat.close()\n',2)])
+    ed('Kamera.kt',[('        val l = lama ?: return\n        penuhkan()\n','        val l = lama ?: return\n        if (mesin.ujiTampil == l.konfig.lensa.id) Log.i(TAG, "uji menutup yang tampil L${l.konfig.lensa.id}", Exception("jejak"))\n        penuhkan()\n',1)])
+    ed('MesinGambar.kt',[('    val adaCalon get() =','    val ujiTampil get() = if (pudar == 0f) kini?.lensa else null\n    val adaCalon get() =',1),
+        ('        if (memandu) { kameraLalu =','        if (memandu && perekam != null && SystemClock.elapsedRealtime() - kameraLalu > 1200) Log.i("KameraPro", "uji beku ${SystemClock.elapsedRealtime() - kameraLalu} ms, L${m.lensa}")\n        if (memandu) { kameraLalu =',1)])
+    ed('MainActivity.kt',[('        keluar.pasang { mesin.buku.ekor(25) }\n','''        keluar.pasang { mesin.buku.ekor(25) }
+        val acak = java.util.Random(11); var ke = 0
+        window.decorView.postDelayed(object : Runnable { override fun run() {
+            if (!merekam) { window.decorView.postDelayed(this, 3000); return }
+            if (ke >= 90) { if (ke++ == 90) Log.i("KameraPro", "uji kalut selesai"); return }
+            val nama = listOf("Lensa Telefoto", "Lensa Ultra-wide", "Lensa Utama").let { it[acak.nextInt(it.size)] }
+            val ada = ArrayList<android.view.View>(); window.decorView.findViewsWithText(ada, nama, android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            Log.i("KameraPro", "uji kalut ${ke++} $nama ${ada.size}"); ada.firstOrNull()?.performClick()
+            window.decorView.postDelayed(this, acak.nextInt(10).let { if (it < 5) 150L + acak.nextInt(500) else if (it < 8) 700L + acak.nextInt(1500) else 3000L + acak.nextInt(6000) })
+        } }, 3000)
+''',1)])

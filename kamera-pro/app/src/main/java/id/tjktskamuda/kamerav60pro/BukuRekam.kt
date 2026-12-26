@@ -45,7 +45,7 @@ class BukuRekam(private val jam: () -> Long = System::nanoTime) {
 
     @Synchronized fun isi() = baris.joinToString("\n") + if (terbuang > 0) "\n($terbuang baris lagi tidak dimuat)" else ""
 
-    private companion object { const val BATAS = 700 }
+    private companion object { const val BATAS = 1600 }
 }
 
 /**
@@ -91,6 +91,8 @@ object Prosesor {
     external fun tempatkan(utas: IntArray?, diCepat: Boolean): Long
     /** Pindahkan [utas] (null = yang memanggil) ke inti cepat yang tidak dibutuhkan pekerjaan tiap bingkai, untuk hitungan yang panjang. */
     external fun sisihkan(utas: IntArray?)
+    /** Batasi utas yang memanggil ke inti cepat selain [topeng], satu bit per inti; lihat [PenghindarInti]. */
+    external fun hindari(topeng: Long)
     /** Inti yang sedang menjalankan pemanggilnya. */
     external fun kini(): Int
 }

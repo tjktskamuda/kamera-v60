@@ -83,6 +83,11 @@ JNIEXPORT jlong JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_tempatkan(JNIE
 /** Pindahkan [utas] (null = yang memanggil) ke inti untuk hitungan panjang, lihat [prosesor_berat]. */
 JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_sisihkan(JNIEnv* env, jobject, jintArray utas) { if (berat()) pindahkan(env, utas, berat()); }
 
+/** Batasi pemanggilnya ke inti cepat selain [topeng]; bila tidak ada yang tersisa, ke semua inti cepat. */
+JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_hindari(JNIEnv*, jobject, jlong topeng) {
+    if (const unsigned long long t = cepat()) { const unsigned long long sisa = t & ~(unsigned long long) topeng; prosesor_batasi(0, sisa ? sisa : t); }
+}
+
 JNIEXPORT jint JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_kini(JNIEnv*, jobject) { return sched_getcpu(); }
 
 }
