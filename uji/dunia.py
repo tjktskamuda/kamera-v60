@@ -170,13 +170,13 @@ if 'kalut' in sys.argv[1]:
     ed('Kamera.kt',[('        val l = lama ?: return\n        penuhkan()\n','        val l = lama ?: return\n        if (mesin.ujiTampil == l.konfig.lensa.id) Log.i(TAG, "uji menutup yang tampil L${l.konfig.lensa.id}", Exception("jejak"))\n        penuhkan()\n',1)])
     ed('MesinGambar.kt',[('    val adaCalon get() =','    val ujiTampil get() = if (pudar == 0f) kini?.lensa else null\n    val adaCalon get() =',1),
         # Tepat saat lensa baru mulai tampil, sebelum kamera diberi tahu, pengguna sudah menekan tombol lain (detik 26,6 dan 41,2 di log 7.2)
-        ('tergantikan?.invoke(','if (perekam != null && ++ujiSela % 2 == 0) ujiKetuk?.invoke(); tergantikan?.invoke(',1),
-        ('    @Volatile var tergantikan:','    @Volatile var ujiKetuk: (() -> Unit)? = null; private var ujiSela = 0\n    @Volatile var tergantikan:',1),
+        ('tergantikan?.invoke(','if (perekam != null && ++ujiSela % 2 == 0) { (listOf("0", "1", "1u") - a.lensa - b.lensa).firstOrNull()?.let { x -> ujiKetuk?.invoke(x) }; Thread.sleep(200) }; tergantikan?.invoke(',1),
+        ('    @Volatile var tergantikan:','    @Volatile var ujiKetuk: ((String) -> Unit)? = null; private var ujiSela = 0\n    @Volatile var tergantikan:',1),
         ('        if (memandu) { kameraLalu =','        if (memandu && perekam != null && SystemClock.elapsedRealtime() - kameraLalu > 1200) Log.i("KameraPro", "uji beku ${SystemClock.elapsedRealtime() - kameraLalu} ms, L${m.lensa}")\n        if (memandu) { kameraLalu =',1)])
     ed('MainActivity.kt',[('        keluar.pasang { mesin.buku.ekor(25) }\n','''        keluar.pasang { mesin.buku.ekor(25) }
         val acak = java.util.Random(11); var ke = 0
-        mesin.ujiKetuk = { val t = java.util.concurrent.CountDownLatch(1); runOnUiThread {
-            val nama = listOf("Lensa Telefoto", "Lensa Ultra-wide", "Lensa Utama")[acak.nextInt(3)]
+        mesin.ujiKetuk = { x -> val t = java.util.concurrent.CountDownLatch(1); runOnUiThread {
+            val nama = mapOf("0" to "Lensa Utama", "1" to "Lensa Telefoto", "1u" to "Lensa Ultra-wide")[x]
             val ada = ArrayList<android.view.View>(); window.decorView.findViewsWithText(ada, nama, android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
             Log.i("KameraPro", "uji sela $nama"); ada.firstOrNull()?.performClick(); t.countDown() }; t.await(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
         window.decorView.postDelayed(object : Runnable { override fun run() {
