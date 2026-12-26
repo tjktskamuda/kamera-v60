@@ -11,8 +11,9 @@
 extern "C" {
 
 /** Inti yang jelas lebih cepat daripada inti terlambat, satu bit per inti. 0 bila semuanya setara atau kecepatannya tidak bisa dibaca. */
-unsigned long long prosesor_cepat(const char* akar) {
-    long laju[64] = {}, terendah = 0;
+unsigned long long prosesor_cepat(const char* akar, long* laju) {
+    long sendiri[64], terendah = 0;
+    if (!laju) laju = sendiri;
     int banyak = 0;
     for (; banyak < 64; banyak++) {
         char jalan[160];
@@ -30,6 +31,23 @@ unsigned long long prosesor_cepat(const char* akar) {
     return cepat >= 2 ? hasil : 0; // satu inti saja akan diperebutkan
 }
 
+/**
+ * Inti cepat untuk hitungan panjang yang tidak dikejar waktu (model kedalaman: 3 utas, setengah detik sekali jalan). Inti yang tercepat
+ * disisakan untuk pekerjaan tiap bingkai: di V60 pelacak Sinematik yang hitungannya 7 ms sempat menunggu inti sampai 77 ms.
+ */
+unsigned long long prosesor_berat(const char* akar) {
+    long laju[64];
+    unsigned long long hasil = prosesor_cepat(akar, laju);
+    int banyak = 0;
+    for (int i = 0; i < 64; i++) banyak += hasil >> i & 1;
+    for (int buang = banyak >= 5 ? 2 : banyak == 4 ? 1 : 0; buang > 0; buang--) {
+        int t = -1;
+        for (int i = 0; i < 64; i++) if (hasil >> i & 1 && (t < 0 || laju[i] >= laju[t])) t = i;
+        hasil &= ~(1ull << t);
+    }
+    return hasil;
+}
+
 /** Batasi utas [tid] (0 = yang memanggil) ke inti dalam [topeng]. */
 int prosesor_batasi(pid_t tid, unsigned long long topeng) {
     cpu_set_t s;
@@ -43,22 +61,29 @@ int prosesor_batasi(pid_t tid, unsigned long long topeng) {
 #ifdef __ANDROID__
 #include <jni.h>
 
-static unsigned long long cepat() { static const unsigned long long t = prosesor_cepat("/sys/devices/system/cpu"); return t; }
+static unsigned long long cepat() { static const unsigned long long t = prosesor_cepat("/sys/devices/system/cpu", nullptr); return t; }
+static unsigned long long berat() { static const unsigned long long t = prosesor_berat("/sys/devices/system/cpu"); return t; }
+
+static void pindahkan(JNIEnv* env, jintArray utas, unsigned long long topeng) {
+    if (!utas) { prosesor_batasi(0, topeng); return; }
+    const jsize n = env->GetArrayLength(utas);
+    jint* u = env->GetIntArrayElements(utas, nullptr);
+    if (!u) return;
+    for (jsize i = 0; i < n; i++) prosesor_batasi(u[i], topeng);
+    env->ReleaseIntArrayElements(utas, u, JNI_ABORT);
+}
 
 extern "C" {
 
 /** Pindahkan [utas] (null = yang memanggil) ke inti cepat, atau bebaskan lagi. Mengembalikan topeng inti cepatnya, 0 = tidak ada bedanya. */
 JNIEXPORT jlong JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_tempatkan(JNIEnv* env, jobject, jintArray utas, jboolean diCepat) {
-    const unsigned long long t = cepat(), topeng = diCepat ? t : ~0ull;
-    if (!t) return 0;
-    if (!utas) { prosesor_batasi(0, topeng); return (jlong) t; }
-    const jsize n = env->GetArrayLength(utas);
-    jint* u = env->GetIntArrayElements(utas, nullptr);
-    if (!u) return 0;
-    for (jsize i = 0; i < n; i++) prosesor_batasi(u[i], topeng);
-    env->ReleaseIntArrayElements(utas, u, JNI_ABORT);
+    const unsigned long long t = cepat();
+    if (t) pindahkan(env, utas, diCepat ? t : ~0ull);
     return (jlong) t;
 }
+
+/** Pindahkan [utas] (null = yang memanggil) ke inti untuk hitungan panjang, lihat [prosesor_berat]. */
+JNIEXPORT void JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_sisihkan(JNIEnv* env, jobject, jintArray utas) { if (berat()) pindahkan(env, utas, berat()); }
 
 JNIEXPORT jint JNICALL Java_id_tjktskamuda_kamerav60pro_Prosesor_kini(JNIEnv*, jobject) { return sched_getcpu(); }
 

@@ -71,7 +71,7 @@ class Pengenal(private val ctx: Context) {
                   /** Bagian objeknya yang polanya paling jelas, tempat lensanya sebaiknya berfokus. */ val bidikX: Float = 0.5f, val bidikY: Float = 0.48f,
                   /** Sama, tetapi untuk telefoto: selalu di dalam pandangannya, juga selagi yang tampil masih lensa lain. */ val teleX: Float = 0.5f, val teleY: Float = 0.48f)
 
-    private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
     private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     private val hDalam = Handler(utasDalam.looper)
@@ -158,7 +158,7 @@ class Pengenal(private val ctx: Context) {
     private fun bukaDalam(): OrtSession? {
         if (sesi == null && !dalamGagal) try {
             val m = aset("kedalaman.onnx").also { model = it }
-            tempatkan(null)
+            sisihkan(null)
             val dulu = utasKini()
             sesi = lingkungan.createSession(m, OrtSession.SessionOptions().apply {
                 setIntraOpNumThreads(3)
@@ -176,6 +176,7 @@ class Pengenal(private val ctx: Context) {
     }
 
     private fun tempatkan(utas: IntArray?): Long = try { Prosesor.tempatkan(utas, true) } catch (e: Throwable) { Log.w(TAG, "Inti cepat", e); 0L }
+    private fun sisihkan(utas: IntArray?) { try { Prosesor.sisihkan(utas) } catch (e: Throwable) { Log.w(TAG, "Inti untuk hitungan panjang", e) } }
     private fun utasKini(): Set<Int> = File("/proc/self/task").list().orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
 
     /** Peta posisi untuk ukuran masukan [l] x [t]. Hanya bergantung pada ukurannya, jadi cukup dihitung sekali. */
@@ -263,7 +264,7 @@ class Pengenal(private val ctx: Context) {
         rincianAnalisis.ukur("cari orang") { Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang) }
         orangSibuk = true
         orangGenerasi = generasi
-        hOrang.post { try { hitung(); orangSiap = true } catch (e: Exception) { Log.w(TAG, "Mencari orang", e) } }
+        hOrang.post { try { sisihkan(null); hitung(); orangSiap = true } catch (e: Exception) { Log.w(TAG, "Mencari orang", e) } }
         return null
     }
 
@@ -303,7 +304,7 @@ class Pengenal(private val ctx: Context) {
         val s = bukaDalam()
         if (s == null) { dalamSibuk = false; return }
         try {
-            if (utasDalamnya.isNotEmpty()) tempatkan(utasDalamnya)
+            if (utasDalamnya.isNotEmpty()) sisihkan(utasDalamnya)
             rincianDalam.mulai()
             val mulai = SystemClock.elapsedRealtimeNanos()
             masukDalam.rewind()

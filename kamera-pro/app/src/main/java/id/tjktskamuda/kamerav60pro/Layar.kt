@@ -53,8 +53,9 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
     private var dijadwalkan = false
     private var lalu = 0L
     private var gagal = 0
-    /** Rata-rata lamanya menggambar sekali (nanodetik). */
+    /** Rata-rata lamanya menggambar sekali (nanodetik), dan bagiannya yang hanya menunggu GPU melepas gambar lama. */
     private var lama = 0L
+    private var menunggu = 0L
 
     /** False bila konteksnya ditolak; layar lalu digambar dari utas gambar seperti biasa. */
     @Volatile var bisa = true
@@ -148,11 +149,12 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         // Layar 120 Hz cukup digambar 60 kali per detik. Bila GPU-nya sedang penuh, lebih jarang lagi, supaya rekamannya tidak ikut tertahan
         if (lalu != 0L && saat - lalu < maxOf(11_000_000L, lama * 3 / 2)) { jadwalkan(); return@FrameCallback }
         val mulai = System.nanoTime()
+        menunggu = 0L
         try { gambar(saat); gagal = 0 } catch (e: RuntimeException) {
             Log.w("KameraPro", "Menggambar layar", e)
             if (++gagal > 20) bisa = false
         }
-        lama += (minOf(System.nanoTime() - mulai, 200_000_000L) - lama) / 4
+        lama += (minOf(System.nanoTime() - mulai - menunggu, 200_000_000L) - lama) / 4
         if (zoom.bergerak || synchronized(kunci) { berikut != null }) jadwalkan()
     }
 
@@ -186,7 +188,12 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
 
     /** Tempat bingkai lama baru boleh diisi lagi setelah GPU selesai membacanya. */
     private fun buang(b: Bahan?, pagar: Long) {
-        if (pagar != 0L) { GLES30.glClientWaitSync(pagar, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 100_000_000L); GLES30.glDeleteSync(pagar) }
+        if (pagar != 0L) {
+            val mulai = System.nanoTime()
+            GLES30.glClientWaitSync(pagar, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 100_000_000L)
+            menunggu += System.nanoTime() - mulai
+            GLES30.glDeleteSync(pagar)
+        }
         if (b != null) utama.post(b.usai)
     }
 }

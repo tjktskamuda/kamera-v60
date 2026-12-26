@@ -71,4 +71,13 @@ def potret2(naik, bintik=3.):
 d, h = hitung(potret2(8), potret2(0)); kolom = d[:, 3, 1]; pucuk = np.interp(82, py[:, 0], kolom)
 print(f"pucuk benda di depan tembok terang: seharusnya 8, terbaca {pucuk:.1f}; tetangganya {np.abs(d[5:8, [0, 1, 5, 6]]).max():.1f}")
 assert abs(pucuk - 8) < 2 and np.abs(d[5:8, [0, 1, 5, 6]]).max() < 3, "pucuk bendanya melompat"
+# Selisih yang kecil pun harus terbaca: satu titik di sini tujuh titik di layar 1080 (tepi plafon di video 7.0)
+def potret3(gx, gy, bintik=3.):
+    u, v = xx - gx + 150, yy - gy + 150; i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
+    g = (latar[j, i] * (1 - a) + latar[j, i + 1] * a) * (1 - b) + (latar[j + 1, i] * (1 - a) + latar[j + 1, i + 1] * a) * b
+    return np.ascontiguousarray(np.dstack([np.clip(g[..., None] + acak.normal(0, bintik, (H, W, 3)), 0, 255), np.full((H, W), 255)]).astype(np.uint8))
+miring = lambda x, y: (-1.4 + 2 * x / W, 0.9 - 1.5 * y / H)
+d, h = hitung(potret3(*miring(xx, yy)), potret3(0, 0)); mx, my = miring(px, py)
+e = np.hypot(d[..., 0] - mx, d[..., 1] - my); print(f"selisih kecil: meleset rata-rata {e.mean():.2f}, terjauh {e.max():.2f} titik; tanpa lengkungan {np.hypot(mx, my).mean():.2f}; kemiripan {h[0]:.3f} menjadi {h[1]:.3f}")
+assert e.mean() < 0.15 and e.max() < 0.5 and h[1] >= h[0], "selisih kecilnya tidak terbaca"
 print("lulus")
