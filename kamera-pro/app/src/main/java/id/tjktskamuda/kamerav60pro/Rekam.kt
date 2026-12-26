@@ -28,7 +28,7 @@ class UtasRekam(private val induk: Egl, private val utama: Handler, private val 
         val h: FloatArray, val cermin: Int, val tajam: Boolean, val filter: Filter, val kuat: Float, val detik: Float, val usai: (Boolean) -> Unit,
     ) { val saat = System.nanoTime() }
 
-    private val utas = HandlerThread("perekam", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val utas = HandlerThread("perekam", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
     private val antre = ArrayDeque<Tugas>()
     private var sedang: Tugas? = null

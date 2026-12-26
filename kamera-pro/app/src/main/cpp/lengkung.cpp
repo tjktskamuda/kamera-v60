@@ -199,6 +199,51 @@ struct Lengkung {
         }
     }
 
+    static float tengah(float* a, int n) { // paling banyak delapan angka
+        for (int i = 1; i < n; i++) { const float v = a[i]; int j = i; for (; j > 0 && a[j - 1] > v; j--) a[j] = a[j - 1]; a[j] = v; }
+        return (a[(n - 1) / 2] + a[n / 2]) / 2;
+    }
+
+    static constexpr float MIRIP = 0.65f;
+
+    /**
+     * Isi sebuah petak bisa benar-benar berubah di antara kedua gambar: baling-baling yang berputar, daun, layar. Yang paling mirip di sana
+     * hanya kebetulan, dan letaknya bisa sepuluh persen jauhnya. Petak seperti itu mengikuti tetangganya yang jelas. Yang sendirian bergeser
+     * jauh juga hanya dipercaya bila gambarnya memang jelas lebih mirip begitu.
+     */
+    void saring() {
+        bool jelas[K]; int kurang = 0;
+        for (int k = 0; k < K; k++) { jelas[k] = pola[k] < 0.3f || periksa(k, 2 * d[k][0], 2 * d[k][1], nullptr) >= MIRIP; kurang += !jelas[k]; }
+        for (int p = 0; p < KY && kurang > 0 && kurang < K * 2 / 3; p++) {
+            bool lagi[K]; memcpy(lagi, jelas, sizeof lagi);
+            for (int k = 0; k < K; k++) if (!jelas[k]) {
+                float u, v; if (sekitar(k, jelas, u, v) < 2) continue;
+                d[k][0] = u; d[k][1] = v; lagi[k] = true; kurang--;
+            }
+            memcpy(jelas, lagi, sizeof jelas);
+        }
+        std::fill(jelas, jelas + K, true);
+        for (int p = 0; p < 3; p++) {
+            float baru[K][2]; memcpy(baru, d, sizeof baru);
+            for (int k = 0; k < K; k++) {
+                float u, v; sekitar(k, jelas, u, v);
+                const float jauh = hypotf(d[k][0] - u, d[k][1] - v);
+                if (jauh < 2) continue;
+                const float untung = pola[k] * (periksa(k, 2 * d[k][0], 2 * d[k][1], nullptr) - periksa(k, 2 * u, 2 * v, nullptr));
+                if (untung < 0.05f + 0.01f * jauh) { baru[k][0] = u; baru[k][1] = v; }
+            }
+            memcpy(d, baru, sizeof d);
+        }
+    }
+    /** Nilai tengah geseran tetangga [k] yang [jelas]; mengembalikan banyaknya. */
+    int sekitar(int k, const bool* jelas, float& u, float& v) const {
+        const int i = k % KX, j = k / KX; float x[8], y[8]; int n = 0;
+        for (int b = std::max(0, j - 1); b <= std::min(KY - 1, j + 1); b++) for (int a = std::max(0, i - 1); a <= std::min(KX - 1, i + 1); a++)
+            if ((a != i || b != j) && jelas[b * KX + a]) { x[n] = d[b * KX + a][0]; y[n++] = d[b * KX + a][1]; }
+        if (n) { u = tengah(x, n); v = tengah(y, n); } else u = v = 0;
+        return n;
+    }
+
     /** Kemiripan rata-rata petak yang berpola pada gambar seukuran asli, tanpa dan dengan lengkungannya. */
     void nilai(float* hasil) const {
         float s0 = 0, s1 = 0, n = 0;
@@ -234,7 +279,9 @@ void lengkung_hitung(const uint8_t* lebar, const uint8_t* sempit, float x, float
     s.terangkan(lebar, s.a2); s.terangkan(sempit, s.b2);
     for (int j = 0; j < Lengkung::H2; j++) for (int i = 0; i < Lengkung::W2; i++)
         s.geserA2[j * Lengkung::W2 + i] = Lengkung::ambil(s.a2, (i - (Lengkung::W2 - 1) / 2.f) * skala + (Lengkung::W2 - 1) / 2.f + x * Lengkung::W2, (j - (Lengkung::H2 - 1) / 2.f) * skala + (Lengkung::H2 - 1) / 2.f + y * Lengkung::H2, Lengkung::W2, Lengkung::H2);
-    s.perhalus(PUTARAN, LENTUR2, TAHAN2, BATAS2);
+    s.perhalus(PUTARAN - 1, LENTUR2, TAHAN2, BATAS2);
+    s.saring();
+    s.perhalus(1, LENTUR2, TAHAN2, BATAS2);
     s.nilai(hasil);
     // s.geserA dibaca pada p + d, jadi di gambar lebar geserannya d·skala
     for (int k = 0; k < K; k++) { keluar[2 * k] = s.d[k][0] * skala / W; keluar[2 * k + 1] = s.d[k][1] * skala / H; }

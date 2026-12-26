@@ -80,4 +80,10 @@ miring = lambda x, y: (-1.4 + 2 * x / W, 0.9 - 1.5 * y / H)
 d, h = hitung(potret3(*miring(xx, yy)), potret3(0, 0)); mx, my = miring(px, py)
 e = np.hypot(d[..., 0] - mx, d[..., 1] - my); print(f"selisih kecil: meleset rata-rata {e.mean():.2f}, terjauh {e.max():.2f} titik; tanpa lengkungan {np.hypot(mx, my).mean():.2f}; kemiripan {h[0]:.3f} menjadi {h[1]:.3f}")
 assert e.mean() < 0.15 and e.max() < 0.5 and h[1] >= h[0], "selisih kecilnya tidak terbaca"
+# Isi yang berubah di pinggir (baling-baling, daun) tidak boleh menyeret bagian lain: di 7.1 terbaca geseran sampai 8% yang tidak ada
+def berubah(x0, y0):
+    g = latar[150:150 + H, 150:150 + W].copy(); g[y0:y0 + 60, x0:x0 + 40] = pola(6, 90, 45)[y0:y0 + 60, x0:x0 + 40]
+    return np.ascontiguousarray(np.dstack([np.clip(g[..., None] + acak.normal(0, 3, (H, W, 3)), 0, 255), np.full((H, W), 255)]).astype(np.uint8))
+m = max(np.hypot(*hitung(berubah(x0, y0), berubah(x0, y0))[0].reshape(-1, 2).T).max() for x0 in (0, 76, 152) for y0 in (0, 60, 98, 150, 196))
+print(f"isi yang berubah: terseret paling jauh {m:.1f} titik"); assert m < 3, "isi yang berubah menyeret kisinya"
 print("lulus")

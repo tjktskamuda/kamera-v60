@@ -1074,7 +1074,7 @@ void fokus_bingkai(void* f, const uint8_t* rgba, const float* topeng, int sisi, 
 // {ada peta, sedang memilih, orang, x, y, tempat lensanya sebaiknya berfokus: x, y; untuk telefoto: x, y}
 float fokus_percaya(void* f) { return ((Fokus*) f)->percaya; }
 int fokus_sungguhan(void* f) { return ((Fokus*) f)->sungguhan; }
-void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; k[5] = p->bidik.x; k[6] = p->bidik.y; k[7] = p->bidikTele.x; k[8] = p->bidikTele.y; }
+void fokus_keadaan(void* f, float* k) { auto* p = (Fokus*) f; k[0] = p->adaPeta; k[1] = p->dipilih; k[2] = p->orangDipilih; k[3] = p->fx / L; k[4] = p->fy / T; k[5] = p->bidik.x; k[6] = p->bidik.y; k[7] = p->bidikTele.x; k[8] = p->bidikTele.y; k[9] = p->lamaPasti; }
 void masukan_orang(const uint8_t* rgba, int sisi, int sudut, float* o) {
     masukan(rgba, sisi, sisi, sudut, [&](int u, int v, const float* c) { float* p = o + (v * sisi + u) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; });
 }
@@ -1101,7 +1101,7 @@ JNIEXPORT void JNICALL FN(otomatis)(JNIEnv*, jobject, jlong f) { fokus_otomatis(
 JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong f, jobject rgba, jobject topeng, jint sisi, jint s, jfloat dt, jobject keluar) {
     fokus_bingkai((void*) f, ALAMAT(uint8_t, rgba), ALAMAT(float, topeng), sisi, s, dt, ALAMAT(uint8_t, keluar));
 }
-JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[9]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 9, a); }
+JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong f, jfloatArray k) { float a[10]; fokus_keadaan((void*) f, a); env->SetFloatArrayRegion(k, 0, 10, a); }
 JNIEXPORT jboolean JNICALL FN(adaOrang)(JNIEnv*, jobject, jlong f) { return fokus_sungguhan((void*) f) != 0; }
 JNIEXPORT void JNICALL FN(masukanOrang)(JNIEnv* env, jobject, jobject rgba, jint sisi, jint s, jobject o) { masukan_orang(ALAMAT(uint8_t, rgba), sisi, s, ALAMAT(float, o)); }
 JNIEXPORT void JNICALL FN(masukanKedalaman)(JNIEnv* env, jobject, jobject rgba, jint w, jint h, jint s, jobject o) { masukan_kedalaman(ALAMAT(uint8_t, rgba), w, h, s, ALAMAT(float, o)); }

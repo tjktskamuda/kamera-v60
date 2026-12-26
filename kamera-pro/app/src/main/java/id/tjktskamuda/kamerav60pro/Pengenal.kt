@@ -86,6 +86,8 @@ class Pengenal(private val ctx: Context) {
     private val keluarOrang = buffer(SISI * SISI * 4)
     private var bingkaiKe = 0
     private var orangLalu = 0
+    /** Selama tidak ada orang, makin lama makin jarang dicari: sekali mencari di V60 menghabiskan sampai 100 ms di dua inti prosesor. */
+    private var jarakCari = CARI_ORANG
     /** Sedang dihitung di [hOrang]; selama itu masukan, keluaran, dan modelnya tidak boleh disentuh utas ini. */
     private var orangSibuk = false
     private var orangGenerasi = 0
@@ -112,7 +114,7 @@ class Pengenal(private val ctx: Context) {
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
-    private val k = FloatArray(9)
+    private val k = FloatArray(10)
     private var generasi = 0
 
     // Kedalaman
@@ -198,7 +200,7 @@ class Pengenal(private val ctx: Context) {
     fun ulang() {
         h.post {
             generasi++
-            orangLalu = bingkaiKe - CARI_ORANG // langsung dicari
+            jarakCari = CARI_ORANG; orangLalu = bingkaiKe - CARI_ORANG // langsung dicari
             hasilDalam = null
             if (inti != 0L) Inti.ulang(inti)
             keadaan = Keadaan(false, false, false, 0.5f, 0.5f)
@@ -252,12 +254,13 @@ class Pengenal(private val ctx: Context) {
             if (!orangSiap) return null
             orangSibuk = false
             orangSiap = false
+            jarakCari = if (k[9] > 0f) CARI_ORANG else minOf(JARANG_CARI, jarakCari + 4)
             return keluarOrang.takeIf { orangGenerasi == generasi }
         }
         val jarak = bingkaiKe - orangLalu
         val ada = Inti.adaOrang(inti)
         // Kalau HP kewalahan, selang satu bingkai; dan bila bingkai lain sudah mengantre, yang ini tidak boleh menahannya
-        if (if (ada) (rataMs >= 20f && jarak < 2) || (sisa >= 2 && jarak < 4) else jarak < CARI_ORANG) return null
+        if (if (ada) (rataMs >= 20f && jarak < 2) || (sisa >= 2 && jarak < 4) else jarak < (if (k[9] > 0f) CARI_ORANG else jarakCari) || SystemClock.elapsedRealtime() < tunda) return null
         orangLalu = bingkaiKe
         fun hitung(): ByteBuffer { masukOrang.rewind(); keluarOrang.rewind(); a.run(masukOrang, keluarOrang); return keluarOrang }
         if (ada) return rincianAnalisis.ukur("orang") { Inti.masukanOrang(b.rgba, SISI, sudut, masukOrang); hitung() }
@@ -365,6 +368,8 @@ class Pengenal(private val ctx: Context) {
         const val SISI = 256
         /** Selang berapa bingkai orang dicari selama belum ada. */
         const val CARI_ORANG = 8
+        /** Tiap 0,8 detik. */
+        const val JARANG_CARI = 24
         /** Ukuran masukan model kedalaman (sisi pendek, sisi panjang), kelipatan 14. */
         val UKURAN = listOf(224 to 392, 168 to 308, 140 to 252)
     }

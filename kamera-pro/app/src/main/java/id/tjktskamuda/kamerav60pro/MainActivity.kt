@@ -191,6 +191,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         mesin = MesinGambar(pengenal, gerak) { ui.post { gambarMasuk() } }
         if (Build.VERSION.SDK_INT >= 31) mesin.pacu(Pemacu(applicationContext))
+        mesin.pantau = PantauHp(applicationContext)
         keluar.pasang { mesin.buku.ekor(25) }
         keluar.lalu?.let { Log.w("KameraPro", "Pernah berhenti sendiri: ${it.lineSequence().take(2).joinToString(" | ")}") }
         mesin.terlaluGelap = { lensa, kali -> diUi { teleDitolak(lensa, kali) } }

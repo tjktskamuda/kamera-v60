@@ -40,12 +40,10 @@ unsigned long long prosesor_berat(const char* akar) {
     unsigned long long hasil = prosesor_cepat(akar, laju);
     int banyak = 0;
     for (int i = 0; i < 64; i++) banyak += hasil >> i & 1;
-    for (int buang = banyak >= 5 ? 2 : banyak == 4 ? 1 : 0; buang > 0; buang--) {
-        int t = -1;
-        for (int i = 0; i < 64; i++) if (hasil >> i & 1 && (t < 0 || laju[i] >= laju[t])) t = i;
-        hasil &= ~(1ull << t);
-    }
-    return hasil;
+    if (banyak < 4) return hasil;
+    int t = -1;
+    for (int i = 0; i < 64; i++) if (hasil >> i & 1 && (t < 0 || laju[i] >= laju[t])) t = i;
+    return hasil & ~(1ull << t); // disisakan dua pun pelacaknya tetap menunggu, sedangkan modelnya menjadi dua kali lebih lama (7.1)
 }
 
 /** Batasi utas [tid] (0 = yang memanggil) ke inti dalam [topeng]. */
