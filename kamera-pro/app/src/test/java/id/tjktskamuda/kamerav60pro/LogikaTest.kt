@@ -244,6 +244,14 @@ class LogikaTest {
         assertFalse("di semua inti lebih baik, tetap di sana", p.lapor(6000, 1f, 4f)); assertFalse(p.diCepat)
         assertFalse(p.lapor(7000, 9f, 4f)); assertFalse("belum lama dicoba", p.lapor(8000, 9f, 4f)); assertTrue(p.lapor(13_000, 9f, 4f)); assertTrue(p.diCepat)
         assertTrue("inti cepat tidak lebih baik, kembali", p.lapor(14_000, 10f, 2f)); assertFalse(p.diCepat)
+        for (s in 15..25) assertFalse("yang gagal tidak segera diulang", p.lapor(s * 1000L, 10f, 2f)); assertTrue(p.lapor(26_000, 10f, 2f))
+        assertTrue(p.lapor(27_000, 10f, 2f)); for (s in 28..50) assertFalse(p.lapor(s * 1000L, 10f, 2f)); assertTrue(p.lapor(51_000, 10f, 2f))
+    }
+
+    @Test fun petaKedalamanLebihJarangSaatPanas() {
+        assertEquals("HP dingin", 368f, jedaKedalaman(230f, 1, 9000), 0.1f); assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500), 0.1f)
+        assertEquals("panas dan tenang", 650f, jedaKedalaman(230f, 3, 5000), 0.1f); assertEquals("sudah lambat sendiri", 800f, jedaKedalaman(500f, 4, 5000), 0.1f)
+        assertEquals(150f, jedaKedalaman(0f, 0, 0), 0f)
     }
 
     @Test fun ultrawideTidakDimintaMemotong() {

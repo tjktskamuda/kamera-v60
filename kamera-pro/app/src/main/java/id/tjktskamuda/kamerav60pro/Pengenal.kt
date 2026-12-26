@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -133,6 +134,13 @@ class Pengenal(private val ctx: Context) {
     @Volatile private var dalamGagal = false
     @Volatile private var hasilDalam: Hasil? = null
     private var mulaiDalam = 0L
+    /** Tingkat panas HP menurut Android, dan sejak kapan zoomnya tidak berubah; lihat [jedaKedalaman]. */
+    @Volatile private var panas = 0
+    private var mendengar = false
+    private var zoomTenang = 0f
+    private var sejakTenang = 0L
+    private val daya = ctx.getSystemService(PowerManager::class.java)
+    private val pendengarPanas = PowerManager.OnThermalStatusChangedListener { if (it != panas) { panas = it; catat("panas HP $it") } }
 
     @Volatile var gagal = false
         private set
@@ -146,6 +154,7 @@ class Pengenal(private val ctx: Context) {
     fun siapkan() {
         h.post { buka() }
         hDalam.post { bukaDalam() }
+        if (!mendengar) try { mendengar = true; daya?.addThermalStatusListener({ hDalam.post(it) }, pendengarPanas) } catch (e: RuntimeException) { Log.w(TAG, "Panas HP", e) }
     }
 
     private fun buka(): Boolean {
@@ -229,7 +238,7 @@ class Pengenal(private val ctx: Context) {
             sampaiMs += (sampai - sampaiMs) * 0.1f
             rincianAnalisis.mulai()
             try {
-                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); Inti.tele(inti, zoomTele); proses(b, sudut, dt, sisa) } else kosongkan(b)
+                if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); Inti.tele(inti, zoomTele); amatiZoom(zoom); proses(b, sudut, dt, sisa) } else kosongkan(b)
                 petaAkhir = b.peta
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)
@@ -239,6 +248,11 @@ class Pengenal(private val ctx: Context) {
             rincianAnalisis.selesai(sisa)
             selesai()
         }
+    }
+
+    private fun amatiZoom(z: Float) {
+        val kini = SystemClock.elapsedRealtime()
+        if (kini < tunda || kotlin.math.abs(z / zoomTenang - 1) > 0.02f) { zoomTenang = z; sejakTenang = kini }
     }
 
     private fun samakan(b: Bingkai) { val p = petaAkhir ?: return kosongkan(b); if (p !== b.peta) for (i in 0 until b.peta.capacity()) b.peta.put(i, p.get(i)) }
@@ -292,7 +306,7 @@ class Pengenal(private val ctx: Context) {
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= maxOf(150f, rataDalam * 1.6f)) {
+        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= jedaKedalaman(rataDalam, panas, kini - sejakTenang)) {
             dalamSibuk = true
             mulaiDalam = kini
             val (sisiPendek, sisiPanjang) = UKURAN[ukuran]
@@ -359,6 +373,7 @@ class Pengenal(private val ctx: Context) {
     val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second}), inti cepat ${if (intiCepat == 0L) "tidak ada" else (0..63).filter { intiCepat shr it and 1L == 1L }.joinToString(",")}" + (if (tanpaPeta > 0) ", $tanpaPeta tanpa peta baru" else "")
 
     fun tutup() {
+        try { daya?.removeThermalStatusListener(pendengarPanas) } catch (e: RuntimeException) { Log.w(TAG, "Panas HP", e) }
         h.post {
             val a = alatOrang
             alatOrang = null

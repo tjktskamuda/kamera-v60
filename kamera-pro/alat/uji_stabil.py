@@ -37,6 +37,7 @@ def gerakan(nama, t):
         y, p, r = getar(1.6, .3, 3), getar(1.6, .3, 3), getar(.6, .3, 3)
         for m, a in ((2.0, 1.3), (4.2, -1.5), (6.1, 1.2), (8.3, -1.3), (10.4, 1.4)):
             q = np.clip((t - m) / .16, 0, 1); y = y + a * q * q * (3 - 2 * q); p = p - a * .7 * q * q * (3 - 2 * q)
+    if nama == "pegang": y, p, r = getar(.5, .2, 5), getar(.45, .2, 5), getar(.4, .2, 5)
     if nama == "terbalik": r = r + 180 * np.sin(np.pi * np.clip((t - 2) / 8, 0, 1)) ** 2
     v = lambda a, s: Rot.from_rotvec(np.outer(np.radians(a), s))
     return v(y, [0, 0, 1]) * TEGAK * v(p, [1, 0, 0]) * v(r, [0, 0, 1])
@@ -178,6 +179,51 @@ def uji_sisa():
     biasa, ganti = np.abs(np.diff(langkah[20:50, 2])).max(), abs(langkah[50, 2] - langkah[49, 2])
     print(f"lensa berganti saat ada sisa goyangan {langkah[49, 0]:+.4f}: gambar bergeser {ganti:.0f} titik (biasanya paling besar {biasa:.0f})")
     assert abs(langkah[49, 0]) > .005 and ganti < biasa * 1.2 + 3, "gambar melompat saat lensa berganti"
+
+def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1):
+    """
+    Sinematik di 3x pada benda sejauh 70 cm: HP tidak hanya berputar tetapi juga bergeser. Giroskop tidak membacanya, jadi geserannya diukur
+    dari gambar. Pada 7.4 geseran itu boleh lebih besar daripada tepi yang tersisa di 3x, sehingga tepi gambarnya tertarik menjadi garis.
+    [laju] = cm/detik, bergantian ke kiri dan ke kanan. [pinjam] = zoom keluar sudah dimulai dan meminjam tepinya, lihat MENDAHULUI.
+    """
+    acak = np.random.default_rng(4)
+    besar = np.kron(acak.integers(40, 216, (260, 420)), np.ones((4, 4))).astype(np.float32)
+    for _ in range(3): besar = (besar + np.roll(besar, 1, 0) + np.roll(besar, 1, 1) + np.roll(besar, -1, 0) + np.roll(besar, -1, 1)) / 5
+    titik = SX * .98 / z / 60 # tangen tiap titik gambar kecil
+    t = np.arange(0, 14, .001); arah = Slerp(t, gerakan("pegang", t))
+    getar = lambda a: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(.8, 5, 14))
+    gerak = np.where((t > 2) & (t < 5), 1, 0) - np.where((t > 7) & (t < 10), 1, 0)
+    geser = np.stack([np.cumsum(np.convolve(gerak, np.ones(300) / 300, "same")) * .001 * laju / 70 + getar(.1) / 70, getar(.1) / 70], 1)
+    g = np.arange(0, 13.9, 1 / 400); w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
+    a, keluar, i = C.c_void_p(lib.stabil_buat()), np.zeros(88, np.float32), 0
+    ay = SY / 1.15 / z; ax = ay * 9 / 16; luas = np.array([SY * 9 / 16 / z, SY / z]) if cara == 1 else np.array([SX, SX]) / z
+    if cara == 2: ay = .92 * SX / z * 16 / np.hypot(16, 9); ax = ay * 9 / 16
+    fx, fy = np.meshgrid((np.arange(120) + .5) / 60 - 1, 1 - (np.arange(160) + .5) / 80); fx, fy = fx * SX * .98 / z, fy * SY * .98 / z
+    bingkai, pusat, polos, tepi = np.arange(.5, 11.5, 1 / 30), [], [], []
+    acuan = arah(0.)
+    def dunia(s, x, y): # letak pada bidang bendanya (tangen) yang terlihat di titik (x, y) gambar
+        d = (acuan.inv() * arah(s)).as_matrix() @ np.stack([x, y, -np.ones_like(x)]).reshape(3, -1); k = int(s * 1000)
+        return -d[0] / d[2] + geser[k, 0], -d[1] / d[2] + geser[k, 1]
+    for n, s in enumerate(bingkai):
+        while tg[i] < s + .05:
+            ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+        u, v = dunia(s, fx, fy); u, v = u / titik + 840, 520 - v / titik
+        x0, y0 = u.astype(int), v.astype(int); p, q = u - x0, v - y0
+        b = (besar[y0, x0] * (1 - p) + besar[y0, x0 + 1] * p) * (1 - q) + (besar[y0 + 1, x0] * (1 - p) + besar[y0 + 1, x0 + 1] * p) * q
+        b = np.repeat(np.clip(b.reshape(160, 120) + acak.normal(0, 2, (160, 120)), 0, 255)[..., None], 4, 2).astype(np.uint8).copy()
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, .0001])), P(np.array([*luas, *luas, -SX / z, -1, ay], np.float32)), 4, P(b), C.c_float(SX * .98 / z), C.c_float(SY * .98 / z))
+        if n < 10: continue
+        m = n - 10 if jalur else n; saat = bingkai[m]
+        if pinjam: ay = SY / 1.15 / z / (.93 if 3.5 < saat < 4.5 or 8 < saat < 9.5 else 1); ax = ay * 9 / 16
+        assert lib.stabil_hitung(a, jalur, C.c_int64(m), cara, C.c_float(0), C.c_float((10 / 30 + .02) * jalur), C.c_float(ax), C.c_float(ay), P(keluar))
+        k = keluar[:81].reshape(9, 3, 3)[4]
+        e = [abs(k @ np.array([x * ax, y * ay, -1.])) / luas_ for x in (-1, 0, 1) for y in (-1, 0, 1) for luas_ in [np.array([*luas, 1])]]
+        tepi.append(max(max(q[0], q[1]) / q[2] for q in e))
+        q = k @ np.array([0, 0, -1.]); pusat.append(np.ravel(dunia(saat, np.array(-q[0] / q[2]), np.array(-q[1] / q[2])))); polos.append(np.ravel(dunia(saat, np.array(0.), np.array(0.))))
+    sentak = lambda j: np.sqrt((np.diff(np.array(j)[20:], 2, axis=0) ** 2).sum(-1).mean()) * 540 / ax
+    lewat = max(0, max(tepi) - 1) * luas[0] / ax * 540
+    print(f"{nama:22}: sentakan {sentak(polos):5.2f} -> {sentak(pusat):4.2f} piksel, tepi terpakai {max(tepi):.3f} (garis sampai {lewat:.0f} piksel, {sum(np.array(tepi) > 1.002)} dari {len(tepi)} bingkai)")
+    return max(tepi), sentak(pusat) / sentak(polos), batas
 
 # Kehilangan yang tersisa saat dua lensa berjalan: satu gambar di antara dua yang datang
 JARANG = "1" * 30 + "21" * 8 + "1" * 20 + "221" * 6 + "1" * 30 + "2" * 10 + "1" * 60 + "212" * 8 + "1" * 60
@@ -354,6 +400,11 @@ def uji_layar():
 
 uji_lensa()
 uji_sisa()
+dekat = [uji_geser_dekat("HP diam, 3x", 0), uji_geser_dekat("HP digeser pelan, 3x", 3), uji_geser_dekat("HP digeser cepat, 3x", 9, batas=.35), uji_geser_dekat("HP digeser, 3x horizon", 5, cara=2),
+         uji_geser_dekat("HP digeser, 1x", 9, 1.), uji_geser_dekat("HP digeser, 6x", 3, 6., batas=.55), uji_geser_dekat("zoom keluar dari 3x", 9, batas=2., pinjam=True),
+         uji_geser_dekat("di layar, 3x", 5, batas=.6, jalur=0)]
+assert max(d[0] for d in dekat) <= 1.002, "tepi gambar terlihat"
+assert all(d[1] < d[2] for d in dekat), "masih goyang"
 uji_layar()
 uji_zoom()
 uji_zoom(lebar=True)

@@ -1272,6 +1272,8 @@ class PilihanInti {
     private var sebelumnya = 0f
     private var bolehCoba = 0L
     private var buruk = 0
+    /** Percobaan yang gagal diulang makin jarang: di V60 (7.4) sebelas kali dicoba, tidak sekali pun lebih baik. */
+    private var ulangi = ULANGI
 
     /**
      * Laporkan satu potongan waktu, sekitar satu detik.
@@ -1283,7 +1285,8 @@ class PilihanInti {
         if (sebelumnya > 0f) {
             val tetap = biaya < sebelumnya * 0.8f
             sebelumnya = 0f
-            bolehCoba = jam + ULANGI
+            ulangi = if (tetap) ULANGI else minOf(ulangi * 2, PALING_JARANG)
+            bolehCoba = jam + ulangi
             if (tetap) return false
             diCepat = !diCepat
             return true
@@ -1297,5 +1300,12 @@ class PilihanInti {
         return true
     }
 
-    private companion object { const val BURUK = 3f; const val ULANGI = 6000L }
+    private companion object { const val BURUK = 3f; const val ULANGI = 6000L; const val PALING_JARANG = 60_000L }
 }
+
+/**
+ * Jarak antara dua hitungan peta kedalaman (milidetik). [rata] = lama sekali hitung, [panas] = tingkat panas HP menurut Android, [tenang] =
+ * sudah berapa lama zoom dan lensanya tidak berubah. Pekerjaan ini separuh dari seluruh beban prosesor aplikasi, dan di antara dua hitungan
+ * petanya tetap mengikuti gerakan. Jadi selagi HP panas dan pemandangannya itu-itu saja, petanya cukup lebih jarang diperbarui.
+ */
+fun jedaKedalaman(rata: Float, panas: Int, tenang: Long): Float = maxOf(150f, rata * 1.6f).let { if (panas >= 3 && tenang >= 2000) maxOf(it, 650f) else it }
