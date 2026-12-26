@@ -27,7 +27,7 @@ assert cepat("satu_cepat", [1800000] * 7 + [2800000]) == 0, "satu inti saja akan
 assert cepat("kosong", []) == 0
 assert cepat("rusak", [1800000, 0, 2400000, 2400000]) == 0
 # Hitungan panjang menyisakan inti yang tercepat untuk pekerjaan tiap bingkai
-assert berat("v60") == 0b00111000
+assert berat("v60") == 0b01111000
 assert berat("empat_empat") == 0b01110000
 assert berat("terbalik") == 0b0011
 assert berat("setara") == 0

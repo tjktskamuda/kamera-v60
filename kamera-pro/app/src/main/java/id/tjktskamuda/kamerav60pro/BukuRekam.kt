@@ -4,7 +4,13 @@ import android.annotation.TargetApi
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.PerformanceHintManager
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -110,4 +116,59 @@ class Pemacu(ctx: Context, private val sasaran: Long = 10_000_000L) {
     fun mulai(utas: IntArray = intArrayOf(android.os.Process.myTid())) { tutup(); sesi = try { pengelola?.createHintSession(utas, sasaran) } catch (e: RuntimeException) { null } }
     fun lapor(ns: Long) { if (ns > 0) sesi?.reportActualWorkDuration(ns) }
     fun tutup() { sesi?.close(); sesi = null }
+}
+
+/**
+ * Keadaan HP selama merekam: panasnya, kecepatan inti prosesornya, dan berapa lama utas-utas yang penting berjalan dan mengantre. Di V60
+ * semuanya melambat sekitar 17 detik sesudah mulai merekam walau hitungannya tidak bertambah, dan dari luar sebabnya tidak terlihat.
+ */
+class PantauHp(ctx: Context) {
+    private val daya = ctx.getSystemService(PowerManager::class.java)
+    private val utas = HandlerThread("pantau", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val h = Handler(utas.looper)
+    private var tulis: (String) -> Unit = {}
+    private var lalu = HashMap<String, LongArray>()
+    private var saat = 0L
+    private var prosesor = 0L
+
+    fun mulai(tulis: (String) -> Unit) { h.post { h.removeCallbacksAndMessages(null); this.tulis = tulis; lalu = baca(); saat = SystemClock.elapsedRealtime(); prosesor = Process.getElapsedCpuTime(); h.postDelayed(detak, JEDA) } }
+    fun berhenti() { h.post { h.removeCallbacksAndMessages(null) } }
+    fun tutup() { utas.quitSafely() }
+
+    private val detak: Runnable = object : Runnable {
+        override fun run() {
+            try { catat() } catch (e: RuntimeException) { Log.w("KameraPro", "Keadaan HP", e); return }
+            h.postDelayed(this, JEDA)
+        }
+    }
+
+    private fun catat() {
+        val kini = baca(); val jam = SystemClock.elapsedRealtime(); val p = Process.getElapsedCpuTime()
+        val s = maxOf(1L, jam - saat) / 1000f
+        val isi = kini.entries.mapNotNull { (n, v) -> lalu[n]?.let { l -> Triple(n, (v[0] - l[0]) / 1e6f / s, (v[1] - l[1]) / 1e6f / s) } }.filter { it.second + it.third > 8 }.sortedByDescending { it.second }.take(12)
+        val panas = daya?.let { d -> "panas ${d.currentThermalStatus}" + if (Build.VERSION.SDK_INT >= 30) d.getThermalHeadroom(0).let { if (it.isNaN()) "" else " (%.2f)".format(Locale.ROOT, it) } else "" } ?: ""
+        tulis("HP: $panas, inti ${laju()}, seluruhnya %.0f ms/detik; jalan+antre ".format(Locale.ROOT, (p - prosesor) / s) + isi.joinToString(" ") { "${it.first} %.0f+%.0f".format(Locale.ROOT, it.second, it.third) })
+        lalu = kini; saat = jam; prosesor = p
+    }
+
+    /** Kecepatan sekarang dan batasnya (MHz) tiap kelompok inti, dan inti yang menyala. */
+    private fun laju(): String {
+        fun angka(f: String) = try { File(f).readText().trim() } catch (e: IOException) { null } catch (e: SecurityException) { null }
+        fun mhz(f: String) = angka(f)?.toLongOrNull()?.let { (it / 1000).toString() } ?: "?"
+        return listOf(0, 3, 7).joinToString(" ") { "$it:${mhz("$INTI/cpu$it/cpufreq/scaling_cur_freq")}/${mhz("$INTI/cpu$it/cpufreq/scaling_max_freq")}" } + " nyala ${angka("$INTI/online") ?: "?"}"
+    }
+
+    /** Lama berjalan dan lama mengantre (nanodetik) menurut nama utas; utas yang senama dijumlahkan. */
+    private fun baca(): HashMap<String, LongArray> {
+        val hasil = HashMap<String, LongArray>()
+        for (t in File("/proc/self/task").list().orEmpty()) try {
+            val v = File("/proc/self/task/$t/schedstat").readText().trim().split(' ')
+            val nama = File("/proc/self/task/$t/comm").readText().trim().trimEnd { it.isDigit() || it == '-' || it == '_' || it == ':' }.ifEmpty { "utas" }
+            val o = hasil.getOrPut(nama) { LongArray(2) }
+            o[0] += v[0].toLong(); o[1] += v[1].toLong()
+        } catch (e: IOException) { /* utasnya baru saja selesai */ } catch (e: RuntimeException) { /* isinya tidak terbaca */ }
+        return hasil
+    }
+
+    private companion object { const val JEDA = 5000L; const val INTI = "/sys/devices/system/cpu" }
 }

@@ -57,8 +57,8 @@ jobs:
           set -e
           cp kamera-pro/app/build/outputs/apk/release/app-release.apk KameraV60Pro.apk
           # --latest=false: rilis "Latest" tetap milik Kamera V60 sampai versi Pro menggantikannya.
-          gh release create "pro-v7.1.${{ github.run_number }}" KameraV60Pro.apk \
+          gh release create "pro-v7.2.${{ github.run_number }}" KameraV60Pro.apk \
             --target "$GITHUB_SHA" \
-            --title "Kamera V60 Pro v7.1.${{ github.run_number }}" \
+            --title "Kamera V60 Pro v7.2.${{ github.run_number }}" \
             --notes "Kamera Android asli untuk vivo V60 5G dengan tiga lensa sungguhan, pergantian lensa halus dengan warna yang disamakan, video 4K, mode Sinematik untuk orang, hewan, dan benda di semua lensa, penstabil video dan kunci horizon, Photographic Styles, kontrol manual, dan filter warna. Unduh **KameraV60Pro.apk**, buka, lalu pasang. Hasil tersimpan langsung di galeri (album Kamera V60)." \
             --latest=false

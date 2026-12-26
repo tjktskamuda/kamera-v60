@@ -43,7 +43,7 @@ for j in range(90):
     if j > 25:
         tajam = np.abs(keluar[..., 0].astype(int) - 128) < 30
         salah.append(np.mean(tajam != m) * 100)
-        k = np.zeros(9, np.float32)
+        k = np.zeros(10, np.float32)
         lib.fokus_keadaan(f, P(k))
         meleset.append(np.hypot((k[3] - pusat[0]) * L, (k[4] - pusat[1]) * T))
 print(f"salah tajam/blur: rata-rata {np.mean(salah):.1f}%, terburuk {np.max(salah):.1f}% | titik fokus meleset paling jauh {np.max(meleset):.0f} dari lebar {L}")
@@ -214,7 +214,7 @@ for j in range(150):
     if not minta:
         lib.fokus_mulai(f)
         minta = (j, d)
-    k = np.zeros(9, np.float32)
+    k = np.zeros(10, np.float32)
     lib.fokus_keadaan(f, P(k))
     H[j] = [(q - 0.5) * 2.9 / z + 0.5 for q in k[7:9]] + [m[int(k[8] * T), int(k[7] * L)]] # dalam gambar telefoto
 v = np.array([H[j] for j in range(50, 150)])
