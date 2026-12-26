@@ -159,3 +159,6 @@ if 'telat' in sys.argv[1]:
 # Campuran tiap bingkai selama lensa berganti dicatat, supaya lamanya bisa dihitung
 if 'langkahLebur' in open(J+'MesinGambar.kt').read():
     ed('MesinGambar.kt',[('        if (b != null) satu(b, halus(pudar))\n','        if (b != null) { satu(b, halus(pudar)); if (arah == Arah.LAYAR) Log.i("KameraPro", "uji lebur ${a.lensa}>${b.lensa} %.2f, ${b.stempel}".format(halus(pudar))) }\n',1)])
+# hanyut: penstabil optik kedua lensa bergeser sendiri-sendiri, jadi letak yang diingat dari beberapa detik lalu sudah meleset
+if 'hanyut' in sys.argv[1]:
+    ed('Logika.kt',[('                o[(j * KISI_X + i) * 2 + c] = (n(a, b)','                o[(j * KISI_X + i) * 2 + c] = (if (c == 0) 0.03f else -0.025f) + (n(a, b)',1)])
