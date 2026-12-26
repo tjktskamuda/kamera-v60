@@ -276,4 +276,34 @@ for nama, adegan3, lompat in (("kipas", kamar, 1), ("kursi", kursi, 1), ("kursi,
     kabur = max(b for _, b in kabur); masuk, keluarnya = min(b for n, b in latar if n < 125), min(b for n, b in latar if n >= 125)
     print(f"zoom cepat, {nama}: isinya berubah sampai {langkah * 100:.0f}% per bingkai; objeknya kabur paling banyak {kabur:.0f}, latar terlemah {masuk:.0f} saat masuk, {keluarnya:.0f} saat keluar, dari 127")
     if adegan3 is kursi: assert kabur < 12 and min(masuk, keluarnya) > 90, "petanya lepas selagi zoom"
+
+# Kipas yang sama, tetapi sesudah zoom keluar gordennya ikut masuk ke jendela pemilihan fokus dan jauh lebih jelas terpisah daripada kipasnya
+# (detik 63 di video 7.3). Selama satu setengah detik fokusnya tetap di kipas. Bila kemudian ada benda lain tepat di tempatnya, fokusnya ikut.
+def samping(z, tangan=False):
+    v = np.clip(((yy + .5 - T / 2) / z + T / 2) * 3, 0, BT - 1).astype(int); u = np.clip(((xx + .5 - L / 2) / z + L / 2) * 3, 0, BL - 1).astype(int)
+    m = ((u - BL * 0.47) / (BL * 0.09)) ** 2 + ((v - BT * 0.48) / (BT * 0.06)) ** 2 < 1
+    dekat = (abs(u - BL * 0.5) < BL * 0.22) & (v > BT * 0.38) if tangan else np.zeros_like(m)
+    g = np.where(dekat, dunia[v, u] * 0.5 + 100, np.where(m, 255 - dunia[v, u] * 0.8, dunia[v, u])).clip(0, 255).astype(np.uint8)
+    d = np.where(m, 3.0, 1.0) if z > 1.8 else np.where(u > BL * 0.6, 4.0, np.where(m, 1.5, 1.0 + 5.0 * np.clip(v / BT - 0.55, 0, 1)))
+    return np.dstack([g, g, g, np.full_like(g, 255)]), dekat if tangan else m, np.where(dekat, 9.0, d).astype(np.float32)
+lib.fokus_ulang(f)
+minta, kabur, tangan = None, [], []
+for j in range(180):
+    z = 3 ** (1 - np.clip((j - 60) / 20, 0, 1))
+    rgba, m, d = samping(z, j >= 135)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_zoom(f, z)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta[0] >= 12:
+        lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+        minta = None
+    if not minta:
+        lib.fokus_mulai(f)
+        minta = (j, d)
+    k = np.abs(keluar[..., 0].astype(int) - 128)
+    if 60 <= j < 128: kabur.append(np.mean(k[m]))
+    if j >= 170: tangan.append(np.mean(k[m]))
+print(f"gorden di sebelah kipas: kipasnya kabur paling banyak {max(kabur):.0f} dari 127; benda yang datang di depannya kabur {max(tangan):.0f}")
+assert max(kabur) < 14, "fokusnya pindah ke gorden"
+assert max(tangan) < 14, "fokusnya tidak mau pindah ke benda yang baru"
 print("lulus")

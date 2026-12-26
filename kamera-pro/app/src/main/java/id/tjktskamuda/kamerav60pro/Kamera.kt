@@ -315,24 +315,47 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
 
     /** Batas waktu menunggu peleburan yang sedang berjalan, 0 = tidak menunggu. */
     private var menungguLebur = 0L
+    /** [proses] yang sedang berjalan tidak boleh menunggu peleburan (lagi). */
+    private var tanpaTunggu = false
+
+    /**
+     * Dua lensa sedang dilebur: berbalik sekarang membuat gambarnya terpotong di tengah campuran. Peleburannya hanya beberapa bingkai, jadi
+     * ditunggu; [proses] dipanggil lagi sesudahnya. Diperiksa lagi sesudah [MesinGambar.batalkanBaru] menolak, karena peleburannya bisa mulai
+     * tepat di antara kedua pemeriksaan (detik 54 di log 7.3).
+     */
+    private fun tungguLebur(t: Konfig?): Boolean {
+        if (tanpaTunggu || t == null || perangkat == null || idPerangkat == t.lensa.id || !mesin.melebur) return false
+        val kini = SystemClock.elapsedRealtime()
+        if (menungguLebur == 0L) { menungguLebur = kini + SABAR_LEBUR; h.postDelayed({ if (menungguLebur > 0L) proses() }, SABAR_LEBUR) }
+        if (kini < menungguLebur) return true
+        tanpaTunggu = true
+        return false
+    }
+
+    /**
+     * Lensa barunya sudah menggantikan [lama], tetapi kabarnya ([selesaiTumpuk]) masih mengantre di belakang pilihan pengguna ini. Dibaca dulu:
+     * selama [lama] masih tercatat, lensa berikutnya tidak boleh ditumpuk, dan yang sedang tampil akan ditutup.
+     */
+    private fun tungguKabar(): Boolean {
+        if (lama == null || !mesin.sedangTampil(permukaan)) return false
+        mesin.buku.tulis("L$idPerangkat sudah tampil, kabarnya ditunggu")
+        h.postDelayed({ proses() }, 5)
+        return true
+    }
 
     /** @param segera jangan menunggu peleburan yang sedang berjalan */
     private fun proses(segera: Boolean = false) {
         if (sibuk) return
         val t = tujuan
         val p = perangkat
-        // Dua lensa sedang dilebur: berbalik sekarang membuat gambarnya terpotong di tengah campuran. Peleburannya hanya beberapa bingkai
-        if (!segera && t != null && p != null && idPerangkat != t.lensa.id && mesin.melebur) {
-            val kini = SystemClock.elapsedRealtime()
-            if (menungguLebur == 0L) { menungguLebur = kini + SABAR_LEBUR; h.postDelayed({ if (menungguLebur > 0L) proses() }, SABAR_LEBUR) }
-            if (kini < menungguLebur) return
-        }
+        tanpaTunggu = segera
+        if (tungguLebur(t)) return
         menungguLebur = 0L
         // Lensa yang sedang disiapkan ditunggu dulu, juga bila yang diminta lensa lain: dua pembukaan sekaligus saling menahan
         if (menyediakan != null && t != null && idPerangkat != t.lensa.id) return
         when {
             t == null -> { tutupLama(); if (p != null) tutupPerangkat(p) }
-            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t) && !batalkanDulu(p, t)) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
+            p != null && idPerangkat != t.lensa.id -> if (!kembaliKeLama(p, t) && !tungguLebur(t) && !tungguKabar() && !(singgahDulu && lama != null) && !bangunkan(p, t) && !singgah(p, t) && !batalkanDulu(p, t) && !tungguLebur(t) && !tungguKabar()) { if (bolehTumpuk(t)) tumpuk(p, t) else { mesin.mulaiGanti = SystemClock.elapsedRealtime(); tutupLama(); tutupPerangkat(p) } }
             p == null -> buka(t)
             aktif != t -> if (!gantiLaju(t)) susun(p, t)
         }
@@ -697,7 +720,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Pengguna berbalik ke lensa lama sebelum yang baru tampil: kameranya masih berjalan, jadi langsung dipakai lagi. */
     private fun kembaliKeLama(p: CameraDevice, t: Konfig, simpan: Boolean = true): Boolean {
         val l = lama ?: return false
-        if (!l.konfig.setara(t) || !mesin.batalkanBaru(l.konfig.lensa.id)) return false
+        if (!l.konfig.setara(t) || !mesin.batalkanBaru(l.konfig.lensa.id, tanpaTunggu)) return false
         lama = null
         singgahDulu = false
         catatTumpuk("belum")
@@ -996,7 +1019,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         val untuk = k.lensa.id to s.zoom
         if (untuk != longgarUntuk) {
             longgarUntuk = untuk
-            longgar = if (k.video != null) LONGGAR_VIDEO else LONGGAR
+            // Ultrawide hanya dipakai di bawah 1x atau sebagai persinggahan; zoom persinggahannya milik lensa lain dan tidak perlu dikejar kameranya
+            longgar = if (k.video == null) LONGGAR else if (k.lensa.peran == Peran.ULTRA) LONGGAR_ULTRA else LONGGAR_VIDEO
         }
         return zoomKamera(s.zoom, mesin.tampilKini / k.zoomDasar, longgar)
     }

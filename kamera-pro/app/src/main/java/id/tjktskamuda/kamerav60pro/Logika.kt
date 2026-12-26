@@ -310,6 +310,8 @@ const val LONGGAR = 1.5f
  * setengah detik di tengah jalan, lalu melompat. Di tempat redup potongannya malah hanya menambah bintik yang muncul mendadak.
  */
 const val LONGGAR_VIDEO = 3.2f
+/** Lensa ultrawide di mode video tidak pernah diminta memotong. */
+const val LONGGAR_ULTRA = 100f
 /** Selagi zoom masuk, kamera sudah boleh menyempit asal yang tampil sekian kali lebih sempit lagi, supaya masih bisa berbalik. */
 const val SELA_ZOOM = 1.25f
 
@@ -1232,9 +1234,11 @@ class JamZoom {
 /**
  * Utas yang dikejar waktu kadang terus ditaruh Android di inti yang sedang dipakai pekerjaan lain: di detik 32 log 7.2 pelacak Sinematik
  * yang hitungannya 9 ms menunggu 90 ms di inti 5, 22 bingkai berturut-turut, padahal inti lain ada. Inti seperti itu dihindari sebentar.
+ * Selagi kamera kedua dibuka semua inti cepatnya bisa penuh (detik 14 log 7.3: 36 sampai 116 ms di kelimanya). Saat itu inti kecil pun
+ * lebih cepat, walau hitungannya di sana 20 ms, jadi inti mana saja boleh dipakai.
  */
 class PenghindarInti {
-    /** Inti yang sedang dihindari, satu bit per inti. */
+    /** Inti cepat yang sedang dihindari, satu bit per inti; [SEMUA] = tidak perlu di inti cepat. */
     var hindari = 0L
         private set
     private var sampai = 0L
@@ -1247,11 +1251,51 @@ class PenghindarInti {
         if (tunggu > LAMA) {
             sampai = jam + SEBENTAR
             val ini = 1L shl inti.coerceIn(0, 62)
-            val baru = if (hindari and ini != 0L) hindari else if (java.lang.Long.bitCount(hindari) >= 2) ini else hindari or ini
+            val baru = if (hindari and ini != 0L) hindari else if (java.lang.Long.bitCount(hindari) >= 2) SEMUA else hindari or ini
             return if (baru == hindari) null else baru.also { hindari = it }
         }
         return if (hindari != 0L && jam >= sampai) 0L.also { hindari = 0L } else null
     }
 
-    private companion object { const val LAMA = 35f; const val SEBENTAR = 1500L }
+    companion object { const val SEMUA = -1L; private const val LAMA = 35f; private const val SEBENTAR = 1500L }
+}
+
+/**
+ * Memilih tempat utas layar dari lamanya ia mengantre. Di inti cepat ia berebut dengan utas gambar, pelacak, dan model kedalaman: sesudah
+ * 25 detik merekam (7.3) antreannya naik dari 1 menjadi 6 ms tiap gambar, dan layarnya turun dari 60 ke 50 gambar per detik. Pekerjaannya
+ * sendiri hanya 2 ms, jadi inti kecil yang kosong bisa lebih cepat. Mana yang lebih baik dicoba dan diukur, bukan diduga.
+ */
+class PilihanInti {
+    /** Sedang dibatasi ke inti cepat. */
+    var diCepat = true
+        private set
+    private var sebelumnya = 0f
+    private var bolehCoba = 0L
+    private var buruk = 0
+
+    /**
+     * Laporkan satu potongan waktu, sekitar satu detik.
+     * @param jam milidetik, [antre] lamanya mengantre tiap gambar, [jalan] lamanya berjalan tiap gambar (milidetik)
+     * @return true bila tempatnya baru saja diganti
+     */
+    fun lapor(jam: Long, antre: Float, jalan: Float): Boolean {
+        val biaya = antre + jalan
+        if (sebelumnya > 0f) {
+            val tetap = biaya < sebelumnya * 0.8f
+            sebelumnya = 0f
+            bolehCoba = jam + ULANGI
+            if (tetap) return false
+            diCepat = !diCepat
+            return true
+        }
+        // Sekali saja belum berarti: sedetik selagi kamera lain dibuka memang ramai di mana-mana
+        buruk = if (antre < BURUK) 0 else buruk + 1
+        if (buruk < 2 || jam < bolehCoba) return false
+        buruk = 0
+        sebelumnya = biaya
+        diCepat = !diCepat
+        return true
+    }
+
+    private companion object { const val BURUK = 3f; const val ULANGI = 6000L }
 }
