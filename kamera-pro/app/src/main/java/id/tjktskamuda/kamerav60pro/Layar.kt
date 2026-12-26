@@ -63,6 +63,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
     @Volatile private var hangat = false
     /** Permukaan layar sedang dipegang atau akan dipegang utas ini. */
     @Volatile private var aktif = false
+    val sedangMenggambar get() = aktif && bisa
 
     init {
         h.post {

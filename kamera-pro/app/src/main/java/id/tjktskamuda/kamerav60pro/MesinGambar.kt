@@ -1696,7 +1696,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val slot = s.kosong()
         if (slot == null) { if (dari != null && perekam != null) lewatSinema++; return } // HP kewalahan: lewati bingkai daripada blur meleset
         efekKe++
-        val besar = if (penstabilJalan) lebarPenampung(tampil, gerakZoom.ramal(detik(jam), SAMPAI_LAYAR)) else tampil
+        // Tidak lebih lebar daripada yang bisa dilihat lensanya, supaya zoom yang diberitahukan ke pelacak tepat, lihat [letakkan]
+        val besar = if (penstabilJalan) maxOf(lebarPenampung(tampil, gerakZoom.ramal(detik(jam), SAMPAI_LAYAR)), minOf(tampil, (b ?: a).besar * (if (bolehMendahului) MENDAHULUI else 1f))) else tampil
         ukurEfek(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f, besar) } }
         val m = b ?: a
         var kecil: (() -> Unit)? = null
@@ -1810,6 +1811,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         rincianSinema.ukur("jaga") { jagaWarna(s, slot) }
         val l = slot.letak
         val st = penstabil
+        var masukLayar = true
         if (l != null && st != null) {
             val pengisi = isianSinema(l, slot)
             val masuk = rincianSinema.ukur("simpan") { st.terima(l, slot.waktu, pengisi) { yuv, lebar, tinggi -> s.gambar(Arah.LAYAR, lebar, tinggi, 0, DAFTAR_FILTER[0], 0f, 0f, yuv) } }
@@ -1818,6 +1820,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 st.ukurBacaan(slot.kecil, l.cx, l.cy) { slot.kecilSibuk = false; pompa.bangunkan() }
             }
             if (masuk) { jejakSinema = JejakSinema(l, slot.tampil, slot.waktu); diisi += pengisi.size } else lewatSinema++
+            masukLayar = masuk
             if (perekam == null) { st.cicil(); if (rekamAda) hangatkanPerekam() } else rincianSinema.ukur("rekam") { kirimRekaman(st, beku?.tahap == 0) }
         } else perekam?.let { p ->
             if (!(beku?.tahap == 2 && terlaluDini(slot.waktu)) && pakaiPerekam(p)) {
@@ -1831,7 +1834,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         // Selama mengejar ketinggalan, videonya didahulukan: layar cukup digambar sesekali
         val mengejar = perekam != null && (pemandu()?.sumber?.menunggu ?: 0) >= 2 && jam - layarSinemaLalu < 60_000_000L
         egl.pakaiKosong()
-        val diserahkan = l != null && st != null && beku == null && rincianSinema.ukur("layar") { serahkanLayar(st, slot) }
+        val diserahkan = l != null && st != null && beku == null && rincianSinema.ukur("layar") { if (masukLayar) serahkanLayar(st, slot) else utasLayarAda?.sedangMenggambar == true }
         if (!diserahkan && !mengejar) { layarSinemaLalu = jam; rincianSinema.ukur("layar") { if (l != null && st != null) layarStabil(st) else layarSinema(s) } }
         egl.pakaiKosong()
         intiGambar.tandai()

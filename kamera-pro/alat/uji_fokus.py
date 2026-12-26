@@ -247,4 +247,33 @@ H = np.array(H)
 print(f"pucuk tembus pandang: selagi berselang kaburnya paling banyak {H[60:240, 0].max():.0f}, bendanya {H[60:, 1].max():.0f}, latarnya {H[60:, 2].min():.0f} dari 127; sesudah benar-benar hilang {H[300:, 0].min():.0f}")
 assert H[60:240, 0].max() < 30 and H[60:, 1].max() < 20, "pucuknya kabur lalu tajam lagi"
 assert H[300:, 0].min() > 40 and H[60:, 2].min() > 60, "bagian yang benar-benar jauh harus tetap kabur"
+
+# Zoom 7.0 lebih cepat, dan selama zoom keluar gambarnya disusun lebih lebar daripada yang tampil (lebarPenampung), jadi isinya bisa mengecil 30%
+# dalam satu bingkai. Pelacaknya harus tetap mengenali gerakannya; kalau tidak, petanya dibuang dan blurnya hilang sampai model selesai menghitung lagi.
+def cepat(j):
+    g = lambda x: (lambda c: 5 * c ** 2 - 5 * c ** 3 + c ** 5)(np.clip(x, 0, 1))
+    z = lambda n: 3.1 ** (g((n - 50) / 20) - g((n - 130) / 17))
+    return z(j) * np.clip(z(j + 4.5) / z(j), 0.6, 1), z(j)
+for nama, adegan3, lompat in (("kipas", kamar, 1), ("kursi", kursi, 1), ("kursi, separuh bingkainya hilang", kursi, 2), ("kursi, HP tersendat", kursi, 4)):
+    lib.fokus_ulang(f)
+    minta, kabur, latar, langkah, lalu = None, [], [], 0, 1
+    for j in range(200):
+        if (50 <= j < 75 or 128 <= j < 150) and j % lompat: continue
+        z, _ = cepat(j)
+        langkah = max(langkah, abs(np.log(z / lalu))); lalu = z
+        rgba, m, d = adegan3(z)
+        keluar = np.zeros((T, L, 2), np.uint8)
+        lib.fokus_zoom(f, z)
+        lib.fokus_bingkai(f, P(np.ascontiguousarray(rgba)), None, 256, 0, C.c_float(0.033), P(keluar))
+        if minta and j - minta[0] >= 20:
+            lib.fokus_terima(f, P(np.ascontiguousarray(minta[1])), L, T, 0)
+            minta = None
+        if not minta:
+            lib.fokus_mulai(f)
+            minta = (j, d)
+        k = np.abs(keluar[..., 0].astype(int) - 128)
+        if 50 <= j < 175: kabur.append((j, np.mean(k[m]))); latar.append((j, np.mean(k[~m & (yy < T * 0.5)])))
+    kabur = max(b for _, b in kabur); masuk, keluarnya = min(b for n, b in latar if n < 125), min(b for n, b in latar if n >= 125)
+    print(f"zoom cepat, {nama}: isinya berubah sampai {langkah * 100:.0f}% per bingkai; objeknya kabur paling banyak {kabur:.0f}, latar terlemah {masuk:.0f} saat masuk, {keluarnya:.0f} saat keluar, dari 127")
+    if adegan3 is kursi: assert kabur < 12 and min(masuk, keluarnya) > 90, "petanya lepas selagi zoom"
 print("lulus")

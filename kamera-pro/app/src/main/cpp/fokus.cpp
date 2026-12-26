@@ -149,6 +149,41 @@ struct Fokus {
         kiniK.perpanjang();
     }
 
+    // Zoomnya diketahui pasti, jadi bingkai sebelumnya dibesarkan dulu sebanyak itu. Pelacaknya tinggal mencari sisanya: goyangan tangan dan
+    // benda yang bergerak. Tanpa ini isi yang berubah belasan persen dalam satu bingkai tidak lagi mirip, dan petanya dibuang.
+    Abu lama;
+    float tampak = 1;                            // bagian gambar ini yang juga ada di bingkai sebelumnya
+    void samakanBesar(float q) {
+        std::swap(lama, lalu);
+        if (lalu.w != GL) lalu.ukur(GL, GT);
+        for (int y = 0; y < GT; y++) {
+            const float v = jepit((y - (GT - 1) / 2.f) / q + (GT - 1) / 2.f, 0.f, GT - 1.f); const int y0 = std::min(GT - 2, (int) v), b = int((v - y0) * 64 + 0.5f);
+            const uint8_t *p = lama.baris(y0), *r = lama.baris(y0 + 1);
+            uint8_t* o = lalu.baris(y);
+            for (int x = 0; x < GL; x++) {
+                const float u = jepit((x - (GL - 1) / 2.f) / q + (GL - 1) / 2.f, 0.f, GL - 1.f); const int x0 = std::min(GL - 2, (int) u), a = int((u - x0) * 64 + 0.5f);
+                o[x] = uint8_t(((p[x0] * (64 - a) + p[x0 + 1] * a) * (64 - b) + (r[x0] * (64 - a) + r[x0 + 1] * a) * b + 2048) >> 12);
+            }
+        }
+        for (int y = 0; y < KT; y++) {
+            uint8_t* o = laluK.baris(y);
+            const uint8_t *a = lalu.baris(y * 2), *b = lalu.baris(y * 2 + 1);
+            for (int x = 0; x < KL; x++) o[x] = uint8_t((a[2 * x] + a[2 * x + 1] + b[2 * x] + b[2 * x + 1]) >> 2);
+        }
+        lalu.perpanjang();
+        laluK.perpanjang();
+        tampak = std::min(1.f, q);
+    }
+    void kembalikanBesar(float q) {
+        for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
+            px[i] = (x + px[i] - (L - 1) / 2.f) / q + (L - 1) / 2.f - x;
+            py[i] = (y + py[i] - (T - 1) / 2.f) / q + (T - 1) / 2.f - y;
+        }
+        tampak = 1;
+    }
+    /** Blok ini baru terlihat karena zoomnya melebar, jadi tidak ada pembandingnya. */
+    bool blokBaru(int bx, int by) const { return tampak < 0.99f && (fabsf(bx + 0.5f - BL / 2.f) + 0.5f > tampak * BL / 2.f || fabsf(by + 0.5f - BT / 2.f) + 0.5f > tampak * BT / 2.f); }
+
     void hitungAlir() {
         // Gerakan seluruh gambar (tangan bergoyang) sebagai dugaan awal
         int ux = 0, uy = 0;
@@ -222,7 +257,7 @@ struct Fokus {
             auto tambah = [&](const double* k, double v, double w) { for (int a = 0; a < 4; a++) { for (int b = 0; b < 4; b++) A[a][b] += w * k[a] * k[b]; A[a][4] += w * k[a] * v; } jumlah += w; };
             for (int by = 0; by < BT; by++) for (int bx = 0; bx < BL; bx++) {
                 const int i = by * BL + bx;
-                if (jelasX[i] + jelasY[i] < 0.05f) continue;
+                if (jelasX[i] + jelasY[i] < 0.05f || blokBaru(bx, by)) continue;
                 const double x = bx - BL / 2.0, y = by - BT / 2.0, eu = ax[i] - (tx + s * x - r * y), ev = ay[i] - (ty + s * y + r * x);
                 auto bobot = [&](double e) { e /= batas; return ulang == 0 ? 1 / (1 + e * e) : fabs(e) < 1 ? (1 - e * e) * (1 - e * e) : 0.; };
                 const double kx[4] = {1, 0, x, -y}, ky[4] = {0, 1, y, x};
@@ -243,7 +278,7 @@ struct Fokus {
             const int bersama = selisih<8>(kini, lalu, x0, y0, (int) lroundf(mx[i]), (int) lroundf(my[i]));
             const int milik = selisih<8>(kini, lalu, x0, y0, (int) lroundf(ax[i]), (int) lroundf(ay[i]));
             const bool beda = fabsf(ax[i] - mx[i]) + fabsf(ay[i] - my[i]) > 0.8f;
-            sendiri[i] = !beda ? 0 : bersama > milik * 1.6f + 200 ? 2 : bersama > milik * 1.2f + 70 ? 1 : 0;
+            sendiri[i] = !beda || blokBaru(bx, by) ? 0 : bersama > milik * 1.6f + 200 ? 2 : bersama > milik * 1.2f + 70 ? 1 : 0;
         }
         // Benih: blok yang jelas bergerak sendiri dan sependapat dengan sedikitnya lima tetangganya. Dari situ merambat ke blok di
         // sebelahnya yang gerakannya sama walau buktinya lebih lemah, misalnya bagian benda yang polos.
@@ -274,6 +309,7 @@ struct Fokus {
         constexpr int S = 6;
         float beda = 0, isi = 0;
         for (int by = 1; by < BT - 1; by++) for (int bx = 1; bx < BL - 1; bx++) {
+            if (blokBaru(bx, by)) continue;
             const int i = by * BL + bx, x0 = bx * 2 - 2, y0 = by * 2 - 2;
             int r = 0, e = 0;
             for (int y = 0; y < S; y++) { const uint8_t* p = kiniK.titik(x0, y0 + y); for (int x = 0; x < S; x++) r += p[x]; }
@@ -912,7 +948,12 @@ struct Fokus {
         abuAbu(rgba);
         sejakTopeng += dt;
         if (adaLalu) {
+            const float membesar = zoomLalu > 0 ? jepit(zoom / zoomLalu, 0.4f, 2.5f) : 1;
+            const bool berzoom = fabsf(logf(membesar)) > 0.015f;
+            tampak = 1;
+            if (berzoom) samakanBesar(membesar);
             hitungAlir();
+            if (berzoom) kembalikanBesar(membesar);
             if (adaPeta) { geser(sasaran); saringTerbuka(); }
             if (menunggu) {
                 for (int y = 0, i = 0; y < T; y++) for (int x = 0; x < L; x++, i++) {
