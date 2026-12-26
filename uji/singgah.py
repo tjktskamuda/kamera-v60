@@ -7,6 +7,7 @@ def ed(p,ps):
         assert s.count(a)==n,(p,s.count(a),a[:110]); s=s.replace(a,b)
     open(J+p,'w').write(s)
 ed('Lensa.kt',[('CameraMetadata.LENS_FACING_FRONT -> hasil += Lensa(id, Peran.DEPAN, c)','CameraMetadata.LENS_FACING_FRONT -> { hasil += Lensa(id, Peran.TELE, c); hasil += Lensa(id + "u", Peran.ULTRA, c) }',1)])
-ed('Kamera.kt',[('manager.openCamera(t.lensa.id,','manager.openCamera(t.lensa.id.removeSuffix("u"),',2)])
+if 'fun bukakan' in open(J+'Kamera.kt').read(): ed('Kamera.kt',[('manager.openCamera(id,','manager.openCamera(id.removeSuffix("u"),',1)])
+else: ed('Kamera.kt',[('manager.openCamera(t.lensa.id,','manager.openCamera(t.lensa.id.removeSuffix("u"),',2)])
 # Emulator terlalu lambat untuk membuktikan bahwa dua lensa boleh berjalan bersamaan; di V60 sudah terbukti
 ed('Kamera.kt',[('return when (buku.baca(kunci)) { "tidak" -> false;','return when (buku.baca(kunci)) { "tidak" -> true;',1)])
