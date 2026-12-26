@@ -1193,7 +1193,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             // masuk tidak perlu menunggunya, karena lensa yang tampil masih bisa diperbesar; jadi lebih baik sabar sampai dua ukuran sepakat.
             val menyempit = b.besar > a.besar * 1.5f
             val warnaSiap = acuan?.let {
-                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || if (menyempit) umur > SABAR_WARNA else umur > sabar / 2 || b.dariSiaga && pajananSiap)) && letakSiap && !menggeser) || it.gagal >= 3
+                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || if (menyempit) umur > SABAR_WARNA else umur > (if (modeSinema) SABAR_LEBAR else sabar / 2) || b.dariSiaga && pajananSiap)) && letakSiap && !menggeser) || it.gagal >= 3
             } ?: true
             // Kembali ke lensa yang lebih lebar: sebentar saja menunggu lengkungannya, bila yang diingat tidak ada
             val lengkungSiap = !penstabilJalan || b.besar >= a.besar || b.lengkung != null || umur > 160 || acuan?.lengkungGagal != false
@@ -2104,6 +2104,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         const val LEBUR_KELUAR = 0.1f
         /** Paling lama menunggu warna telefoto tenang sesudah gambar pertamanya (milidetik). */
         const val SABAR_WARNA = 650
+        /** Sama, untuk lensa yang lebih lebar: di sana zoomnya sedang tertahan, dan perubahan warnanya sudah ditahan [PenjagaWarna]. */
+        const val SABAR_LEBAR = 250
         const val CONTOH_L = 132
         const val CONTOH_T = 176
         /** Bagian gambar lensa yang dipakai untuk mengukur sisa goyangan. */
