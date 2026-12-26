@@ -35,6 +35,8 @@ object IntiStabil {
     external fun ganti(a: Long, id: Long, waktu: Double, hx: Float, hy: Float, lx: Float, ly: Float)
     /** Bingkai pengisi [id]: isinya digeser sejauh (x, y), gambar cadangannya (hx, hy), dan gambarnya milik [asal] bingkai sesudahnya. */
     external fun geser(a: Long, id: Long, x: Float, y: Float, hx: Float, hy: Float, asal: Int, asalCadangan: Int)
+    /** Hasil [hitung] untuk layar, dilihat pada zoom [r] kali lebih besar. Boleh dari utas mana pun. */
+    external fun zoomkan(a: Long, id: Long, r: Float, dari: FloatArray, o: FloatArray)
     external fun ulang(a: Long, jalur: Int)
     external fun petakan(a: Long, p: FloatArray, balik: Boolean)
     external fun ingat(a: Long, lensa: Int, jam: Float, skala: Float)
@@ -292,6 +294,9 @@ private fun Program.lukisStabil(h: FloatArray, arah: Arah, lebar: Int, tinggi: I
     lukisKisi()
 }
 
+/** Zoom terlebar di layar sedikit lebih sempit daripada isi gambarnya, supaya penstabil masih punya ruang untuk membetulkan arahnya. */
+private const val SELA_TEPI = 1.1f
+
 /**
  * Menyimpan beberapa bingkai terakhir di GPU, lalu menggambarnya ulang dari arah kamera khayal yang halus.
  * Layar memakai bingkai terbaru supaya tidak terasa lambat, sedangkan rekaman tertunda beberapa bingkai supaya
@@ -361,7 +366,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     private val pengecil by lazy(LazyThreadSafetyMode.NONE) { Program(KECIL) }
     private val kanvasKecil by lazy(LazyThreadSafetyMode.NONE) { KanvasBitmap(IntiStabil.L, IntiStabil.T) }
     private val waktu = DoubleArray(3)
-    private val luas = FloatArray(6)
+    private val luas = FloatArray(7)
     private val hasil = FloatArray(IntiStabil.HASIL)
 
     /** Kemiringan acuan kunci horizon (derajat, searah jarum jam seperti sudut HP). */
@@ -412,7 +417,11 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         lepas(t)
     }
 
+    /** Dipanggil sebelum salinan-salinannya dihapus: yang memakainya di utas lain harus melepasnya dulu. */
+    var sebelumHapus: () -> Unit = {}
+
     private fun hapusSlot() {
+        if (slot.isNotEmpty()) sebelumHapus()
         kosongkanAntre()
         val t = terakhir
         terakhir = null
@@ -560,7 +569,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         s.id = idKe++
         s.waktu = waktuRekam
         waktu[0] = l.waktu; waktu[1] = l.tampil; waktu[2] = l.sapuan
-        luas[0] = l.hx; luas[1] = l.hy; luas[2] = l.lx; luas[3] = l.ly; luas[4] = l.sensor; luas[5] = l.sisi
+        luas[0] = l.hx; luas[1] = l.hy; luas[2] = l.lx; luas[3] = l.ly; luas[4] = l.sensor; luas[5] = l.sisi; luas[6] = l.ay
         gerak.kenali(l.lensa)
         IntiStabil.bingkai(gerak.inti, s.id, waktu, luas, l.lensa, l.kecil, l.cx, l.cy)
         if (cadangan != null) IntiStabil.ganti(gerak.inti, s.id, cadangan.waktu, cadangan.hx, cadangan.hy, cadangan.lx, cadangan.ly)
@@ -596,6 +605,14 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
         gambar(s, s.lapisan?.map { it.untuk(r) }, hasilZoom, Arah.LAYAR, lebar, tinggi, 0, filter, kuat, waktu)
     }
     private val hasilZoom = FloatArray(IntiStabil.HASIL)
+
+    /** Bingkai terakhir untuk [UtasLayar]; null bila bukan salinan. [terima] = (salinan, nomor, letak, zoom terlebar terhadap zoomnya, usai). */
+    fun <T> tayang(terima: (Salinan, Long, FloatArray, Float, () -> Unit) -> T): T? {
+        val s = terakhir ?: return null
+        val k = s.salinanDari(hasilLayar) ?: return null
+        k.dikirim++
+        return terima(k, s.id, hasilLayar.copyOf(), minOf(1f, (letakAkhir?.ruang ?: 1f) * SELA_TEPI)) { k.dikirim-- }
+    }
 
     private fun tajam(lebar: Int, tinggi: Int) = maxOf(lebar, tinggi) <= 2560 && (susunan?.fps ?: 30) <= 30
 

@@ -300,7 +300,8 @@ void main(){
 }"""
 
 /** Konteks EGL sederhana untuk satu utas. Dengan [induk], tekstur kedua konteks menjadi milik bersama. */
-class Egl(induk: Egl? = null) {
+/** @param didahulukan GPU mendahulukan pekerjaan konteks ini, bila HP-nya mengizinkan. Hanya untuk pekerjaan kecil seperti menggambar layar. */
+class Egl(induk: Egl? = null, didahulukan: Boolean = false) {
     private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     private val config: EGLConfig
     private val konteks: EGLContext
@@ -318,9 +319,10 @@ class Egl(induk: Egl? = null) {
             EGLExt.EGL_RECORDABLE_ANDROID, 1, EGL14.EGL_NONE,
         ), 0, pilihan, 0, 1, jumlah, 0)
         config = induk?.config ?: checkNotNull(pilihan[0]) { "Konfigurasi EGL tidak ada" }
-        konteks = EGL14.eglCreateContext(display, config, induk?.konteks ?: EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        check(konteks != EGL14.EGL_NO_CONTEXT) { "Konteks EGL ditolak" }
+        fun buat(vararg tambahan: Int): EGLContext? = EGL14.eglCreateContext(display, config, induk?.konteks ?: EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, *tambahan, EGL14.EGL_NONE), 0)?.takeIf { it != EGL14.EGL_NO_CONTEXT }
+        val utama = if (didahulukan && "EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty()) buat(PRIORITAS, PRIORITAS_TINGGI) else null
+        konteks = checkNotNull(utama ?: buat()) { "Konteks EGL ditolak" }
         kosong = EGL14.eglCreatePbufferSurface(display, config,
             intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         pakai(kosong)
@@ -371,6 +373,8 @@ class Egl(induk: Egl? = null) {
         EGL14.eglDestroyContext(display, konteks)
         EGL14.eglReleaseThread()
     }
+
+    private companion object { const val PRIORITAS = 0x3100; const val PRIORITAS_TINGGI = 0x3101 } // EGL_IMG_context_priority
 }
 
 enum class Arah { LAYAR, PEREKAM, BITMAP }

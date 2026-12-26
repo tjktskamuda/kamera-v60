@@ -96,6 +96,11 @@ class Pengenal(private val ctx: Context) {
     @Volatile var catat: (String) -> Unit = {}
     /** Zoom terlebar telefoto di HP ini, 0 = tidak ada. */
     @Volatile var zoomTele = 0f
+    /**
+     * Sampai kapan peta jarak berikutnya ditunda (jam HP). Selama lensa berganti prosesornya dibutuhkan untuk mencocokkan lensa baru, dan
+     * peta terakhir masih berlaku: isinya mengikuti gerakan dan zoom.
+     */
+    @Volatile var tunda = 0L
     private val intiAnalisis = CatatanInti()
     private val intiDalam = CatatanInti()
     private val rincianAnalisis = Rincian(70, System::nanoTime, Debug::threadCpuTimeNanos) { catat("analisis: ${intiAnalisis.pada(it)}, sampai ${sampaiMs.toInt()} ms") }
@@ -280,7 +285,7 @@ class Pengenal(private val ctx: Context) {
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && sisa < 3 && kini - mulaiDalam >= maxOf(150f, rataDalam * 1.6f)) {
+        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= maxOf(150f, rataDalam * 1.6f)) {
             dalamSibuk = true
             mulaiDalam = kini
             val (sisiPendek, sisiPanjang) = UKURAN[ukuran]

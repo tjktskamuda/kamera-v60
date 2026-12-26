@@ -101,6 +101,9 @@ elif MODE.startswith('dunia'):
     if 'hangat' in MODE:
         for i in range(4): tap(a); time.sleep(12); foto(f'2{i}'); tap(c); time.sleep(8)
     for i in range(3): tap(a); time.sleep(5); foto(f'0{i+2}'); tap(c); time.sleep(5)
+    if 'layar' in MODE: # layar direkam selagi zoomnya bergerak, untuk dibandingkan dengan rekamannya
+        for i in range(3):
+            rekamlayar(f'layar{i}a',lambda:(tap(a),time.sleep(3)),6); time.sleep(3); rekamlayar(f'layar{i}b',lambda:(tap(c),time.sleep(3)),6); time.sleep(3)
     if 'bolak' in MODE:
         for w in (1.2,.9,1.6,1.1): tap(a); time.sleep(w); tap(c); time.sleep(2.5)
     rana(20)
@@ -122,6 +125,17 @@ elif MODE.endswith('keluar'): # aplikasinya sengaja dibuat berhenti sendiri; cat
     ketuk('Sinematik',14); a=cari('Lensa Telefoto'); c=cari('Lensa Utama')
     for i in range(4): tap(a); time.sleep(6); tap(c); time.sleep(6)
     foto('87-sesudah'); s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(7); ketuk('Video',7); ketuk('Pengaturan',3); s('input swipe 500 1900 500 500 300'); time.sleep(1); s('input swipe 500 1900 500 500 300'); time.sleep(1); foto('88-setelan'); ketuk('Salin catatan rekaman',2); foto('89-salin')
+elif MODE.startswith('lensalayar'): # layar Sinematik digambar utas sendiri: rebutan permukaannya dengan mode lain, layar mati, dan kamera depan
+    ketuk('Sinematik',16); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); foto('80-sinematik'); print(a,c)
+    for d in (.1,.3,.6): tap(a); time.sleep(d); ketuk('Video',7); foto(f'81-video-{d}'); tap(c); time.sleep(d); ketuk('Sinematik',9); foto(f'82-sinematik-{d}')
+    for d in (.1,.5): tap(a); time.sleep(d); ketuk('Foto',6); foto(f'83-foto-{d}'); ketuk('Sinematik',9); tap(c); time.sleep(3)
+    rana(4)
+    for d in (.1,.4,1.): tap(a); time.sleep(d); s('input keyevent 3'); time.sleep(3); s(f'am start -W -n {A}/.MainActivity'); time.sleep(8); foto(f'84-kembali-{d}'); tap(c); time.sleep(4)
+    ketuk('Sinematik',6); rana(5)
+    for i in range(2): tap(a); time.sleep(.3); s('input keyevent 26'); time.sleep(3); s('input keyevent 26'); time.sleep(1); s('wm dismiss-keyguard'); time.sleep(8); foto(f'85-nyala-{i}'); tap(c); time.sleep(4)
+    rana(6)
+    for i in range(6): tap(a); time.sleep(.25); tap(c); time.sleep(.25)
+    time.sleep(4); rana(6); foto('86-akhir')
 elif MODE.startswith('lensasinggah'): # 3x ke 0,6x dan sebaliknya lewat lensa utama, juga saat berubah pikiran di tengah jalan
     for m in ('Sinematik','Video'):
         ketuk(m,14 if m=='Sinematik' else 7); a=cari('Lensa Telefoto'); c=cari('Lensa Utama'); u=cari('Lensa Ultra-wide'); print(m,a,c,u)

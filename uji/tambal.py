@@ -58,7 +58,7 @@ ed('MesinGambar.kt',[
 ('        m.pandang.matriks.copyInto(m.matriks)\n','        ujiMatriks.copyInto(m.matriks)\n'),
 ('tampilSensor, catatan(m.lensa).sapuan * 1e-9,','tampilSensor, 0.02,'),
 *([
-('        ukurEfek(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f) } }\n',''),
+('        ukurEfek(2) { slot.gambar.gambari { sumber(a, b, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0, DAFTAR_FILTER[0], 0f, 0f'+(', besar' if 'SAMPAI_LAYAR' in open(J+'MesinGambar.kt').read() else '')+') } }\n',''),
 ('p.lukisKecil(m.tekstur, m.matriks,','p.lukisKecil(ujiTeks, ujiMatriks,'),
 ('        } else null\n        if (pengisi != null) diisi++\n','        } else { ujiMaju(); null }\n        if (pengisi != null) diisi++\n'),
 ('        val jeda = if (antreJam','        slot.gambar.gambari { ujiPelukis.gambar(ujiTeks, ujiMatriks, Arah.LAYAR, slot.gambar.lebar, slot.gambar.tinggi, 0.75f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f) }\n        val jeda = if (antreJam'),

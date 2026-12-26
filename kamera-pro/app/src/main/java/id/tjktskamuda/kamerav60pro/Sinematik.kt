@@ -201,6 +201,8 @@ class Sinematik {
         var siap = false
         /** Zoom di layar saat bingkai ini diterima. */
         var tampil = 1f
+        /** Zoom gambarnya sendiri dibanding [tampil]; di bawah 1 selama zoom keluar, lihat [lebarPenampung]. */
+        var lebar = 1f
         /** Gambar kecil untuk penstabil: sudah terisi, dan masih dibaca utas lain. */
         @Volatile var kecilAda = false
         @Volatile var kecilSibuk = false
@@ -254,6 +256,8 @@ class Sinematik {
     private val pRata by malas { Program(RATA) }
     private val pGabung by malas { Program(GABUNG) }
     private var jari = 0f
+    /** [jari] pada gambar yang sedang diolah: gambar yang lebih lebar isinya lebih kecil, jadi blurnya juga. */
+    private var jariKini = 0f
 
     // Menyiapkan semuanya sekaligus membuat gambar kamera berhenti sesaat, jadi dicicil satu per bingkai.
     private val persiapan = ArrayDeque<() -> Any>().apply {
@@ -323,6 +327,7 @@ class Sinematik {
         s.analisis.peta.rewind()
         GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, Inti.L, Inti.T, GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, s.analisis.peta)
         jari += (jariBlur(bukaan) - jari) * (1f - kotlin.math.exp(-dt / 0.12f))
+        jariKini = jari * s.lebar
 
         lewat(pMasuk, kMasuk) { tekstur(0, s.gambar.tekstur, "uGambar"); tekstur(1, peta[0], "uPeta") }
         lewat(pRentangX, kRentangX) { tekstur(0, kMasuk.tekstur, "uA"); tekstur(1, kMasuk[1], "uO") }
@@ -336,7 +341,7 @@ class Sinematik {
         lewat(pBokeh, kBokeh) {
             tekstur(0, kKasar.tekstur, "uA")
             tekstur(1, kDekat.tekstur, "uDekat")
-            GLES30.glUniform1f(u("uJari"), jari)
+            GLES30.glUniform1f(u("uJari"), jariKini)
             GLES30.glUniform1f(u("uSampel"), SAMPEL[mutu])
         }
         lewat(pRata, kRata) { tekstur(0, kBokeh.tekstur, "uA") }
@@ -351,7 +356,7 @@ class Sinematik {
     private fun dekat(p: Program, dari: Int, x: Float, y: Float, awal: Float) {
         p.tekstur(0, dari, "uA")
         GLES30.glUniform2f(p.u("uArahGeser"), x, y)
-        GLES30.glUniform1f(p.u("uJari"), jari / 2)
+        GLES30.glUniform1f(p.u("uJari"), jariKini / 2)
         GLES30.glUniform1f(p.u("uAwal"), awal)
     }
 
@@ -364,8 +369,8 @@ class Sinematik {
         pGabung.tekstur(4, kRata.tekstur, "uBlur")
         pGabung.tekstur(5, kDekat.tekstur, "uDekat")
         pGabung.tekstur(6, kKasar.tekstur, "uKasar")
-        GLES30.glUniform1f(pGabung.u("uJari"), jari)
-        val t = ((jari - 0.4f) / 1.2f).coerceIn(0f, 1f)
+        GLES30.glUniform1f(pGabung.u("uJari"), jariKini)
+        val t = ((jariKini - 0.4f) / 1.2f).coerceIn(0f, 1f)
         GLES30.glUniform1f(pGabung.u("uAda"), t * t * (3 - 2 * t))
         GLES30.glUniform1f(pGabung.u("uCermin"), cermin.toFloat())
         GLES30.glUniform1i(pGabung.u("uYuv"), yuv)

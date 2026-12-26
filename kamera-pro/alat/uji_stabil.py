@@ -9,7 +9,7 @@ so = pathlib.Path(tempfile.mkdtemp()) / "stabil.so"
 subprocess.check_call(["g++", "-O3", "-ffast-math", "-Wall", "-shared", "-fPIC", "-std=c++17", "-o", so, sumber])
 lib = C.CDLL(str(so))
 lib.stabil_buat.restype = C.c_void_p
-lib.stabil_hitung.restype = C.c_bool
+lib.stabil_hitung.restype = lib.stabil_zoomkan.restype = C.c_bool
 P = lambda a: a.ctypes.data_as(C.c_void_p)
 TEGAK = Rot.from_matrix(np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0.]])) # HP tegak menghadap ke depan
 SX, SY, SAPUAN = .564, .752, .020 # luas pandang lensa utama 4:3 dan lama rana bergulir
@@ -75,7 +75,7 @@ def uji(nama, cara, tunda=10, sisi=-1, hilang=False): # sisi: -1 kamera belakang
             lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i]))
             lib.stabil_giroskop(a, ns, *map(C.c_float, w[i]))
             i += 1
-        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, sisi], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, sisi, 0], np.float32)), 0, None, C.c_float(0), C.c_float(0))
         if n >= tunda: ambil(n - tunda, tunda / 30 + .02)
     for k in range(tunda - 1, -1, -1): ambil(len(bingkai) - 1 - k, max(.21, k / 30 + .02))
 
@@ -139,7 +139,7 @@ def uji_lensa():
         while i / 400 < s + .05:
             ns = C.c_int64(int(i / 400 * 1e9)); i += 1
             lib.stabil_percepatan(a, ns, C.c_float(0), C.c_float(9.81), C.c_float(0)); lib.stabil_giroskop(a, ns, C.c_float(0), C.c_float(0), C.c_float(0))
-        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0 if n < 30 else 4, None, C.c_float(0), C.c_float(0))
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1, 0], np.float32)), 0 if n < 30 else 4, None, C.c_float(0), C.c_float(0))
         assert lib.stabil_hitung(a, 1, C.c_int64(n), 1, C.c_float(0), C.c_float(.3), C.c_float(ax), C.c_float(ay), P(keluar))
         besar.append((keluar[85] / keluar[82], keluar[86] / keluar[83])) # luas keluaran dibanding luas gambar
     besar = np.array(besar)
@@ -164,7 +164,7 @@ def uji_sisa():
             if timpang: b = np.where(np.arange(120) < 70, 120, b)
             b = np.repeat(np.clip(b + acak.normal(0, 1, b.shape), 0, 255)[..., None], 4, 2).astype(np.uint8).copy()
             z = 3 if tele else 1
-            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P((np.array([SX, SY, SX, SY, -SX, -1]) / [z, z, z, z, z, 1]).astype(np.float32)),
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P((np.array([SX, SY, SX, SY, -SX, -1, 0]) / [z, z, z, z, z, 1, 1]).astype(np.float32)),
                                4 if tele else 0, P(b), C.c_float(kx / z), C.c_float(ky / z))
             lib.stabil_keadaan(a, 0, P(k))
             assert lib.stabil_hitung(a, 0, C.c_int64(n), 1, C.c_float(0), C.c_float(0), C.c_float(ax / 3), C.c_float(SY / 1.15 / 3), P(keluar))
@@ -198,7 +198,7 @@ def uji_isian(nama, jeda=JEDA, batas=(1, 5), geser=False, luas=(SX, SY)):
             dekat = min(ada, key=lambda j: abs(j - n)); s = .5 + dekat / 30; tampil = .5 + n / 30; asal.append(s)
             while tg[i] < tampil + .1:
                 ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
-            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, tampil, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, tampil, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1, 0], np.float32)), 0, None, C.c_float(0), C.c_float(0))
             if n not in ada: # tetangga di sisi satunya menjadi cadangan
                 lain = [j for j in ada if (j > n) != (dekat > n)]
                 jauh = min(lain, key=lambda j: abs(j - n)) if lain else dekat
@@ -233,7 +233,7 @@ def uji_menoleh(derajat, cara=1, tunda=8):
         s = .5 + n / 30
         while tg[i] < s + .1:
             ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
-        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+        lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX, SY, SX, SY, -SX, -1, 0], np.float32)), 0, None, C.c_float(0), C.c_float(0))
         if n < tunda: continue
         assert lib.stabil_hitung(a, 1, C.c_int64(n - tunda), cara, C.c_float(0), C.c_float(tunda / 30 + .02), C.c_float(ax), C.c_float(ay), P(keluar))
         R = arah(s - tunda / 30).as_matrix()
@@ -244,9 +244,16 @@ def uji_menoleh(derajat, cara=1, tunda=8):
     print(f"menoleh {derajat:3} derajat, cara {cara}: tercepat {np.abs(gerak).max():.0f} piksel per bingkai, perubahan laju paling kasar {kasar:.1f} (HP-nya {wajar:.1f})")
     assert kasar < max(8, wajar * 1.6), "gambar tersendat saat HP menoleh"
 
-def uji_zoom(cara=1, lensa=False, batas=8):
-    """Selama zoom 1x -> 3x -> 1x gambarnya harus tetap meluncur rata, juga saat pindah ke lensa yang ruang geraknya lebih sempit."""
+def gerak_zoom(x): # GerakZoom dari keadaan diam
+    c = np.clip(x, 0, 1); return 5 * c ** 2 - 5 * c ** 3 + c ** 5
+
+def uji_zoom(cara=1, lensa=False, batas=8, lebar=False):
+    """
+    Selama zoom 1x -> 3x -> 1x gambarnya harus tetap meluncur rata, juga saat pindah ke lensa yang ruang geraknya lebih sempit. [lebar] =
+    Sinematik: selama zoom keluar penampungnya lebih lebar daripada yang tampil, lihat lebarPenampung di Logika.kt.
+    """
     jerk = lambda x: (lambda c: c ** 3 * (10 - 15 * c + 6 * c * c))(np.clip(x, 0, 1))
+    besar = lambda s: np.exp(np.log(3.17) * (gerak_zoom((s - 3) / .66) - gerak_zoom((s - 4.7) / .66)))
     kasar = []
     for benih in range(6):
         acak = np.random.default_rng(benih); t = np.arange(0, 9, .001)
@@ -258,13 +265,13 @@ def uji_zoom(cara=1, lensa=False, batas=8):
         ay = SY / 1.15 if cara == 1 else .92 * SX * 16 / np.hypot(16, 9); ax = ay * 9 / 16
         keluar, jalur, zoom = np.zeros(88, np.float32), [], []
         for n in range(200):
-            s = .5 + n / 30; z = np.exp(np.log(3.17) * (jerk((s - 3) / .83) - jerk((s - 4.7) / .83))); zoom.append(z); lx = SX / z
+            s = .5 + n / 30; z = besar(s); zoom.append(z); c = z * np.clip(besar(s + .15) / z, .6, 1) if lebar else z; lx = SX / c
             while tg[i] < s + .05:
                 ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
             if lensa: # ruangnya disempitkan perlahan oleh MesinGambar sebelum lensa 16:9 tampil, dan lega lagi sesudahnya
                 x = np.clip((s - 3.4) / .45, 0, 1); lx *= 1 - .25 * x * x * (3 - 2 * x) * (s < 4.7)
             tele = lensa and 3.9 <= s < 4.7
-            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX / z, SY / z, lx, SY / z, -SX, -1], np.float32)), 4 if tele else 0, None, C.c_float(0), C.c_float(0))
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX / c, SY / c, lx, SY / c, -SX, -1, ay / z], np.float32)), 4 if tele else 0, None, C.c_float(0), C.c_float(0))
             if n < 8: continue
             m = n - 8
             assert lib.stabil_hitung(a, 1, C.c_int64(m), cara, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax / zoom[m]), C.c_float(ay / zoom[m]), P(keluar))
@@ -272,7 +279,7 @@ def uji_zoom(cara=1, lensa=False, batas=8):
             jalur.append((np.arctan2(d[0], d[1]), np.arcsin(d[2])))
         laju = np.diff(np.unwrap(np.array(jalur), axis=0), axis=0) * 270 / ax * np.array(zoom[1:len(jalur)])[:, None]
         kasar.append(np.linalg.norm(np.diff(laju, axis=0), axis=1)[20:].max())
-    print(f"zoom 1x-3x-1x cara {cara}{', pindah lensa' if lensa else ''}: perubahan laju paling kasar {np.median(kasar):.1f}, terparah {max(kasar):.1f} piksel per bingkai")
+    print(f"zoom 1x-3x-1x cara {cara}{', pindah lensa' if lensa else ''}{', penampung lebar' if lebar else ''}: perubahan laju paling kasar {np.median(kasar):.1f}, terparah {max(kasar):.1f} piksel per bingkai")
     assert max(kasar) < batas, "gambar melompat saat zoom"
 
 def uji_mendahului(tunggu, batas=16, kali=1.):
@@ -290,13 +297,13 @@ def uji_mendahului(tunggu, batas=16, kali=1.):
         keluar, jalur, zoom, luas = np.zeros(88, np.float32), [], [], []
         for n in range(130):
             s = .5 + n / 30; x = s - 2.5
-            z = 3.17 * np.exp(np.log(.93) * jerk(x / .35))
+            z = 3.17 * np.exp(np.log(.93) * gerak_zoom(x / .3))
             tele = x < tunggu
-            if not tele: z = np.exp(np.log(z) * (1 - jerk((x - tunggu) / .83)))
+            if not tele: z = np.exp(np.log(z) * (1 - gerak_zoom((x - tunggu) / .55)))
             zoom.append(z); gx, gy = (SX / 3.17 * .75, SY / 3.17) if tele else (SX, SY); luas.append((gx, gy))
             while tg[i] < s + .05:
                 ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
-            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX / z, SY / z, min(SX / z, gx), min(SY / z, gy), -SX, -1], np.float32)), 4 if tele else 0, None, C.c_float(0), C.c_float(0))
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([SX / z, SY / z, min(SX / z, gx), min(SY / z, gy), -SX, -1, ay / z], np.float32)), 4 if tele else 0, None, C.c_float(0), C.c_float(0))
             if n < 8: continue
             m = n - 8
             assert lib.stabil_hitung(a, 1, C.c_int64(m), 1, C.c_float(0), C.c_float(8 / 30 + .02), C.c_float(ax / zoom[m]), C.c_float(ay / zoom[m]), P(keluar))
@@ -314,9 +321,42 @@ def uji_mendahului(tunggu, batas=16, kali=1.):
     assert tepi <= 1.001, "tepi gambar terlihat"
     assert max(kasar) < batas, "gambar melompat"
 
+def uji_layar():
+    """Layar menggambar satu bingkai beberapa kali dengan zoom yang terus melebar: tepinya tidak pernah terlihat dan letaknya tidak melompat."""
+    tepi, lompat = 0, 0
+    for nama in ("jalan", "tele", "sapu"):
+        t = np.arange(0, 12, .001); arah = Slerp(t, gerakan(nama, t)); a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 11.9, 1 / 400); i = 0
+        w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
+        z = 3 if nama == "tele" else 1; ay = SY / 1.15 / z; ax = ay * 9 / 16; h, o = np.zeros(88, np.float32), np.zeros(88, np.float32)
+        for n in range(320):
+            s = .5 + n / 30; c = .7 if n % 3 == 0 else 1 # penampung yang lebih lebar daripada biasanya
+            while tg[i] < s + .05:
+                ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+            luas = SY * 9 / 16 / z / c, SY / z / c
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([*luas, *luas, -SX, -1, ay], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+            assert lib.stabil_hitung(a, 0, C.c_int64(n), 1, C.c_float(0), C.c_float(0), C.c_float(ax), C.c_float(ay), P(h))
+            if n < 20: continue
+            lalu = None
+            for r in np.concatenate([[1.6, 1.2], np.linspace(1, 1.1 * c / 1.15, 25)]):
+                lib.stabil_zoomkan(a, C.c_int64(n), C.c_float(r), P(h), P(o)); k = o[:81].reshape(9, 3, 3)
+                assert abs(o[85] * r / h[85] - 1) < 1e-4 and abs(o[86] * r / h[86] - 1) < 1e-4 and np.allclose(o[81:85], h[81:85])
+                if r >= 1: assert np.array_equal(o[:81], h[:81]), "zoom masuk tidak boleh menggeser gambarnya"
+                for u in (-1, 0, 1):
+                    for v in (-1, 0, 1):
+                        q = k @ np.array([u * o[85], v * o[86], -1.]); b = np.clip(-q[4][0] / q[4][2] * o[81] + .5, 0, 1) * 8; j = min(int(b), 7); q = q[j] * (1 - b + j) + q[j + 1] * (b - j)
+                        tepi = max(tepi, abs(q[0] / q[2]) / luas[0], abs(q[1] / q[2]) / luas[1])
+                q = k[4] @ np.array([0, 0, -1.]); pusat = np.array([q[0] / q[2] / ax, q[1] / q[2] / ay]) * 270
+                if lalu is not None and r < 1: lompat = max(lompat, np.abs(pusat - lalu).max() / (270 * (rl - r) / r))
+                lalu, rl = pusat, r
+    print(f"zoom di layar: tepi terpakai {tepi:.3f}, isinya bergeser paling cepat {lompat:.1f} kali laju zoomnya")
+    assert tepi <= 1.002, "tepi gambar terlihat"
+    assert lompat < 4, "gambar melompat"
+
 uji_lensa()
 uji_sisa()
+uji_layar()
 uji_zoom()
+uji_zoom(lebar=True)
 uji_zoom(lensa=True, batas=16)
 uji_zoom(cara=2)
 for tunggu in (.15, .3, .5, 1.): uji_mendahului(tunggu)
