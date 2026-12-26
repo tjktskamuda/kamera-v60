@@ -302,11 +302,12 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      * tiap bingkai dan membangunkan lensa yang siaga begitu tombolnya ditekan.
      */
     private val pintu = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "pintu") }
-    private fun tutupkan(c: CameraDevice, sekalian: ImageReader? = null) = pintu.execute {
+    private fun diPintu(aksi: () -> Unit) { try { pintu.execute(aksi) } catch (e: java.util.concurrent.RejectedExecutionException) { aksi() } } // aplikasinya sedang ditutup
+    private fun tutupkan(c: CameraDevice, sekalian: ImageReader? = null) = diPintu {
         try { c.close(); sekalian?.close() } catch (e: RuntimeException) { Log.w(TAG, "Menutup kamera", e) }
     }
     @SuppressLint("MissingPermission")
-    private fun bukakan(id: String, kabar: CameraDevice.StateCallback, gagal: (Exception) -> Unit) = pintu.execute {
+    private fun bukakan(id: String, kabar: CameraDevice.StateCallback, gagal: (Exception) -> Unit) = diPintu {
         try { manager.openCamera(id, eksekutor, kabar) } catch (e: Exception) { h.post { gagal(e) } }
     }
 
