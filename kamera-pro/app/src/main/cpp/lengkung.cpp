@@ -205,17 +205,6 @@ struct Lengkung {
         for (int k = 0; k < K; k++) { s0 += pola[k] * periksa(k, 0, 0, nullptr); s1 += pola[k] * periksa(k, 2 * d[k][0], 2 * d[k][1], nullptr); n += pola[k]; }
         hasil[0] = n < 5 ? 0 : s0 / n; hasil[1] = n < 5 ? 0 : s1 / n;
     }
-
-    // Kemiripan rata-rata petak yang berpola, dengan atau tanpa lengkungannya. Nol bila hampir semuanya polos.
-    float mirip(bool pakai) const {
-        float s = 0, n = 0;
-        for (int k = 0; k < K; k++) {
-            const float x = pakai ? jepit(d[k][0], -LX, LX - 0.01f) + LX : LX, y = pakai ? jepit(d[k][1], -LY, LY - 0.01f) + LY : LY;
-            const int i = std::min(NX - 2, (int) x), j = std::min(NY - 2, (int) y); const float u = x - i, v = y - j;
-            s += pola[k] * ((cocok[k][j][i] * (1 - u) + cocok[k][j][i + 1] * u) * (1 - v) + (cocok[k][j + 1][i] * (1 - u) + cocok[k][j + 1][i + 1] * u) * v); n += pola[k];
-        }
-        return n < 5 ? 0 : s / n;
-    }
 };
 } // namespace
 
