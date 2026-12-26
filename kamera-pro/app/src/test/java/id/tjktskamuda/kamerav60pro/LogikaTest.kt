@@ -232,8 +232,22 @@ class LogikaTest {
         assertNull("pekerjaan biasa", p.lapor(0, 8f, 5)); assertEquals(1L shl 5, p.lapor(100, 88f, 5))
         assertNull("sudah dihindari", p.lapor(133, 60f, 5)); assertNull(p.lapor(1000, 5f, 7))
         assertEquals("inti lain juga penuh", (1L shl 5) or (1L shl 6), p.lapor(1100, 40f, 6))
-        assertEquals("tidak menghabiskan semua inti cepat", 1L shl 4, p.lapor(1200, 40f, 4))
-        assertNull(p.lapor(2600, 5f, 7)); assertEquals("boleh dipakai lagi", 0L, p.lapor(2700, 5f, 7)); assertNull(p.lapor(2800, 5f, 7))
+        assertEquals("semua inti cepat penuh, inti mana saja boleh", PenghindarInti.SEMUA, p.lapor(1200, 40f, 4))
+        assertNull(p.lapor(1300, 50f, 1))
+        assertNull(p.lapor(2700, 5f, 7)); assertEquals("boleh dipakai lagi", 0L, p.lapor(2800, 5f, 7)); assertNull(p.lapor(2900, 5f, 7))
+    }
+
+    @Test fun utasLayarPindahHanyaBilaLebihBaik() {
+        val p = PilihanInti()
+        assertFalse(p.lapor(1000, 1f, 2f)); assertFalse("ramai sebentar", p.lapor(2000, 6f, 2f)); assertFalse(p.lapor(3000, 1f, 2f)); assertTrue(p.diCepat)
+        assertFalse(p.lapor(4000, 6f, 2f)); assertTrue("terus mengantre", p.lapor(5000, 6f, 2f)); assertFalse(p.diCepat)
+        assertFalse("di semua inti lebih baik, tetap di sana", p.lapor(6000, 1f, 4f)); assertFalse(p.diCepat)
+        assertFalse(p.lapor(7000, 9f, 4f)); assertFalse("belum lama dicoba", p.lapor(8000, 9f, 4f)); assertTrue(p.lapor(13_000, 9f, 4f)); assertTrue(p.diCepat)
+        assertTrue("inti cepat tidak lebih baik, kembali", p.lapor(14_000, 10f, 2f)); assertFalse(p.diCepat)
+    }
+
+    @Test fun ultrawideTidakDimintaMemotong() {
+        assertEquals("persinggahan menuju 3x", 1f, zoomKamera(5.28f, 1.9f, LONGGAR_ULTRA), 0f); assertEquals(1f, zoomKameraAkhir(5.28f, LONGGAR_ULTRA), 0f)
     }
 
     @Test fun zoomMenungguLensaYangLebihLebar() {

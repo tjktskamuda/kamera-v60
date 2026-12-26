@@ -91,7 +91,7 @@ object Prosesor {
     external fun tempatkan(utas: IntArray?, diCepat: Boolean): Long
     /** Pindahkan [utas] (null = yang memanggil) ke inti cepat yang tidak dibutuhkan pekerjaan tiap bingkai, untuk hitungan yang panjang. */
     external fun sisihkan(utas: IntArray?)
-    /** Batasi utas yang memanggil ke inti cepat selain [topeng], satu bit per inti; lihat [PenghindarInti]. */
+    /** Batasi utas yang memanggil ke inti cepat selain [topeng], satu bit per inti, atau bebaskan bila semuanya; lihat [PenghindarInti]. */
     external fun hindari(topeng: Long)
     /** Inti yang sedang menjalankan pemanggilnya. */
     external fun kini(): Int

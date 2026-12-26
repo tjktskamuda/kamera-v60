@@ -896,11 +896,14 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         h.postDelayed({ buangPensiun() }, 4000) // biasanya lebih cepat, saat kameranya selesai ditutup
     }
 
-    /** Batalkan lensa yang belum tampil karena pengguna kembali ke lensa [lama]. False bila sudah terlanjur berganti. */
-    fun batalkanBaru(lama: String): Boolean {
+    /**
+     * Batalkan lensa yang belum tampil karena pengguna kembali ke lensa [lama]. False bila sudah terlanjur berganti, atau bila peleburannya
+     * sudah mulai dan tidak [paksa].
+     */
+    fun batalkanBaru(lama: String, paksa: Boolean): Boolean {
         var bisa = false
         tunggu {
-            if (kini?.lensa != lama) return@tunggu
+            if (kini?.lensa != lama || (pudar > 0f && !paksa)) return@tunggu
             listOfNotNull(baru, calon).forEach(::pensiunkan)
             baru = null
             calon = null
@@ -1882,7 +1885,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
     /** Serahkan bingkai yang baru jadi ke [UtasLayar]. False bila layarnya harus digambar di sini. */
     private fun serahkanLayar(st: Penstabil, slot: Sinematik.Slot): Boolean {
         val l = layar ?: return true
-        val u = utasLayarAda ?: UtasLayar(egl, h, gerak.inti, gerakZoom, ::detik, layarRekam).also { utasLayarAda = it }
+        val u = utasLayarAda ?: UtasLayar(egl, h, gerak.inti, gerakZoom, ::detik, layarRekam) { buku.tulis(it) }.also { utasLayarAda = it }
         if (!u.bisa) return false
         val detik = (SystemClock.elapsedRealtime() % 9973) / 7.31f
         return st.tayang { salinan, id, letak, terlebar, usai ->

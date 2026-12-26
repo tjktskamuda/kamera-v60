@@ -5,8 +5,11 @@ import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
+import java.io.File
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -21,7 +24,7 @@ import kotlin.math.abs
  *
  * @param jam detik menurut [GerakZoom] dari nanodetik jam HP
  */
-class UtasLayar(private val induk: Egl, private val utama: Handler, private val inti: Long, private val gerak: GerakZoom, private val jam: (Long) -> Double, private val catatan: CatatanLayar) {
+class UtasLayar(private val induk: Egl, private val utama: Handler, private val inti: Long, private val gerak: GerakZoom, private val jam: (Long) -> Double, private val catatan: CatatanLayar, private val tulis: (String) -> Unit) {
     /**
      * Satu bingkai jadi. [h] = hasil [IntiStabil.hitung] untuk layar, [tampil] = zoomnya, [terlebar] = zoom terlebar yang masih tertutup
      * gambarnya, [waktu] = saat dipotret, [pagar] = tanda GPU selesai mengisinya. [usai] dipanggil di utas gambar.
@@ -56,6 +59,13 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
     /** Rata-rata lamanya menggambar sekali (nanodetik), dan bagiannya yang hanya menunggu GPU melepas gambar lama. */
     private var lama = 0L
     private var menunggu = 0L
+    private val pilihan = PilihanInti()
+    private val intiLayar = CatatanInti()
+    /** HP ini punya inti cepat dan inti kecil. */
+    private var berbeda = false
+    private var dilukis = 0
+    private var antrean = LongArray(0)
+    private var sejakAntrean = 0L
 
     /** False bila konteksnya ditolak; layar lalu digambar dari utas gambar seperti biasa. */
     @Volatile var bisa = true
@@ -107,7 +117,21 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         utas.quitSafely()
     }
 
-    private fun tempatkan() { try { Prosesor.tempatkan(null, true) } catch (e: Throwable) { Log.w("KameraPro", "Inti cepat", e) } }
+    private fun tempatkan() { try { berbeda = Prosesor.tempatkan(null, pilihan.diCepat) != 0L } catch (e: Throwable) { Log.w("KameraPro", "Inti cepat", e) } }
+
+    /** Sekitar sedetik sekali: berapa lama utas ini mengantre, dan apakah lebih baik pindah; lihat [PilihanInti]. */
+    private fun timbangInti() {
+        intiLayar.tandai()
+        if (++dilukis < 30 || SystemClock.elapsedRealtime() - sejakAntrean < 1000) return
+        val kini = try { File("/proc/self/task/${Process.myTid()}/schedstat").readText().trim().split(' ').map { it.toLong() }.toLongArray() } catch (e: Exception) { return }
+        val n = dilukis; val lalu = antrean; val lamanya = SystemClock.elapsedRealtime() - sejakAntrean
+        dilukis = 0; antrean = kini; sejakAntrean = SystemClock.elapsedRealtime()
+        val di = intiLayar.pada("rata")
+        if (lalu.size < 2 || lamanya > 4000) return
+        val jalan = (kini[0] - lalu[0]) / 1e6f / n; val antre = (kini[1] - lalu[1]) / 1e6f / n
+        if (berbeda && pilihan.lapor(sejakAntrean, antre, jalan)) tulis("layar mengantre %.1f ms dan berjalan %.1f ms tiap gambar%s, pindah ke %s".format(Locale.ROOT, antre, jalan, di.removePrefix("rata"), if (pilihan.diCepat) "inti cepat" else "semua inti"))
+        tempatkan() // diulang juga bila tidak pindah: Android menghapusnya bila pembagian intinya berubah
+    }
 
     private fun panaskan(b: Bahan) {
         try {
@@ -155,6 +179,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
             if (++gagal > 20) bisa = false
         }
         lama += (minOf(System.nanoTime() - mulai - menunggu, 200_000_000L) - lama) / 4
+        timbangInti()
         if (zoom.bergerak || synchronized(kunci) { berikut != null }) jadwalkan()
     }
 

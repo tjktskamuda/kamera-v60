@@ -101,6 +101,17 @@ struct Fokus {
     std::vector<float> gx, gy, hx, hy;           // gabungan pergeseran sejak gambar untuk model diambil
     bool adaPeta = false, adaOrang = false, menunggu = false;
 
+    /**
+     * Benda yang difokuskan tanpa dipilih: tempatnya, jari-jarinya, sudah berapa lama ia terpilih, dan sudah berapa lama benda lain yang
+     * terpilih (detik). Peta jarak yang baru, terutama sesudah zoom keluar, kadang hampir tidak membedakan benda kecil itu dari tembok di
+     * belakangnya, lalu fokusnya jatuh ke tempat lain: di video 7.3 kipasnya kabur 0,9 detik dan gorden di sebelahnya yang tajam.
+     * Selama bendanya masih bisa diikuti di sekitar tengah gambar, pilihan lain baru dituruti bila bertahan [GANTI_BENDA] detik.
+     */
+    struct Pegangan { float x = 0, y = 0, r = 0, lama = 0, lain = 0; };
+    static constexpr float PASTI_BENDA = 0.4f, GANTI_BENDA = 1.6f;
+    Pegangan pegangan;
+    float sela = 0.033f, membesar = 1;           // lama bingkai ini (detik), dan perbandingan zoomnya dengan bingkai sebelumnya
+
     float fx = L / 2.f, fy = T / 2.f, luas = 0;
     bool dipilih = false, orangDipilih = false;
     int hilang = 0, ditahan = 0;
@@ -125,7 +136,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        gantiPeta = kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoomTepi = zoom; latar = LATAR_JAUH; bidik = bidikTele = Bidik();
+        gantiPeta = kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; pegangan = Pegangan(); lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoomTepi = zoom; latar = LATAR_JAUH; bidik = bidikTele = Bidik();
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
 
@@ -533,12 +544,14 @@ struct Fokus {
     void jangkar(const std::vector<float>& dulu, const std::vector<float>& duluAsing) {
         double a = 0, b = 0;
         int n = 0;
+        const bool dipegang = !dipilih && !orangDipilih && pegangan.lama >= PASTI_BENDA;
+        const float r = pegangan.r * 0.7f;
         for (int y = 0; y < T; y += 2) for (int x = 0; x < L; x += 2) {
             const int i = y * L + x;
-            if (utuh[i] < 0.5f || duluAsing[i] > 0 || fabsf(dulu[i] - dalam) > 0.2f) continue;
+            if (duluAsing[i] > 0 || (dipegang ? (x - pegangan.x) * (x - pegangan.x) + (y - pegangan.y) * (y - pegangan.y) > r * r : utuh[i] < 0.5f || fabsf(dulu[i] - dalam) > 0.2f)) continue;
             a += dulu[i]; b += sasaran[i]; n++;
         }
-        const float geser = n < 24 ? 0.f : float((b - a) / n);
+        const float geser = n < (dipegang ? 6 : 24) ? 0.f : float((b - a) / n);
         dalam += geser; dalamHalus += geser;
         // Yang tampil tidak berubah saat itu juga, lalu mendekati peta barunya perlahan. Tebakan yang sedang tampil ikut dibawa.
         for (int i = 0; i < N; i++) peta[i] += geser - tebakan(duluAsing[i]) * std::max(0.f, peta[i] - terjauh);
@@ -776,19 +789,72 @@ struct Fokus {
             t[q] += w; semua += w; isi += w * q;
         }
         float terbaik = 0, dekat = 0, jarak = 0;
+        int batas = 0;
         for (int q = 127; q > 0; q--) {
             sx += t[q]; sy += t[q] * q;
             if (sx < 1e-3f || semua - sx < 1e-3f) continue;
             const float beda = sy / sx - (isi - sy) / (semua - sx), nilai = sx * (semua - sx) * beda * beda;
-            if (nilai > terbaik) { terbaik = nilai; dekat = sx; jarak = beda / 80; }
+            if (nilai > terbaik) { terbaik = nilai; dekat = sx; jarak = beda / 80; batas = q; }
         }
         const bool terpisah = dekat > semua * 0.1f && jarak > 0.12f;
         const float* dari = terpisah ? t : h;
         const float sampai = terpisah ? dekat * 0.5f : jumlah * 0.3f;
         float s = 0; int k = 127;
         while (k > 0 && s + dari[k] < sampai) s += dari[k--];
-        dalam += ((k - 19.5f) / 80 - dalam) * 0.12f;
+        dalam += (pegang(terpisah, (batas - 20.f) / 80, (k - 19.5f) / 80) - dalam) * 0.12f;
         fx = L / 2.f; fy = T * 0.48f;
+    }
+
+    /**
+     * Jarak yang difokuskan bila yang terpilih pada bingkai ini berjarak [baru], lihat [Pegangan]. [terpisah] = pilihannya sebuah benda
+     * yang jelas lebih dekat daripada sekitarnya, yaitu yang jaraknya mulai dari [batas].
+     */
+    float pegang(bool terpisah, float batas, float baru) {
+        Pegangan& p = pegangan;
+        if (p.lama > 0) { // ikuti gerakan gambarnya
+            const int i = jepit((int) p.y, 0, T - 1) * L + jepit((int) p.x, 0, L - 1);
+            p.x -= px[i]; p.y -= py[i]; p.r = jepit(p.r * membesar, 4.f, 60.f);
+        }
+        float cx = 0, cy = 0, cr = 0;
+        if (terpisah) {
+            float n = 0, sx = 0, sy = 0, ss = 0;
+            for (int y = 0; y < T; y += 3) for (int x = 0; x < L; x += 3) {
+                const float a = (x - L / 2.f) / (L * 0.2f), b = (y - T * 0.48f) / (T * 0.13f), q = a * a + b * b;
+                if (q > 4 || sasaran[y * L + x] < batas) continue;
+                const float w = expf(-q); n += w; sx += w * x; sy += w * y; ss += w * (x * x + y * y);
+            }
+            if (n > 1) { cx = sx / n; cy = sy / n; cr = jepit(sqrtf(std::max(0.f, 2 * (ss / n - cx * cx - cy * cy))), 4.f, 60.f); } else terpisah = false;
+        }
+        const bool lama = p.lama >= PASTI_BENDA;
+        float di = 0;
+        const bool ada = lama && putus < 0.3f && jarakDi(p.x, p.y, p.r, di) && powf((p.x - L / 2.f) / (L * 0.3f), 2) + powf((p.y - T * 0.48f) / (T * 0.2f), 2) < 1;
+        // Benda yang sama: tempatnya sama, dan tempat itu memang sejauh yang terpilih. Lantai dan gorden di kanan-kirinya juga berpusat di sana
+        const bool sama = terpisah && (!lama || (hypotf(cx - p.x, cy - p.y) < std::max(10.f, p.r) && ada && fabsf(di - baru) < 0.15f));
+        if (lama && !sama) {
+            if (ada && (p.lain += sela) < GANTI_BENDA) return di;
+            p = Pegangan();
+            return baru;
+        }
+        float tengah = 0;
+        if (!sama || !jarakDi(cx, cy, cr, tengah) || tengah < batas - 0.05f) { if (!lama) p.lama = 0; return baru; }
+        if (p.lama <= 0) { p.x = cx; p.y = cy; p.r = cr; }
+        else { p.x += (cx - p.x) * 0.1f; p.y += (cy - p.y) * 0.1f; p.r += (cr - p.r) * 0.1f; }
+        p.lama = std::min(p.lama + sela, 2.f);
+        p.lain = std::max(0.f, p.lain - 2 * sela);
+        return baru;
+    }
+
+    /** Jarak benda berjari-jari [r] di (x, y) menurut peta sekarang; false bila tempat itu baru tebakan. */
+    bool jarakDi(float x, float y, float r, float& d) const {
+        static thread_local std::vector<float> c;
+        c.clear();
+        r *= 0.7f;
+        for (int b = std::max(0, int(y - r)); b <= std::min(T - 1, int(y + r)); b += 2) for (int a = std::max(0, int(x - r)); a <= std::min(L - 1, int(x + r)); a += 2)
+            if ((a - x) * (a - x) + (b - y) * (b - y) <= r * r && asing[b * L + a] <= 0) c.push_back(sasaran[b * L + a]);
+        if (c.size() < 4) return false;
+        std::nth_element(c.begin(), c.begin() + c.size() * 6 / 10, c.end());
+        d = c[c.size() * 6 / 10];
+        return true;
     }
 
     // Pengenal orang kadang mengira kipas atau motor sebagai orang. Topengnya lalu bolong-bolong dan berubah tiap saat, sehingga
@@ -948,8 +1014,9 @@ struct Fokus {
     void bingkai(const uint8_t* rgba, const float* topeng, int sisi, int sudut, float dt, uint8_t* keluar) {
         abuAbu(rgba);
         sejakTopeng += dt;
+        sela = dt; membesar = 1;
         if (adaLalu) {
-            const float membesar = zoomLalu > 0 ? jepit(zoom / zoomLalu, 0.4f, 2.5f) : 1;
+            membesar = zoomLalu > 0 ? jepit(zoom / zoomLalu, 0.4f, 2.5f) : 1;
             const bool berzoom = fabsf(logf(membesar)) > 0.015f;
             tampak = 1;
             if (berzoom) samakanBesar(membesar);
@@ -1007,6 +1074,7 @@ struct Fokus {
         if (adaOrang && topeng) nilaiTopeng();
         if (dipilih) lacak();
         if (!dipilih) cariSendiri();
+        if (dipilih || orangDipilih) pegangan = Pegangan(); // yang lama sudah tidak diikuti lagi
         cariUtuh();
         siapkanBidik();
         cariBidik(bidik, 1, 9);
