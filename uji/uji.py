@@ -29,6 +29,7 @@ def geser(t,dx,rul=False):
     time.sleep(1.5)
 def rana(w=3): s('input keyevent 25'); time.sleep(w)
 def mulai(): s(f'am force-stop {A}'); s(f'am start -W -n {A}/.MainActivity'); time.sleep(6)
+if 'tenanglayar' in ' '.join(sys.argv): sh('shell','cmd thermalservice override-status 3') # seperti HP yang panas
 s('settings put global hide_error_dialogs 1'); s('wm size 540x1196' if MODE.startswith(('dunia','zoompotong')) else 'wm size 1080x2392'); s('wm density 240' if MODE.startswith(('dunia','zoompotong')) else 'wm density 480'); s('settings put system screen_off_timeout 1800000')
 s('cmd overlay enable com.android.internal.display.cutout.emulation.hole'); time.sleep(6)
 s('am force-stop com.google.android.apps.nexuslauncher')
