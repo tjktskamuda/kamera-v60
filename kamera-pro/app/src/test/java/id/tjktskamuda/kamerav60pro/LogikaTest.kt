@@ -85,7 +85,7 @@ class LogikaTest {
                 if (i % 2 == 0) { // gambar kamera, diolah [telat] detik kemudian
                     val lebar = t >= siap || ke > dari
                     val besar = if (lebar) minOf(ke, dari) else dari
-                    val (b, s) = batasZoomLensa(besar, tampil, !lebar && ditekan)
+                    val (b, s) = batasZoomLensa(besar, !lebar && ditekan)
                     tampil = g.pada(t - telat, b, s, !lebar && ditekan)
                     val p = maxOf(lebarPenampung(tampil, g.lihat(t + 0.12)), besar * MENDAHULUI)
                     antre += Triple(t + 0.05, tampil, maxOf(p / 1.15f, besar * 0.9f))
@@ -135,7 +135,7 @@ class LogikaTest {
             val z = (1..180).map { i ->
                 val t = i / 60.0
                 val besar = if (t >= ultra) 0.6f else if (t >= utama) 1f else 2.9f
-                val (b, s) = batasZoomLensa(besar, tampil, t < ultra)
+                val (b, s) = batasZoomLensa(besar, t < ultra)
                 tampil = g.pada(t, b, s, t < utama); tampil
             }
             assertEquals(0.6f, z.last(), 0.002f)
@@ -146,6 +146,33 @@ class LogikaTest {
         }
         val lama = diam(3.1f, 0.2, 1.45)
         assertTrue("diam $lama detik", lama < 0.4)
+    }
+
+    /** Video 7.0: 1x ke 0,6x baru bergerak setengah detik kemudian, karena telefotonya masih ditutup dan ultra-wide belum bisa diminta. */
+    @Test fun zoomKeluarMenyahutWalauLensaLainMasihDitutup() {
+        fun jalan(ke: Float, dariJari: Boolean, diminta: Double, siap: Double, siaga: Boolean = false): List<Float> {
+            val g = GerakZoom(1f); val p = Peminjam(); var ditekan = false
+            for (i in 0..3) { val (b, s) = batasZoomLensa(1f, p.boleh(i / 30.0 - 0.2, g.tujuan, 1f, false)); g.pada(i / 30.0 - 0.2, b, s) }
+            return (0..300).map { i ->
+                val t = i / 60.0
+                if (!ditekan) { ditekan = true; g.tuju(0.0, ke, dariJari) }
+                if (i % 2 == 1) { val besar = if (t >= siap) 0.6f else 1f; val m = p.boleh(t, g.tujuan, besar, t in diminta..siap); val (b, s) = batasZoomLensa(besar, m); g.pada(t, b, s, m && if (t >= diminta) siaga else p.baru(t)) }
+                g.lihat(t)
+            }
+        }
+        for (diminta in listOf(0.0, 0.1, 0.5)) {
+            val z = jalan(0.6f, false, diminta, diminta + 1.0)
+            assertTrue("diminta $diminta: menyahut dalam 0,1 detik ${z[6]}", z[6] < 0.99f)
+            assertTrue("tepi gambarnya tidak terlihat", z.take(((diminta + 1) * 60).toInt()).all { it >= MENDAHULUI - 1e-4f })
+            z.zipWithNext { a, b -> assertTrue("mundur $a $b", b <= a * 1.0003f) }
+            z.zipWithNext { a, b -> ln(a / b) }.zipWithNext { a, b -> assertTrue("menyentak ${abs(b - a)}", abs(b - a) < 0.03f) }
+            assertEquals(0.6f, z.last(), 0.002f)
+        }
+        // Lensanya ternyata tidak pernah datang: pinjamannya dikembalikan perlahan
+        val batal = jalan(0.6f, false, 99.0, 99.0)
+        assertEquals(1f, batal.last(), 0.003f); batal.zipWithNext { a, b -> assertTrue(abs(ln(b / a)) < 0.012f) }
+        // Sedikit di bawah 1x masih memakai lensa utama, jadi gambarnya diam di 1x dan tidak bolak-balik
+        for (jari in listOf(true, false)) for (ke in listOf(0.98f, 0.96f)) assertTrue("$jari $ke", jalan(ke, jari, 99.0, 99.0).all { abs(it - 1f) < 0.004f })
     }
 
     @Test fun zoomMenyambungSaatTujuanBerganti() {
@@ -704,7 +731,7 @@ class LogikaTest {
                 val t = i / 60.0
                 if (t >= batal && z.tujuan == 1f) z.tuju(t, 3.17f, false)
                 val lebar = t >= siap
-                val (b, s) = batasZoomLensa(if (lebar) 1f else 3.17f, tampil, !lebar && t < batal)
+                val (b, s) = batasZoomLensa(if (lebar) 1f else 3.17f, !lebar && t < batal)
                 tampil = z.pada(t, b, s, !lebar && t < batal); tampil
             }
         }
@@ -1008,7 +1035,9 @@ class LogikaTest {
         assertNull(Lengkung.dari(t, floatArrayOf(0.1f, 0.3f), Sejajar.PAS, 1f, 1f))
         assertNull(Lengkung.dari(t.copyOf().also { it[9] = 0.2f }, floatArrayOf(0.5f, 0.8f), Sejajar.PAS, 1f, 1f))
         assertNull(Lengkung.dari(t.copyOf().also { it[9] = Float.NaN }, floatArrayOf(0.5f, 0.8f), Sejajar.PAS, 1f, 1f))
-        assertEquals(0f, Lengkung.dari(t, floatArrayOf(0.8f, 0.805f), Sejajar.PAS, 1f, 1f)!!.terjauh, 0f) // sudah pas tanpa itu
+        assertEquals(0f, Lengkung.dari(t, floatArrayOf(0.8f, 0.78f), Sejajar.PAS, 1f, 1f)!!.terjauh, 0f) // lebih pas tanpa itu
+        // Setengah titik cuplikan hampir tidak mengubah kemiripannya, tetapi di layar 1080 itu lompatan 7 titik
+        assertEquals(0.02f, Lengkung.dari(t, floatArrayOf(0.80f, 0.803f), Sejajar.PAS, 1f, 1f)!!.terjauh, 1e-6f)
         assertEquals(0.02f, Lengkung.dari(t, floatArrayOf(0.6f, 0.8f), Sejajar.PAS, 1f, 1f)!!.terjauh, 1e-6f)
     }
 

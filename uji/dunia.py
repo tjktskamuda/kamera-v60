@@ -144,9 +144,18 @@ if 'sinema' in sys.argv[1]:
     # Inti emulator setara semua; anggap inti 2 dan 3 yang cepat supaya pemindahannya ikut teruji
     C='kamera-pro/app/src/main/cpp/prosesor.cpp'
     if __import__("os").path.exists(C):
-        c=open(C).read(); a='prosesor_cepat("/sys/devices/system/cpu")'; assert c.count(a)==1; open(C,'w').write(c.replace(a,'0xCull'))
+        c=open(C).read(); a='prosesor_cepat("/sys/devices/system/cpu", nullptr)' if 'prosesor_berat' in c else 'prosesor_cepat("/sys/devices/system/cpu")'; assert c.count(a)==1; c=c.replace(a,'0xCull')
+        if 'prosesor_berat' in c: a='prosesor_berat("/sys/devices/system/cpu")'; assert c.count(a)==1; c=c.replace(a,'0x4ull')
+        open(C,'w').write(c)
 # Emulator terlalu lambat untuk dua gambar yang hampir bersamaan, jadi untuk paralaks batasnya dilonggarkan; goyangannya tetap dihitung
 if 'paralaks' in sys.argv[1]:
     s=open(J+'MesinGambar.kt').read(); i=s.index('        val serempak = '); k=s.index('\n',i); s=s[:i]+'        val serempak = true || a.sibuk'+s[k:]
     s=s.replace('gerak.buku.baca("skala_$p")?.toFloatOrNull() }','gerak.buku.baca("skala_$p")?.toFloatOrNull() ?: if (p.length > 0) 0.915f else null }'); assert '?: if (p.length > 0) 0.915f' in s; open(J+'MesinGambar.kt','w').write(s)
     s=open(J+'Logika.kt').read(); a='abs(skala - 1f) < 0.1f'; assert a in s; open(J+'Logika.kt','w').write(s)
+
+# telat: seperti ultra-wide V60, gambar lensa kedua sampai jauh lebih lambat daripada gambar lensa utama
+if 'telat' in sys.argv[1]:
+    ed('Tangkapan.kt',[('pembaca.setOnImageAvailableListener({ isiUlang() }, PENGAMBIL)','pembaca.setOnImageAvailableListener({ if (lebar == 1280 && pembaca.height == 720) PENGAMBIL.postDelayed({ if (!ditutup) isiUlang() }, 700) else isiUlang() }, PENGAMBIL)',1)])
+# Campuran tiap bingkai selama lensa berganti dicatat, supaya lamanya bisa dihitung
+if 'langkahLebur' in open(J+'MesinGambar.kt').read():
+    ed('MesinGambar.kt',[('        if (b != null) satu(b, halus(pudar))\n','        if (b != null) { satu(b, halus(pudar)); if (arah == Arah.LAYAR) Log.i("KameraPro", "uji lebur ${a.lensa}>${b.lensa} %.2f, ${b.stempel}".format(halus(pudar))) }\n',1)])

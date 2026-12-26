@@ -107,11 +107,14 @@ class GerakZoom(awal: Float = 1f) {
     private var lama = 0.0
     private var akhir = c[0]
     private var jari = false
-    /** Batas terakhir pada [pada], dan saat pengguna meminta zoom yang sekarang. */
+    /** Batas dan sasaran terakhir pada [pada], dan saat pengguna meminta zoom yang sekarang. */
     private var tepi = Double.NEGATIVE_INFINITY
+    private var ujung = Double.NEGATIVE_INFINITY
     private var diminta = -9.0
     private var versi = 0
     private var lajuJari = 0.0
+    /** Gerakannya menuju batas dengan cepat, karena lensa berikutnya disangka sudah siaga. */
+    private var kejar = false
     /** Zoom yang diminta; yang tampil bisa tertahan lebih sempit oleh batas pada [pada]. */
     @Volatile var tujuan = awal
         private set
@@ -131,6 +134,7 @@ class GerakZoom(awal: Float = 1f) {
         mulai = t
         akhir = ke
         jari = denganJari
+        kejar = segera
         versi++
         if (denganJari) { c[0] = p - ke; return }
         val d = ke - p
@@ -161,7 +165,8 @@ class GerakZoom(awal: Float = 1f) {
         lajuJari = if (!dariJari || !jari || jeda > 0.12) 0.0 else lajuJari + ((ke - ln(tujuan.toDouble())) / maxOf(jeda, 0.004) - lajuJari) * minOf(1.0, jeda / 0.04)
         tujuan = z
         diminta = t
-        arahkan(t, maxOf(ke, tepi), dariJari, segera = tepi > ke + 0.05)
+        // Sedikit lewat ujung lensanya belum berarti lensanya berganti: jangan melebar lalu ditarik kembali pada bingkai berikutnya
+        arahkan(t, if (ke > ujung + LN_PINDAH) maxOf(ke, ujung, tepi) else maxOf(ke, tepi), dariJari, segera = tepi > ke + 0.05)
     }
 
     /** Langsung di [z] tanpa gerakan. */
@@ -170,13 +175,16 @@ class GerakZoom(awal: Float = 1f) {
     /**
      * Zoom pada saat [t], tidak pernah lebih lebar daripada [batas] (gambar yang ada belum bisa menampilkannya). [sasaran] = zoom
      * terlebar lensa berikutnya: gerakannya diarahkan sampai ke sana, tetapi tidak dipaksa sampai seketika. [segera] = lensa berikutnya
-     * sudah siaga, jadi gerakan pendek sampai batas ini akan segera disambung, lihat [MENDAHULUI].
+     * sudah siaga, jadi gerakan pendek sampai batas ini akan segera disambung, lihat [MENDAHULUI]. Bila ternyata tidak siaga, sisa
+     * jalannya diperlambat supaya tidak lama berhenti di batas itu.
      */
     @Synchronized fun pada(t: Double, batas: Float = 0f, sasaran: Float = 0f, segera: Boolean = false): Float {
         tepi = if (batas > 0f) ln(batas.toDouble()) else Double.NEGATIVE_INFINITY
+        ujung = if (sasaran > 0f) ln(sasaran.toDouble()) else Double.NEGATIVE_INFINITY
         val ingin = ln(maxOf(tujuan, sasaran, 0.01f).toDouble())
         val ke = maxOf(ingin, tepi)
-        if (abs(ke - akhir) > 1e-6) arahkan(t, ke, jari, segera, tepi > ingin + 0.05)
+        val tertahan = tepi > ingin + 0.05
+        if (abs(ke - akhir) > 1e-6 || kejar && !segera && tertahan && !jari && t - mulai < lama) arahkan(t, ke, jari, segera, tertahan)
         return exp(maxOf(keadaan(t).first, tepi)).toFloat()
     }
 
@@ -198,6 +206,7 @@ class GerakZoom(awal: Float = 1f) {
 
     private companion object {
         const val TAU_JARI = 0.03
+        val LN_PINDAH = ln(PASTI_PINDAH.toDouble())
         const val LN2 = 0.6931471805599453
     }
 }
@@ -284,10 +293,33 @@ const val MENDAHULUI = 0.93f
 
 /**
  * Batas dan sasaran untuk [GerakZoom.pada] selama lensa dengan zoom terlebar [besar] tampil. [mendahului] = lensa yang lebih lebar
- * sedang disiapkan. Bila batal, zoomnya kembali perlahan, tidak melompat.
+ * sedang disiapkan. Bila batal, zoomnya kembali perlahan, tidak melompat. Batasnya selalu sudah termasuk ruang pinjaman itu, supaya
+ * permintaan zoom keluar langsung bergerak pada detak layar berikutnya, tanpa menunggu bingkai kamera.
  */
-fun batasZoomLensa(besar: Float, tampil: Float, mendahului: Boolean): Pair<Float, Float> =
-    if (mendahului) besar * MENDAHULUI to 0f else if (tampil < besar) maxOf(tampil, besar * MENDAHULUI) to besar else besar to 0f
+fun batasZoomLensa(besar: Float, mendahului: Boolean): Pair<Float, Float> = besar * MENDAHULUI to if (mendahului) 0f else besar
+
+/** Zoom selebar ini terhadap ujung lensa yang tampil pasti diikuti pergantian lensa, lihat [peranUntukZoom]; di atasnya lensanya bertahan. */
+const val PASTI_PINDAH = 0.945f
+
+/**
+ * Menentukan kapan zoom keluar boleh meminjam ruang penstabil. Lensa yang lebih lebar kadang baru bisa diminta setengah detik kemudian,
+ * karena lensa lain masih ditutup; selama itu zoomnya sudah boleh bergerak. Bila lensa itu ternyata tidak datang, pinjamannya dikembalikan.
+ */
+class Peminjam {
+    private var tujuan = 0f
+    private var sejak = 0.0
+
+    /** @param disiapkan lensa yang lebih lebar sudah diminta */
+    fun boleh(t: Double, tujuan: Float, besar: Float, disiapkan: Boolean): Boolean {
+        if (tujuan != this.tujuan) { this.tujuan = tujuan; sejak = t }
+        return if (disiapkan) tujuan < besar * 0.999f else tujuan < besar * PASTI_PINDAH && t - sejak < TUNGGU
+    }
+
+    /** Lama sejak zoomnya diminta masih terlalu singkat untuk tahu lensa mana yang akan datang. */
+    fun baru(t: Double) = t - sejak < 0.15
+
+    private companion object { const val TUNGGU = 3.0 }
+}
 
 /**
  * Pergeseran dan skala yang membuat gambar sebuah lensa jatuh tepat di atas gambar lensa sebelumnya.
@@ -429,11 +461,14 @@ class Lengkung(private val tambah: FloatArray, private val letak: Sejajar, val l
     companion object {
         /**
          * [mirip] = kemiripan kedua gambar tanpa dan dengan lengkungannya. Null bila gambarnya terlalu polos atau terlalu berbeda untuk
-         * dipercaya. Lengkungan yang tidak menambah apa-apa dibuang, tetapi letak bersamanya tetap berguna.
+         * dipercaya. Lengkungan yang malah membuatnya berbeda dibuang, tetapi letak bersamanya tetap berguna.
+         *
+         * Lengkungan yang kemiripannya tidak naik pun dipakai: selisih 7 titik di layar 1080 hanya setengah titik pada cuplikannya, jadi
+         * hampir tidak mengubah kemiripan. Dulu semuanya dibuang, dan tepi plafon di video 7.0 melompat 7 sampai 16 titik tiap ganti lensa.
          */
         fun dari(tambah: FloatArray, mirip: FloatArray, letak: Sejajar, luasX: Float, luasY: Float): Lengkung? = when {
             mirip.any { !it.isFinite() } || tambah.any { !it.isFinite() || abs(it) > 0.12f } || mirip[1] < 0.5f -> null
-            mirip[1] - mirip[0] < 0.012f -> Lengkung(FloatArray(tambah.size), letak, luasX, luasY)
+            mirip[1] - mirip[0] < -0.01f -> Lengkung(FloatArray(tambah.size), letak, luasX, luasY)
             else -> Lengkung(tambah, letak, luasX, luasY)
         }
     }

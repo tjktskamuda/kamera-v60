@@ -22,6 +22,18 @@ struct Lengkung {
     float h[K][3], m[K][2], d[K][2];             // kepastian (matriks 2 x 2), ukuran, dan hasil yang sudah diratakan
     float pola[K];                               // 0 = petaknya polos, 1 = berpola jelas
 
+    // Untuk ketelitian di bawah satu titik: gambar seukuran aslinya
+    static constexpr int W2 = 2 * W, H2 = 2 * H;
+    float a2[W2 * H2], b2[W2 * H2], geserA2[W2 * H2], t2[W2 * H2];
+
+    void terangkan(const uint8_t* rgba, float* o) {
+        for (int i = 0; i < W2 * H2; i++) { const uint8_t* p = rgba + 4 * i; o[i] = sqrtf(0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2] + 4) * 16; }
+        for (int k = 0; k < 2; k++) {
+            for (int y = 0; y < H2; y++) for (int x = 0; x < W2; x++) t2[y * W2 + x] = (o[y * W2 + std::max(0, x - 1)] + 2 * o[y * W2 + x] + o[y * W2 + std::min(W2 - 1, x + 1)]) / 4;
+            for (int y = 0; y < H2; y++) for (int x = 0; x < W2; x++) o[y * W2 + x] = (t2[std::max(0, y - 1) * W2 + x] + 2 * t2[y * W2 + x] + t2[std::min(H2 - 1, y + 1) * W2 + x]) / 4;
+        }
+    }
+
     static void kecilkan(const uint8_t* rgba, float* o) { // terang seperti di layar, dua kali lebih kecil
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             float s = 0;
@@ -35,10 +47,10 @@ struct Lengkung {
             for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) o[y * W + x] = (t[std::max(0, y - 1) * W + x] + 2 * t[y * W + x] + t[std::min(H - 1, y + 1) * W + x]) / 4;
         }
     }
-    static float ambil(const float* s, float x, float y) {
-        x = jepit(x, 0, W - 1.001f); y = jepit(y, 0, H - 1.001f);
-        const int i = (int) x, j = (int) y; const float u = x - i, v = y - j; const float* p = s + j * W + i;
-        return (p[0] * (1 - u) + p[1] * u) * (1 - v) + (p[W] * (1 - u) + p[W + 1] * u) * v;
+    static float ambil(const float* s, float x, float y, int l = W, int t = H) {
+        x = jepit(x, 0, l - 1.001f); y = jepit(y, 0, t - 1.001f);
+        const int i = (int) x, j = (int) y; const float u = x - i, v = y - j; const float* p = s + j * l + i;
+        return (p[0] * (1 - u) + p[1] * u) * (1 - v) + (p[l] * (1 - u) + p[l + 1] * u) * v;
     }
     static float titikX(int i) { return (i + 0.5f) * W / KX; }
     static float titikY(int j) { return (j + 0.5f) * H / KY; }
@@ -129,6 +141,71 @@ struct Lengkung {
         }
     }
 
+    static constexpr int R2 = 22, N2 = R2 + 1;   // petaknya di gambar seukuran asli, tiap dua titik
+    static constexpr float DERAU2 = 12;
+
+    /**
+     * Kemiripan petak [k] bila digeser ([dx], [dy]) titik gambar seukuran asli. [g] = bila diminta, matriks 2 x 2 kepastiannya dan arah
+     * perbaikannya: seberapa jauh dan ke mana geserannya masih harus ditambah menurut kemiringan gambarnya.
+     */
+    float periksa(int k, float dx, float dy, float* g) const {
+        const int cx = (int) (2 * titikX(k % KX)), cy = (int) (2 * titikY(k / KX));
+        float p[N2 * N2], q[N2 * N2], w[N2 * N2], gx[N2 * N2], gy[N2 * N2]; int n = 0;
+        float jw = 0, sp = 0, sq = 0, sx = 0, sy = 0;
+        for (int j = -R2; j <= R2; j += 2) for (int i = -R2; i <= R2; i += 2) {
+            const int x = cx + i, y = cy + j; const float u = x + dx, v = y + dy;
+            if (x < 1 || y < 1 || x > W2 - 2 || y > H2 - 2 || u < 1 || v < 1 || u > W2 - 3 || v > H2 - 3) continue;
+            const float f = expf(-(i * i + j * j) / (2 * 12.f * 12.f));
+            w[n] = f; q[n] = b2[y * W2 + x]; p[n] = ambil(geserA2, u, v, W2, H2);
+            if (g) { gx[n] = (ambil(geserA2, u + 1, v, W2, H2) - ambil(geserA2, u - 1, v, W2, H2)) / 2; gy[n] = (ambil(geserA2, u, v + 1, W2, H2) - ambil(geserA2, u, v - 1, W2, H2)) / 2; sx += f * gx[n]; sy += f * gy[n]; }
+            jw += f; sp += f * p[n]; sq += f * q[n]; n++;
+        }
+        if (n < N2 * N2 / 4) { if (g) for (int i = 0; i < 5; i++) g[i] = 0; return 0; }
+        sp /= jw; sq /= jw; sx /= jw; sy /= jw;
+        float spp = 0, sqq = 0, spq = 0;
+        for (int i = 0; i < n; i++) { const float a = p[i] - sp, b = q[i] - sq; spp += w[i] * a * a; sqq += w[i] * b * b; spq += w[i] * a * b; }
+        const float c = spq / sqrtf((spp + jw * DERAU2) * (sqq + jw * DERAU2));
+        if (!g) return c;
+        // Terang dan kontras kedua lensa berbeda, jadi gambarnya disamakan dulu per petak
+        const float kali = spq > 0 ? spq / (spp + 1e-3f) : 0, bagi = 1 / (sqq + 3 * jw * DERAU2);
+        for (int i = 0; i < 5; i++) g[i] = 0;
+        for (int i = 0; i < n; i++) {
+            const float u = kali * (gx[i] - sx), v = kali * (gy[i] - sy), e = q[i] - sq - kali * (p[i] - sp);
+            g[0] += w[i] * u * u; g[1] += w[i] * u * v; g[2] += w[i] * v * v; g[3] += w[i] * u * e; g[4] += w[i] * v * e;
+        }
+        const float yakin = jepit((c - 0.35f) / 0.4f, 0, 1) * bagi;
+        for (int i = 0; i < 5; i++) g[i] *= yakin;
+        return c;
+    }
+
+    /**
+     * Perhalus [d] (titik setengah ukuran) memakai kemiringan gambar seukuran aslinya. Yang diratakan dengan tetangganya hanya
+     * perbaikannya, supaya batas benda dekat yang sudah ditemukan [pilih] tidak ikut memudar.
+     */
+    void perhalus(int kali, float lentur, float tahan, float batas) {
+        float awal[K][2]; memcpy(awal, d, sizeof awal);
+        for (int p = 0; p < kali; p++) {
+            for (int k = 0; k < K; k++) {
+                float g[5]; periksa(k, 2 * d[k][0], 2 * d[k][1], g);
+                h[k][0] = g[0]; h[k][1] = g[1]; h[k][2] = g[2];
+                // Sasarannya: letak sekarang ditambah perbaikannya, paling jauh satu titik sekali jalan. Tepi lurus hanya menentukan satu arah.
+                const float s = 0.02f * (g[0] + g[2]) + 1e-6f, a = g[0] + s, c = g[2] + s, det = a * c - g[1] * g[1];
+                m[k][0] = d[k][0] + jepit((c * g[3] - g[1] * g[4]) / det, -1.5f, 1.5f) / 2;
+                m[k][1] = d[k][1] + jepit((a * g[4] - g[1] * g[3]) / det, -1.5f, 1.5f) / 2;
+            }
+            for (int k = 0; k < K; k++) for (int c = 0; c < 2; c++) { m[k][c] -= awal[k][c]; d[k][c] -= awal[k][c]; }
+            ratakan(lentur, tahan, batas);
+            for (int k = 0; k < K; k++) for (int c = 0; c < 2; c++) d[k][c] += awal[k][c];
+        }
+    }
+
+    /** Kemiripan rata-rata petak yang berpola pada gambar seukuran asli, tanpa dan dengan lengkungannya. */
+    void nilai(float* hasil) const {
+        float s0 = 0, s1 = 0, n = 0;
+        for (int k = 0; k < K; k++) { s0 += pola[k] * periksa(k, 0, 0, nullptr); s1 += pola[k] * periksa(k, 2 * d[k][0], 2 * d[k][1], nullptr); n += pola[k]; }
+        hasil[0] = n < 5 ? 0 : s0 / n; hasil[1] = n < 5 ? 0 : s1 / n;
+    }
+
     // Kemiripan rata-rata petak yang berpola, dengan atau tanpa lengkungannya. Nol bila hampir semuanya polos.
     float mirip(bool pakai) const {
         float s = 0, n = 0;
@@ -142,6 +219,12 @@ struct Lengkung {
 };
 } // namespace
 
+#ifndef PUTARAN
+#define PUTARAN 4
+#define LENTUR2 0.002f
+#define TAHAN2 0.0002f
+#define BATAS2 2.f
+#endif
 extern "C" {
 /**
  * [lebar], [sempit] = gambar RGBA 192 x 256 dari bagian pandangan yang sama, baris pertama = atas. Titik p di gambar sempit berada di
@@ -159,7 +242,11 @@ void lengkung_hitung(const uint8_t* lebar, const uint8_t* sempit, float x, float
     s.ratakan(0.02f, 0.0005f, 3);
     for (int p = 0; p < 3; p++) { for (int k = 0; k < K; k++) s.puncak(k, s.d[k][0], s.d[k][1], 0.004f); s.ratakan(0.012f, 0.0003f, 2); }
     s.pilih(0.002f, 5);
-    hasil[0] = s.mirip(false); hasil[1] = s.mirip(true);
+    s.terangkan(lebar, s.a2); s.terangkan(sempit, s.b2);
+    for (int j = 0; j < Lengkung::H2; j++) for (int i = 0; i < Lengkung::W2; i++)
+        s.geserA2[j * Lengkung::W2 + i] = Lengkung::ambil(s.a2, (i - (Lengkung::W2 - 1) / 2.f) * skala + (Lengkung::W2 - 1) / 2.f + x * Lengkung::W2, (j - (Lengkung::H2 - 1) / 2.f) * skala + (Lengkung::H2 - 1) / 2.f + y * Lengkung::H2, Lengkung::W2, Lengkung::H2);
+    s.perhalus(PUTARAN, LENTUR2, TAHAN2, BATAS2);
+    s.nilai(hasil);
     // s.geserA dibaca pada p + d, jadi di gambar lebar geserannya d·skala
     for (int k = 0; k < K; k++) { keluar[2 * k] = s.d[k][0] * skala / W; keluar[2 * k + 1] = s.d[k][1] * skala / H; }
 }

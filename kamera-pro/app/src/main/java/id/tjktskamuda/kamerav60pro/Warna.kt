@@ -585,9 +585,10 @@ class PenjagaWarna {
      */
     fun terima(rgba: ByteBuffer, lebar: Int, tinggi: Int, zoom: Float, dt: Float, jaga: Boolean) {
         cuplik(rgba, lebar, tinggi)
-        if (zoomLalu > 0f && jaga) ukur(zoom)?.let { for (i in 0..2) tahan[i] = (tahan[i] - it[i]).coerceIn(-0.8f, 0.8f) }
+        if (zoomLalu > 0f && jaga) ukur(zoom)?.let { for (i in 0..2) tahan[i] = (tahan[i] - it[i]).coerceIn(-TERJAUH, TERJAUH) }
         val e = exp(-dt / if (jaga) KENDUR else KENDUR / 2)
-        for (i in 0..2) { tahan[i] *= e; if (abs(tahan[i]) < 0.004f) tahan[i] = 0f; pengali[i] = exp(tahan[i]) }
+        val paling = LAJU * dt * if (jaga) 1f else 2f
+        for (i in 0..2) { tahan[i] -= (tahan[i] * (1 - e)).coerceIn(-paling, paling); if (abs(tahan[i]) < 0.004f) tahan[i] = 0f; pengali[i] = exp(tahan[i]) }
         val t = lalu; lalu = kini; kini = if (t.size == kini.size) t else FloatArray(L * T * 3)
         zoomLalu = zoom
     }
@@ -630,8 +631,12 @@ class PenjagaWarna {
         private const val T = 38
         private const val MX = 10
         private const val MY = 18
+        /** Birunya tembok kuning di telefoto pernah berubah 4,8 kali dalam satu bingkai (video 7.0); dengan batas 0,8 separuhnya masih terlihat. */
+        private const val TERJAUH = 1.6f
         /** Tetapan waktu mengendurnya (detik). */
         private const val KENDUR = 0.8f
+        /** Paling cepat mengendur sekian (logaritma) per detik. Lompatan besar biasanya hilang sendiri begitu koreksinya menyusul. */
+        private const val LAJU = 0.6f
         /** Lamanya dijaga sesudah lensa berganti (milidetik). */
         const val LAMA = 1500L
         private val LINEAR = FloatArray(256) { (it / 255f) * (it / 255f) }

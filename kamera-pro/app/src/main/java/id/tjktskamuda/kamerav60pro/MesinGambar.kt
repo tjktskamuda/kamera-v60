@@ -1142,8 +1142,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         return m.besar * m.letak.butuh(pl, pt)
     }
 
-    /** @param saat waktu bingkai yang akan digambar (nanodetik, jam HP) */
-    private fun majukan(dt: Float, saat: Long) {
+    /**
+     * @param saat waktu bingkai yang akan digambar (nanodetik, jam HP)
+     * @param bingkai kamera baru saja mengirim gambar, jadi ini benar-benar akan menjadi satu bingkai
+     */
+    private fun majukan(dt: Float, saat: Long, bingkai: Boolean) {
         val a = kini ?: return
         val b = calon
         // Selama gambar lama masih terlihat, tampilan tidak bisa lebih lebar darinya.
@@ -1167,8 +1170,9 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         // Lensa yang belum terlihat langsung dilengkungkan sepenuhnya, dan ikut berubah bila letak bersamanya diperbaiki
         if (b != null && pudar == 0f) b.lengkung?.let { b.lentur.lompat(it.terhadap(b.sejajar)) }
         // Lensa yang lebih lebar belum siap: gerakannya sudah boleh dimulai memakai sebagian ruang penstabil
-        val mendahului = menahan && gerakZoom.tujuan < a.besar * 0.999f && bolehMendahului
-        var (batas, sasaran) = if (bolehMendahului) batasZoomLensa(a.besar, tampil, mendahului) else tersempit(a) to 0f
+        val t = detik(saat)
+        val mendahului = peminjam.boleh(t, gerakZoom.tujuan, a.besar, menahan) && bolehMendahului
+        var (batas, sasaran) = if (bolehMendahului) batasZoomLensa(a.besar, mendahului) else tersempit(a) to 0f
         if (b != null) {
             val umur = SystemClock.elapsedRealtime() - b.sejak
             // Gambar baru baru boleh terlihat setelah pajanan, warna, dan letaknya pas
@@ -1185,8 +1189,11 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val letakSiap = b.terukur || b.dariSiaga && letak || b.dariSiaga && umur > if (b.patokan) 400 else 800
             // Letaknya baru saja diketahui dan gambarnya masih bergeser ke sana
             val menggeser = letak && a.tuju?.let { t -> a.letak.jarak(t) > 0.006f || a.melentur } == true
+            // Telefoto yang baru dibuka masih mencari putihnya: di video 7.0 birunya berubah sampai lima kali lipat tepat saat ia tampil. Zoom
+            // masuk tidak perlu menunggunya, karena lensa yang tampil masih bisa diperbesar; jadi lebih baik sabar sampai dua ukuran sepakat.
+            val menyempit = b.besar > a.besar * 1.5f
             val warnaSiap = acuan?.let {
-                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || umur > sabar / 2 || (b.dariSiaga && pajananSiap))) && letakSiap && !menggeser) || it.gagal >= 3
+                it.untuk !== b || ((pulang || it.berhasil > 0 && (it.tenang || if (menyempit) umur > SABAR_WARNA else umur > sabar / 2 || b.dariSiaga && pajananSiap)) && letakSiap && !menggeser) || it.gagal >= 3
             } ?: true
             // Kembali ke lensa yang lebih lebar: sebentar saja menunggu lengkungannya, bila yang diingat tidak ada
             val lengkungSiap = !penstabilJalan || b.besar >= a.besar || b.lengkung != null || umur > 160 || acuan?.lengkungGagal != false
@@ -1204,8 +1211,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                 // Dua gambar yang letaknya tidak pasti sama, atau HP yang sedang diayun, terlihat berbayang bila dilebur lama. Selagi zoomnya
                 // melaju pun begitu: pergantian seketika tidak kentara, sedangkan gambar ganda benda dekat terlihat (0,6x ke 1x di video 6.9)
                 val melaju = abs(gerakZoom.titik(detik(saat)).laju) > 0.8
-                if (pudar == 0f) lamaLebur = if (!letak || melaju || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang) LEBUR_PULANG else LEBUR
-                pudar += dt / lamaLebur
+                if (pudar == 0f) lamaLebur = if (!letak || melaju || lajuHp(b) >= 0.02f) LEBUR_SINGKAT else if (pulang && b.besar < a.besar) LEBUR_PULANG else LEBUR
+                pudar += langkahLebur(a, dt, saat, bingkai) / lamaLebur
+            }
+            if (pudar > 0f) {
                 pengenal.tunda = 0L
                 // Gambar terakhir lensa lama cukup untuk peleburan; kameranya langsung ditutup supaya bebannya hilang
                 // Lensa ini tampil dari aliran kecilnya dulu. Gambar penuhnya baru diminta sesudah lensa lama berhenti: dua aliran 4K
@@ -1224,8 +1233,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
                     (if (a.tuju != null) a else b).let { "geser ${it.lensa} %.3f %.3f skala %.3f".format(java.util.Locale.ROOT, it.letak.x, it.letak.y, it.letak.skala) })
             }
         }
-        val t = detik(saat)
-        tampil = gerakZoom.pada(t, batas, sasaran, mendahului && berikut?.dariSiaga == true && !(b != null && pudar > 0f))
+        tampil = gerakZoom.pada(t, batas, sasaran, mendahului && (berikut?.dariSiaga ?: peminjam.baru(t)) && !(b != null && pudar > 0f))
         tampilKini = tampil
         val bergerak = !gerakZoom.selesai(t)
         mulaiZoom?.let { (jam, awal) ->
@@ -1236,6 +1244,21 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         zoomBergerak = bergerak
     }
 
+    private val peminjam = Peminjam()
+
+    private var leburLalu = 0L
+    /**
+     * Seberapa jauh peleburan maju pada langkah ini (detik). Dengan penstabil hanya bingkai sungguhan yang memajukannya: ultra-wide V60
+     * mengirim gambarnya 0,15 detik lebih lambat daripada lensa utama, dan selama itu tidak ada bingkai baru. Dulu peleburannya habis di
+     * masa kosong itu, sehingga di videonya gambar tajam langsung menjadi kabur dan berbintik dalam satu bingkai.
+     */
+    private fun langkahLebur(a: Masukan, dt: Float, saat: Long, bingkai: Boolean): Float {
+        if (!penstabilJalan) return dt
+        val sejak = if (pudar == 0f) 0L else saat - leburLalu
+        if (!bingkai) return if (if (pudar == 0f) !a.masihJalan else sejak > 400_000_000L) dt else 0f // kameranya berhenti mengirim
+        leburLalu = saat
+        return if (pudar == 0f) dt.coerceAtLeast(0.033f) else (sejak / 1e9f).coerceIn(0.01f, 0.04f)
+    }
     /** Hanya penstabil biasa yang punya ruang untuk itu, termasuk di Sinematik; keluarannya tetap di dalam gambar lensanya, lihat [letakkan]. */
     private val bolehMendahului get() = penstabilJalan && (modeSinema || stabil?.first == Stabil.STABIL)
 
@@ -1297,7 +1320,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val dt = if (lukisLalu == 0L) 0.016f else ((saat - lukisLalu) / 1e9f).coerceIn(0.001f, 0.1f)
         lukisLalu = maxOf(saat, lukisLalu)
         if (saat < lukisLalu - 500_000_000L) lukisLalu = saat
-        majukan(dt, saat)
+        majukan(dt, saat, dari != null)
         val a = kini ?: return
         susulkan(a, dt)
         calon?.let { susulkan(it, dt) }
@@ -2072,8 +2095,10 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         const val LEBUR = 0.14f
         /** Praktis langsung berganti, tanpa gambar ganda. */
         const val LEBUR_SINGKAT = 0.03f
-        /** Kembali ke lensa utama: selama lebur zoomnya belum bisa melebar, jadi secukupnya saja. */
-        const val LEBUR_PULANG = 0.07f
+        /** Zoom keluar ke lensa utama: selama lebur zoomnya belum bisa melebar, jadi cukup satu bingkai campuran. */
+        const val LEBUR_PULANG = 0.065f
+        /** Paling lama menunggu warna telefoto tenang sesudah gambar pertamanya (milidetik). */
+        const val SABAR_WARNA = 650
         const val CONTOH_L = 132
         const val CONTOH_T = 176
         /** Bagian gambar lensa yang dipakai untuk mengukur sisa goyangan. */

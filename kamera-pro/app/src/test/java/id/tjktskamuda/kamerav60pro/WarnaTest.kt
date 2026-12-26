@@ -278,4 +278,22 @@ class WarnaTest {
         val d = PenjagaWarna(); repeat(20) { d.terima(gambar(1f, floatArrayOf(1f + it * 0.01f, 1f, 1f), it), 168, 308, 1f, 1 / 30f, false) }
         assertTrue("tanpa ganti lensa gambarnya tidak disentuh", d.netral)
     }
+
+    /** Video 7.0: birunya tembok kuning menjadi 4,8 kali lipat pada bingkai pertama telefoto, dan koreksinya baru menyusul 0,2 detik kemudian. */
+    @Test fun penjagaMenahanKilatanBiruTelefoto() {
+        val warna = floatArrayOf(0.4f, 0.3f, 0.0235f)
+        fun gambar(kali: Float, n: Int): java.nio.ByteBuffer {
+            val b = java.nio.ByteBuffer.allocateDirect(168 * 308 * 4)
+            for (i in 0 until 168 * 308) { val x = i % 168; val y = i / 168; val t = 0.8f + 0.2f * kotlin.math.sin((x + n) / 9f) * kotlin.math.cos(y / 14f)
+                for (c in 0..2) b.put(4 * i + c, (sqrt((warna[c] * t * if (c == 2) kali else 1f).coerceIn(0f, 1f)) * 255 + 0.5f).toInt().toByte()) }
+            return b
+        }
+        val j = PenjagaWarna(); val nampak = ArrayList<Float>()
+        for (n in 0 until 60) {
+            val kali = if (n < 10) 1f else if (n < 14) 4.8f else maxOf(1.15f, 4.8f - (n - 13) * 1.2f)
+            j.terima(gambar(kali, n), 168, 308, 3f, 1 / 30f, n in 10..55); nampak += kali * j.pengali[2]
+        }
+        assertTrue("kilatan ${nampak.max()}", nampak.max() < 1.3f && nampak.min() > 0.8f)
+        assertTrue("lompatan", nampak.zipWithNext { a, b -> abs(kotlin.math.ln(b / a)) }.max() < 0.12f)
+    }
 }

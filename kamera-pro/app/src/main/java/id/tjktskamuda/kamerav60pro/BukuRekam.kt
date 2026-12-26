@@ -83,6 +83,8 @@ object Prosesor {
     init { System.loadLibrary("fokus") }
     /** @param utas nomor utasnya, null = yang memanggil. Mengembalikan inti cepatnya (satu bit per inti), 0 bila semua inti setara. */
     external fun tempatkan(utas: IntArray?, diCepat: Boolean): Long
+    /** Pindahkan [utas] (null = yang memanggil) ke inti cepat yang tidak dibutuhkan pekerjaan tiap bingkai, untuk hitungan yang panjang. */
+    external fun sisihkan(utas: IntArray?)
     /** Inti yang sedang menjalankan pemanggilnya. */
     external fun kini(): Int
 }
