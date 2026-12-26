@@ -365,7 +365,7 @@ class LogikaTest {
         b.tulis("sesudah")
         assertEquals("Rekaman\n1.23 L0 hilang 2\n1.23 selesai", b.isi())
         b.mulai("Lagi")
-        repeat(800) { b.tulis("x") }
+        repeat(1300) { b.tulis("x") }
         assertTrue(b.isi().endsWith("(101 baris lagi tidak dimuat)"))
     }
 
