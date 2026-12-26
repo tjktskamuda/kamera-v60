@@ -46,13 +46,13 @@ class LogikaTest {
         assertTrue("separuh jalan dalam seperempat detik: ${z.pada(1.25)}", z.pada(1.25) > 1.42f)
         assertTrue("${l.max()}", l.max() in 5f..8f)   // iPhone: 6,9
         assertTrue(l.all { it >= -0.001f })
-        assertEquals(2f, z.pada(1.57), 0.002f)
-        assertTrue(!z.selesai(1.4) && z.selesai(1.58))
+        assertEquals(2f, z.pada(1.61), 0.002f)
+        assertTrue(!z.selesai(1.4) && z.selesai(1.62))
         // Berhentinya tetap pelan, dan perubahan laju di antara dua bingkai tidak terasa menyentak
         assertTrue("${l.filter { it > 0.01f }.takeLast(2)}", l.last { it > 0.01f } < 0.8f)
         assertTrue(l.zipWithNext { a, b -> kotlin.math.abs(b - a) }.max() < 2.2f)
         val jauh = GerakZoom(); jauh.tuju(1.0, 3.1f, false)
-        assertTrue("1x ke 3x", jauh.pada(1.3) > 1.75f && !jauh.selesai(1.6) && jauh.selesai(1.7))
+        assertTrue("1x ke 3x", jauh.pada(1.3) > 1.72f && !jauh.selesai(1.6) && jauh.selesai(1.73))
     }
 
     /** Dari kecepatan apa pun ke tujuan mana pun: tidak pernah kebablasan lalu kembali. */

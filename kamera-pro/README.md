@@ -15,7 +15,7 @@ ID 2 (kamera gabungan) sengaja tidak dipakai karena tidak mengirim gambar ke apl
 
 ## Pergantian lensa
 
-Zoom lewat tombol langsung menyahut, secepat iPhone di tengah, lalu berhenti pelan: 2× dalam 0,56 detik, 1× ke 3× dalam 0,66 detik (`GerakZoom` di `Logika.kt`). Sampai 6.9 mulainya sepelan berhentinya, dan setengah jalan baru tercapai setelah 0,42 detik; sekarang 0,27. Waktu yang sudah habis untuk menunggu lensa dikurangkan dari sisa jalannya. Posisinya dihitung dari waktu bingkai dipotret, jadi langkahnya rata di video. Zoom kamera sendiri baru menyusul setelah gerakannya selesai.
+Zoom lewat tombol langsung menyahut, secepat iPhone di tengah, lalu berhenti pelan: 2× dalam 0,6 detik, 1× ke 3× dalam 0,7 detik (`GerakZoom` di `Logika.kt`). Sampai 6.9 mulainya sepelan berhentinya, dan setengah jalan ke 3× baru tercapai setelah 0,42 detik; sekarang 0,29. Waktu yang sudah habis untuk menunggu lensa dikurangkan dari sisa jalannya. Posisinya dihitung dari waktu bingkai dipotret, jadi langkahnya rata di video. Zoom kamera sendiri baru menyusul setelah gerakannya selesai.
 
 **Lensa siaga.** Membuka dan menutup kamera adalah bagian terlama dari pergantian lensa: di V60 0,6 sampai 1,1 detik, dan selama itu lensa yang sedang merekam kehilangan tujuh sampai delapan gambar per detik. Kamera yang terbuka tetapi diam hampir tidak membebani. Karena itu lensa yang baru ditinggalkan tidak ditutup, hanya dihentikan (`istirahatkan` di `Kamera.kt`), dan kembali kepadanya cukup dengan memintanya mengirim gambar lagi (`bangunkan`). Paling banyak satu lensa yang siaga; di mode foto ia ditutup setelah 20 detik. Di mode video lensa 3× (atau 1×) sudah dibuka sebelum merekam (`sediakan`), karena pembukaan pertamanya menahan perekam sampai 0,8 detik. Lensanya mulai dibangunkan sejak jari menyentuh tombol, lensa utama tampil begitu pajanannya siap (sekitar 60 ms sesudah gambar pertamanya), dan pengukuran warna serta letaknya cukup sekali karena letaknya sudah dikenal. Bila lensa siaga tidak menyahut dua kali berturut-turut, cara biasa yang dipakai.
 
@@ -145,6 +145,8 @@ Kalau HP kewalahan, ukuran model dan jumlah titik bokeh diturunkan otomatis, dan
 **Model jarak** dijalankan di utas berprioritas biasa. Peta posisinya dipisah ke `assets/posisi.onnx` dan hanya dihitung sekali untuk tiap ukuran; hasilnya sama persis dan modelnya lebih cepat.
 
 **Peta yang tidak sobek.** Pada pola berulang seperti jeruji kipas, sebuah blok mudah tertukar dengan blok di sebelahnya. Karena itu `ikutKamera` di `fokus.cpp` lebih dulu mencari gerakan kamera dari seluruh gambar (geser, besar, putar), dan sebuah blok baru boleh bergerak sendiri bila buktinya kuat dan tetangganya sependapat. Bila HP diayun sekeras itu sampai gambarnya tidak bisa dicocokkan lagi, efeknya mengendur sebentar sampai ada peta baru (`nilaiGerakan`).
+
+**Selama zoom.** Zoom tiap bingkai diketahui pasti, jadi bingkai sebelumnya dibesarkan sebanyak itu sebelum gerakannya dicari (`samakanBesar`). Tanpa ini, bila separuh bingkainya terlewat saat lensa berganti, isi yang berubah 23% tidak lagi dikenali: petanya dibuang dan blurnya hilang sampai model selesai menghitung lagi. Sekarang perubahan 42% pun masih diikuti.
 
 **Tanpa gambar ganda.** Dulu daerah peralihan adalah campuran gambar tajam dan gambar yang sudah kabur, sehingga tepi benda terlihat berbayang. Sekarang kaburnya sendiri yang membesar sedikit demi sedikit (`GABUNG` di `Sinematik.kt`), dan warna benda yang tajam tidak ikut dihitung saat latar dikaburkan (`KASAR`).
 

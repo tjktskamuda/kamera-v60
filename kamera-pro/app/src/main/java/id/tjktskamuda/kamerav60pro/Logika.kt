@@ -136,7 +136,7 @@ class GerakZoom(awal: Float = 1f) {
         val d = ke - p
         val v = v0.coerceIn(-4.0, 4.0)
         val sejak = (t - diminta).coerceIn(0.0, 1.0)
-        val biasa = 0.40 + 0.16 * abs(d) / LN2
+        val biasa = 0.42 + 0.18 * abs(d) / LN2
         var l = when {
             segera -> 0.3
             // Lensa berikutnya baru ada lebih dari satu detik lagi: jalannya dipanjangkan, supaya tidak lama berhenti di tengah
