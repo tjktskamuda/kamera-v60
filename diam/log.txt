@@ -1,0 +1,1514 @@
+12-22 12:39:27.762   563  1519 I ActivityManager: Force stopping id.tjktskamuda.kamerav60pro appid=10209 user=0: from pid 2443
+12-22 12:39:27.802   563  1519 I AppsFilter: interaction: PackageSetting{2fc95cd com.android.microdroid.empty_payload/10188} -> PackageSetting{4be6e82 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-22 12:39:27.977   563  1020 V SplashScreenExceptionList: SplashScreen checking exception for package id.tjktskamuda.kamerav60pro (target sdk:35) -> false
+12-22 12:39:27.978   563  1020 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-22 12:39:27.997   563   832 I AppsFilter: interaction: PackageSetting{2fc95cd com.android.microdroid.empty_payload/10188} -> PackageSetting{64d2c02 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-22 12:39:28.043   563   598 I ActivityManager: Start proc 2453:id.tjktskamuda.kamerav60pro/u0a209 for next-top-activity {id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-22 12:39:28.052   563  1519 D CoreBackPreview: Window{5003480 u0 Splash Screen id.tjktskamuda.kamerav60pro}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@cc649e5, mPriority=0, mIsAnimationCallback=false}
+12-22 12:39:28.233  2453  2453 I da.kamerav60pro: Using CollectorTypeCMC GC.
+12-22 12:39:28.233  2453  2453 W da.kamerav60pro: Unexpected CPU variant for x86: x86_64.
+12-22 12:39:28.233  2453  2453 W da.kamerav60pro: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-22 12:39:28.236  2453  2453 E da.kamerav60pro: Not starting debugger since process cannot load the jdwp agent.
+12-22 12:39:28.281   563   585 V WindowManager:         {WCT{RemoteToken{ecd2816 Task{97e7edd #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} m=OPEN f=NONE leash=Surface(name=Task=9)/@0x5ac719f sb=Rect(0, 0 - 1080, 2392) eb=Rect(0, 0 - 1080, 2392) d=0 taskParent=-1},
+12-22 12:39:28.315  2453  2453 D nativeloader: Configuring clns-7 for other apk /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/id.tjktskamuda.kamerav60pro
+12-22 12:39:28.505   563  2042 D CoreBackPreview: Window{435de42 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f6bf390, mPriority=0, mIsAnimationCallback=false}
+12-22 12:39:28.799   563   900 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10209, mPackageName='id.tjktskamuda.kamerav60pro, mAppProcessToken='null'}
+12-22 12:39:28.976   563   563 I AppsFilter: interaction: PackageSetting{2fc95cd com.android.microdroid.empty_payload/10188} -> PackageSetting{64d2c02 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-22 12:39:28.990   563   874 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-22 12:39:29.034   563   874 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-22 12:39:29.581   563   585 I ActivityTaskManager: Displayed id.tjktskamuda.kamerav60pro/.MainActivity for user 0: +1s681ms
+12-22 12:39:29.923   563  2042 D CoreBackPreview: Window{5003480 u0 Splash Screen id.tjktskamuda.kamerav60pro EXITING}: Setting back callback null
+12-22 12:39:29.924   563  2042 W InputManager-JNI: Input channel object '5003480 Splash Screen id.tjktskamuda.kamerav60pro (client)' was disposed without first being removed with the input manager!
+12-22 12:39:30.457   489   538 I CameraService: CameraService::connect call (PID 2453 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-22 12:39:30.509  2453  2556 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=id.tjktskamuda.kamerav60pro
+12-22 12:39:30.534   563   689 I ImeTracker: id.tjktskamuda.kamerav60pro:679cf265: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-22 12:39:30.534   489   538 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:39:30.548   563   689 I ImeTracker: id.tjktskamuda.kamerav60pro:679cf265: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-22 12:39:30.619  1418  1418 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=id.tjktskamuda.kamerav60pro, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-22 12:39:30.641   563  1020 W PackageConfigPersister: App-specific configuration not found for packageName: id.tjktskamuda.kamerav60pro and userId: 0
+12-22 12:39:30.762   563   890 D ShortcutService: adding package: id.tjktskamuda.kamerav60pro userId0
+12-22 12:39:30.762   563   890 D ShortcutService: handlePackageAdded: id.tjktskamuda.kamerav60pro user=0
+12-22 12:39:30.763   563   890 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-22 12:39:30.763   563   890 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-22 12:39:30.763   563   890 D ShortcutService: changing package: id.tjktskamuda.kamerav60pro userId0
+12-22 12:39:30.763   563   890 D ShortcutService: handlePackageChanged: id.tjktskamuda.kamerav60pro user=0
+12-22 12:39:30.763   563   890 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-22 12:39:30.764   563   890 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-22 12:39:30.844  1537  1548 W ogle.android.as: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:39:30.883  1089  1089 D CarrierSvcBindHelper: onPackageAdded: id.tjktskamuda.kamerav60pro
+12-22 12:39:30.988  1089  1300 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-22 12:39:31.855  1089  1089 D CarrierSvcBindHelper: onHandleForceStop: [id.tjktskamuda.kamerav60pro]
+12-22 12:39:31.937   938   938 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: id.tjktskamuda.kamerav60pro, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-22 12:39:32.713  1089  1089 D CarrierSvcBindHelper: onPackageModified: id.tjktskamuda.kamerav60pro
+12-22 12:39:33.428  1089  1300 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-22 12:39:35.049  1537  1537 I AiAiEcho: AppFetcherImplV2 updateApps package:[id.tjktskamuda.kamerav60pro], userId:[0], reason:[package is added.].
+12-22 12:39:35.310  1537  1537 I AiAiEcho: AppFetcherImpl onPackageChanged id.tjktskamuda.kamerav60pro.
+12-22 12:39:35.320  1537  2277 I AiAiEcho: AppIndexer Package:[id.tjktskamuda.kamerav60pro] UserProfile:[0] Enabled:[true].
+12-22 12:39:35.322  1537  2277 I AiAiEcho: AppFetcherImplV2 updateApps package:[id.tjktskamuda.kamerav60pro], userId:[0], reason:[package is updated.].
+12-22 12:39:38.867  2236  2267 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-22 12:39:41.190  2801  2801 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8707; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:39:47.289  2972  2972 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8711; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:39:47.680  2453  2460 I da.kamerav60pro: Background concurrent mark compact GC freed 2156KB AllocSpace bytes, 27(540KB) LOS objects, 49% free, 2746KB/5492KB, paused 105us,1.079ms total 698.111ms
+12-22 12:39:49.934  2453  2561 W da.kamerav60pro: Long monitor contention with owner kamera (2487) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1549) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 573ms
+12-22 12:39:49.938   489  2678 I CameraService: CameraService::connect call (PID 2453 "id.tjktskamuda.kamerav60pro", camera ID 1) and Camera API version 2
+12-22 12:39:50.004   489  2678 I Camera2ClientBase: Camera 1: Opened. Client: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:39:50.763  1335  1345 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:39:51.319   927   934 W ndroid.systemui: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 2 weak references
+12-22 12:39:51.836  2236  2267 D PackageUpdatedTask: Package updated: mOp=ADD packages=[id.tjktskamuda.kamerav60pro]
+12-22 12:39:52.087  2236  2267 D SessionCommitReceiver: Removing PromiseIcon for package: id.tjktskamuda.kamerav60pro, install reason: 0, alreadyAddedPromiseIcon: false
+12-22 12:39:52.160  2236  2267 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[id.tjktskamuda.kamerav60pro]
+12-22 12:39:52.831  2453  2453 W KameraPro: Lensa 1 diam
+12-22 12:39:52.831  2453  2453 W KameraPro: Zoom mulus gagal, foto: Kamera tidak mengirim gambar
+12-22 12:39:52.995   489  2678 I CameraService: CameraService::connect call (PID 2453 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-22 12:39:52.996   489  2678 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:39:53.064  1383  1406 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:39:53.369  2236  2242 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:39:54.181  1207  2943 I FontLog : Package id.tjktskamuda.kamerav60pro has no metadata [CONTEXT service_id=132 ]
+12-22 12:39:54.309  1335  3133 I Blockstore: [DataStoreImpl] Clearing Blockstore Data for package id.tjktskamuda.kamerav60pro [CONTEXT service_id=258 ]
+12-22 12:39:56.797  2453  2453 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@id.tjktskamuda.kamerav60pro>
+12-22 12:40:01.037  1335  1345 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:40:01.375  3370  3370 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@871c; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:40:11.357  3495  3495 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8726; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:40:19.998  3599  3599 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8734; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:40:29.008  3652  3652 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8738; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:40:29.685  1100  1108 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:40:31.060  2453  2475 W da.kamerav60pro: Long monitor contention with owner kamera (2487) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1549) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 527ms
+12-22 12:40:31.067   489  2634 I CameraService: CameraService::connect call (PID 2453 "id.tjktskamuda.kamerav60pro", camera ID 1) and Camera API version 2
+12-22 12:40:31.068   489  2634 I Camera2ClientBase: Camera 1: Opened. Client: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:40:34.431  2453  2460 I da.kamerav60pro: Background concurrent mark compact GC freed 2172KB AllocSpace bytes, 8(464KB) LOS objects, 49% free, 2550KB/5100KB, paused 166us,36.819ms total 98.797ms
+12-22 12:40:34.437   489  2639 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 0 completed. Client was: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:40:34.437   489  2639 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 1 completed. Client was: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:40:34.438   489  2639 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 0 completed. Client was: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:40:36.773  1335  1345 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:40:49.106  3959  3959 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8741; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:40:52.107   499  2483 D MediaRecorderService: OMX service is not available
+12-22 12:40:52.208   499  2613 D MPEG4Writer: PreAllocation enabled
+12-22 12:40:53.842   499  2508 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-22 12:40:53.842   499  2508 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-22 12:40:53.842   499  2508 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-22 12:40:53.842   499  2508 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: 18136320 bps and the estimated moov size 3192 bytes
+12-22 12:40:53.845   499  2508 I MPEG4Writer: Start time offset: 100000 us
+12-22 12:40:54.025   499  2508 I MPEG4Writer: Start time offset: 100000 us
+12-22 12:40:55.162   499  4064 I MPEG4Writer: setStartTimestampUs: 819824
+12-22 12:40:55.188   499  4064 I MPEG4Writer: Earliest track starting time: 819824
+12-22 12:40:55.779   499  4062 I MPEG4Writer: setStartTimestampUs: 376489
+12-22 12:40:55.779   499  4062 I MPEG4Writer: Earliest track starting time: 376489
+12-22 12:40:58.009   499  3142 D MPEG4Writer: reset()
+12-22 12:40:58.010   499  3142 D MPEG4Writer: Video track stopping. Stop source
+12-22 12:40:58.010   499  3142 D MPEG4Writer: Video track source stopping
+12-22 12:40:58.010   499  4064 I MPEG4Writer: Received total/0-length (49/0) buffers and encoded 48 frames. - Audio
+12-22 12:40:58.011   499  4064 I MPEG4Writer: Audio track drift time: 0 us
+12-22 12:40:59.030   499  4062 I MPEG4Writer: Received total/0-length (6/0) buffers and encoded 5 frames. - Video
+12-22 12:40:59.560   499  3142 D MPEG4Writer: Video track source stopped
+12-22 12:40:59.560   499  3142 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-22 12:40:59.560   499  3142 D MPEG4Writer: Audio track stopping. Stop source
+12-22 12:40:59.560   499  3142 D MPEG4Writer: Audio track source stopping
+12-22 12:40:59.572   499  3142 D MPEG4Writer: Audio track source stopped
+12-22 12:40:59.572   499  3142 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-22 12:40:59.572   499  3142 D MPEG4Writer: Duration from tracks range is [620321, 1467334] us
+12-22 12:40:59.572   499  4060 D MPEG4Writer: 0 chunks are written in the last batch
+12-22 12:40:59.578   499  3142 D MPEG4Writer: WriterThread stopped. Status:0
+12-22 12:40:59.580   499  3142 I MPEG4Writer: Adjust the moov start time from 376489 us -> 376489 us
+12-22 12:40:59.580   499  3142 I MPEG4Writer: MOOV atom was written to the file
+12-22 12:40:59.580   499  3142 D MPEG4Writer: release()
+12-22 12:40:59.580   499  3142 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:41019 mOffset:1526 mMdatEndOffset:38535 diff:2484
+12-22 12:40:59.595   499  3142 D MPEG4Writer: final fsync() takes 14 ms, file size 38535
+12-22 12:40:59.656   499  3142 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-22 12:40:59.656   499  3142 D MPEG4Writer: Top 5 write durations(microseconds): #1:12 #2:13 #3:19 #4:24 #5:1966
+12-22 12:40:59.656   499  3142 D MPEG4Writer: reset()
+12-22 12:40:59.656   499  3142 D MPEG4Writer: Video track stopping. Stop source
+12-22 12:40:59.656   499  3142 E MPEG4Writer: Stop() called but track is not started or stopped
+12-22 12:40:59.656   499  3142 D MPEG4Writer: Audio track stopping. Stop source
+12-22 12:40:59.656   499  3142 E MPEG4Writer: Stop() called but track is not started or stopped
+12-22 12:41:04.249  4133  4133 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8753; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:41:06.150   489   540 I CameraService: CameraService::connect call (PID 2453 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-22 12:41:06.152   489   540 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:41:13.976  4243  4243 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8758; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:41:17.968  4275  4275 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8763; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:41:19.961  2453  2460 I da.kamerav60pro: Background concurrent mark compact GC freed 2542KB AllocSpace bytes, 27(540KB) LOS objects, 49% free, 2946KB/5892KB, paused 185us,501us total 387.298ms
+12-22 12:41:20.001   489   539 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 1 completed. Client was: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:41:22.944   563  1563 I ActivityManager: Force stopping id.tjktskamuda.kamerav60pro appid=10209 user=0: from pid 4323
+12-22 12:41:22.946   563  1563 I ActivityManager: Killing 2453:id.tjktskamuda.kamerav60pro/u0a209 (adj 0): stop id.tjktskamuda.kamerav60pro due to from pid 4323
+12-22 12:41:22.951   563  1563 W ActivityTaskManager: Force removing ActivityRecord{97dc387 u0 id.tjktskamuda.kamerav60pro/.MainActivity t9 f}}: app died, no saved state
+12-22 12:41:22.979   563  1563 I AppsFilter: interaction: PackageSetting{2fc95cd com.android.microdroid.empty_payload/10188} -> PackageSetting{719b6c6 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-22 12:41:23.023   563   874 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped true
+12-22 12:41:23.033   489   539 I CameraService: Camera 0: Access for "id.tjktskamuda.kamerav60pro" has been restricted, isUidTrusted 0, isUidActive 1 isUidVisible 0, isCameraPrivacyEnabled 0
+12-22 12:41:23.034  1089  1089 D CarrierSvcBindHelper: onHandleForceStop: [id.tjktskamuda.kamerav60pro]
+12-22 12:41:23.038   927   993 V WindowManagerShell: Transition requested (#13): android.os.BinderProxy@344beaf TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} numActivities=0 lastActiveTime=46082 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@b8b2bc} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 13 }
+12-22 12:41:23.043   563  1523 V ActivityManager: Got obituary of 2453:id.tjktskamuda.kamerav60pro
+12-22 12:41:23.045   563  2222 I ImeTracker: id.tjktskamuda.kamerav60pro:13cd210b: onRequestHide at ORIGIN_SERVER reason HIDE_REMOVE_CLIENT fromUser false
+12-22 12:41:23.045   563  2222 I ImeTracker: id.tjktskamuda.kamerav60pro:13cd210b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-22 12:41:23.080   563  1555 I WindowManager: WIN DEATH: Window{435de42 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-22 12:41:23.081   563  1555 W InputManager-JNI: Input channel object '435de42 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity (client)' was disposed without first being removed with the input manager!
+12-22 12:41:23.112   563   589 W ActivityTaskManager: Unable to send transaction to client proc id.tjktskamuda.kamerav60pro: no app thread
+12-22 12:41:23.224   563  2160 E AppOps  : Operation not started: uid=10209 pkg=id.tjktskamuda.kamerav60pro(null) op=CAMERA
+12-22 12:41:23.864   563  2053 V SplashScreenExceptionList: SplashScreen checking exception for package id.tjktskamuda.kamerav60pro (target sdk:35) -> false
+12-22 12:41:24.088   563  2053 I ActivityTaskManager: Add Task{97e7edd #9 type=standard A=10209:id.tjktskamuda.kamerav60pro} to hidden list because adding Task{203b2f1 #10 type=standard A=10209:id.tjktskamuda.kamerav60pro}
+12-22 12:41:24.097   563  2053 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-22 12:41:24.179   563   598 I ActivityManager: Start proc 4338:id.tjktskamuda.kamerav60pro/u0a209 for next-top-activity {id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-22 12:41:24.456   489   539 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 0 completed. Client was: id.tjktskamuda.kamerav60pro (PID 2453, UID 10209)
+12-22 12:41:24.622   563   588 I AppsFilter: interaction: PackageSetting{2fc95cd com.android.microdroid.empty_payload/10188} -> PackageSetting{d86ccc id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-22 12:41:24.628  4338  4338 I da.kamerav60pro: Using CollectorTypeCMC GC.
+12-22 12:41:24.628  4338  4338 W da.kamerav60pro: Unexpected CPU variant for x86: x86_64.
+12-22 12:41:24.628  4338  4338 W da.kamerav60pro: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-22 12:41:24.629  4338  4338 E da.kamerav60pro: Not starting debugger since process cannot load the jdwp agent.
+12-22 12:41:24.673   563   874 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-22 12:41:24.717   563  1527 D CoreBackPreview: Window{f9c3be7 u0 Splash Screen id.tjktskamuda.kamerav60pro}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d279e3d, mPriority=0, mIsAnimationCallback=false}
+12-22 12:41:24.748   563   589 W ActivityTaskManager: Unable to send transaction to client proc id.tjktskamuda.kamerav60pro: no app thread
+12-22 12:41:24.890  4338  4338 D nativeloader: Configuring clns-7 for other apk /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/id.tjktskamuda.kamerav60pro
+12-22 12:41:25.056   563  1527 D CoreBackPreview: Window{75f4d5 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@378e98d, mPriority=0, mIsAnimationCallback=false}
+12-22 12:41:25.065   563   589 W ActivityTaskManager: Unable to send transaction to client proc id.tjktskamuda.kamerav60pro: no app thread
+12-22 12:41:25.621  2236  2236 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=10, baseIntent=Intent { flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity }
+12-22 12:41:25.893   563   585 V WindowManager: Sent Transition (#13) createdAt=12-22 12:41:22.951 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} numActivities=0 lastActiveTime=46082 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{ecd2816 Task{97e7edd #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 13 }
+12-22 12:41:25.898   563   585 V WindowManager:         {WCT{RemoteToken{7e3986e Task{203b2f1 #10 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=10)/@0xa3dd470 sb=Rect(0, 0 - 1080, 2392) eb=Rect(0, 0 - 1080, 2392) d=0 taskParent=-1},
+12-22 12:41:25.898   563   585 V WindowManager:         {WCT{RemoteToken{ecd2816 Task{97e7edd #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} m=CLOSE f=NONE leash=Surface(name=Task=9)/@0x5ac719f sb=Rect(0, 0 - 1080, 2392) eb=Rect(0, 0 - 1080, 2392) d=0 taskParent=-1},
+12-22 12:41:26.010   563  1527 W WindowManager: Exception thrown during dispatchAppVisibility Window{435de42 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity EXITING}
+12-22 12:41:26.229   563  2210 D CoreBackPreview: Window{f9c3be7 u0 Splash Screen id.tjktskamuda.kamerav60pro EXITING}: Setting back callback null
+12-22 12:41:26.230   563  2210 W InputManager-JNI: Input channel object 'f9c3be7 Splash Screen id.tjktskamuda.kamerav60pro (client)' was disposed without first being removed with the input manager!
+12-22 12:41:26.326   563   585 I ActivityTaskManager: Displayed id.tjktskamuda.kamerav60pro/.MainActivity for user 0: +3s47ms
+12-22 12:41:26.699   563   689 I ImeTracker: id.tjktskamuda.kamerav60pro:eb89fa2b: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-22 12:41:26.699   563   689 I ImeTracker: id.tjktskamuda.kamerav60pro:eb89fa2b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-22 12:41:26.702  1418  1418 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=id.tjktskamuda.kamerav60pro, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-22 12:41:26.704   563  1527 W PackageConfigPersister: App-specific configuration not found for packageName: id.tjktskamuda.kamerav60pro and userId: 0
+12-22 12:41:26.709   489   489 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-22 12:41:26.729   489   489 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 4338, UID 10209)
+12-22 12:41:31.951  4338  4544 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=id.tjktskamuda.kamerav60pro
+12-22 12:41:36.790  4571  4571 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@876f; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:41:37.287  1100  1108 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:41:39.714   927   934 W ndroid.systemui: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 2 weak references
+12-22 12:41:42.275  4338  4338 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@id.tjktskamuda.kamerav60pro>
+12-22 12:41:42.286  4605  4605 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@877b; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-22 12:41:43.603  4338  4347 I da.kamerav60pro: Background concurrent mark compact GC freed 1854KB AllocSpace bytes, 2(40KB) LOS objects, 49% free, 2177KB/4354KB, paused 179us,16.103ms total 284.442ms
+12-22 12:41:44.396  4338  4485 W da.kamerav60pro: Long monitor contention with owner kamera (4392) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1549) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 442ms
+12-22 12:41:44.404   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:44.405  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:44.405  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.lupakan(Kamera.kt:211)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.access$lupakan(Kamera.kt:51)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$buka$1.onClosed(Kamera.kt:189)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.impl.CameraDeviceImpl$ClientStateCallback$1.run(CameraDeviceImpl.java:309)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:44.405  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:44.405  4338  4392 W KameraPro: 	... 14 more
+12-22 12:41:44.440  1383  1406 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:41:44.927   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:44.927  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:44.927  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:44.927  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:44.927  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:45.438   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:45.439  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:45.439  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:45.439  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:45.439  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:45.955   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:45.956  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:45.956  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:45.956  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:45.956  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:46.470   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:46.471  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:46.471  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:46.471  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:46.471  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:46.995   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:46.995  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:46.995  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:46.995  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:46.995  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:47.504   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:47.505  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:47.505  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:47.505  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:47.505  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:48.025   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:48.025  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:48.025  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:48.025  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:48.025  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:48.545   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:48.547  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:48.547  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:48.547  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:48.547  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:49.053   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:49.054  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:49.054  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:49.054  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:49.054  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:49.582   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:49.583  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:49.583  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:49.583  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:49.583  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:50.101   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:50.105  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:50.105  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:50.105  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:50.105  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:50.579  4338  4347 I da.kamerav60pro: Background concurrent mark compact GC freed 1450KB AllocSpace bytes, 27(540KB) LOS objects, 49% free, 2438KB/4876KB, paused 196us,19.275ms total 262.322ms
+12-22 12:41:50.613   489   539 I Camera2ClientBase: ~Camera2ClientBase: Client object's dtor for Camera Id 0 completed. Client was: id.tjktskamuda.kamerav60pro (PID 4338, UID 10209)
+12-22 12:41:50.815   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:50.818  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:50.818  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:50.818  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:50.818  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:51.375   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:51.379  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:51.379  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:51.379  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:51.379  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:51.927   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:51.932  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:51.932  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:51.932  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:51.932  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:52.495   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:52.499  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:52.499  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:52.499  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:52.499  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:53.023   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:53.025  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:53.025  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:53.025  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:53.025  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:53.576   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:53.583  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:53.583  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:53.583  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:53.583  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:54.139   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:54.145  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:54.145  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:54.145  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:54.145  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:54.684   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:54.686  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:54.686  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:54.686  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:54.686  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:54.844   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:54.848  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:54.848  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:54.848  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:54.848  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:55.298   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:55.299  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:55.299  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:55.299  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:55.299  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:55.431   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:55.437  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:55.437  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:55.437  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:55.437  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:55.807   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:55.809  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:55.809  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:55.809  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:55.809  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:55.963   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:55.984  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:55.984  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:55.984  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:55.984  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:56.325   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:56.326  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:56.326  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:56.326  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:56.326  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:56.548   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:56.559  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:56.559  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:56.559  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:56.559  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:56.851   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:56.852  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:56.852  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:56.852  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:56.852  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:57.074   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:57.078  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:57.078  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:57.078  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:57.078  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:57.411   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:57.417  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:57.417  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:57.417  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:57.417  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:57.608   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:57.613  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:57.613  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:57.613  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:57.613  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:57.945   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:57.960  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:57.960  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:57.960  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:57.960  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:58.135   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:58.150  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:58.150  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:58.150  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:58.150  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:58.494   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:58.494  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:58.494  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:58.494  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:58.494  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:58.693   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:58.696  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:58.696  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:58.696  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:58.696  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:59.028   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:59.029  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:59.029  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:59.029  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:59.029  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:59.211   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:59.212  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:59.212  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:59.212  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:59.212  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:59.554   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:59.557  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:59.557  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:59.557  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:59.557  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:59.724   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:41:59.724  4338  4392 W KameraPro: Membuka 4
+12-22 12:41:59.724  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:41:59.724  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:41:59.724  4338  4392 W KameraPro: 	... 13 more
+12-22 12:41:59.959  1383  1406 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:42:00.096   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:00.097  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:00.097  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:00.097  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:00.097  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:00.210  1100  1108 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~mjfuSzyU10CIWNZdTUUWkA==/id.tjktskamuda.kamerav60pro-abv1RF3GqR1ZTkLy8rO3Kg==/base.apk' with 1 weak references
+12-22 12:42:00.240   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:00.241  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:00.241  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:00.241  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:00.241  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:00.641   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:00.654  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:00.654  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:00.654  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:00.654  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:00.760   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:00.766  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:00.766  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:00.766  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:00.766  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:01.209   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:01.212  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:01.212  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:01.212  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:01.212  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:01.293   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:01.296  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:01.296  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:01.296  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:01.296  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:01.743   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:01.744  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:01.744  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:01.744  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:01.744  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:01.878   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:01.878  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:01.878  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:01.878  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:01.878  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:02.277   489   540 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:02.278  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:02.278  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:02.278  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:02.278  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:02.382   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:02.383  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:02.383  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:02.383  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:02.383  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:02.846   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:02.850  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:02.850  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:02.850  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:02.850  4338  4392 W KameraPro: 	... 13 more
+12-22 12:42:02.971   489   539 I CameraService: CameraService::connect call (PID 4338 "id.tjktskamuda.kamerav60pro", camera ID 4) and Camera API version 2
+12-22 12:42:02.977  4338  4392 W KameraPro: Membuka 4
+12-22 12:42:02.977  4338  4392 W KameraPro: android.hardware.camera2.CameraAccessException: CAMERA_DISCONNECTED (2): validateConnectLocked:1713: No camera device with ID "4" available
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:75)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1028)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1328)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraForUid(CameraManager.java:1350)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1222)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.buka(Kamera.kt:168)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.proses(Kamera.kt:159)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.atur$lambda$4(Kamera.kt:96)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera.$r8$lambda$34VwRkgVqiq-TMDddn5frNCleTg(Unknown Source:0)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at id.tjktskamuda.kamerav60pro.Kamera$$ExternalSyntheticLambda6.run(D8$$SyntheticClass:0)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Looper.loop(Looper.java:317)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-22 12:42:02.977  4338  4392 W KameraPro: Caused by: android.os.ServiceSpecificException: validateConnectLocked:1713: No camera device with ID "4" available (code 4)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3256)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Parcel.createException(Parcel.java:3226)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3209)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.os.Parcel.readException(Parcel.java:3151)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.ICameraService$Stub$Proxy.connectDevice(ICameraService.java:1054)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	at android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1006)
+12-22 12:42:02.977  4338  4392 W KameraPro: 	... 13 more

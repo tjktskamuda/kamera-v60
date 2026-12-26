@@ -1,0 +1,30 @@
+FATAL EXCEPTION: gambar
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: Process: id.tjktskamuda.kamerav60pro, PID: 3603
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: java.lang.IllegalArgumentException: Cannot coerce value to an empty range: maximum -0.007634433 is less than minimum 0.007634433.
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at kotlin.ranges.RangesKt___RangesKt.coerceIn(_Ranges.kt:1442)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.sumber$satu$215(MesinGambar.kt:1731)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.sumber(MesinGambar.kt:1736)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.antrekan(MesinGambar.kt:1582)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.lukis(MesinGambar.kt:1206)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.bingkai(MesinGambar.kt:1018)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.gambarPenuh(MesinGambar.kt:675)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.buatMasukan$lambda$72(MesinGambar.kt:654)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.$r8$lambda$HRZPsqq7ye5pVaj0WcCirGa2yFc(Unknown Source:0)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar$$ExternalSyntheticLambda77.invoke(D8$$SyntheticClass:0)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.Pompa.satu(Tangkapan.kt:64)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.Pompa.$r8$lambda$gzxHFMq933ve2hJrU_UZ-Yp1Bmc(Unknown Source:0)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.Pompa$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-25 10:49:46.239  3603  3631 E AndroidRuntime: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-25 10:49:46.239   576  1110 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.WALLET
+12-25 10:49:46.258   576   658 W ActivityTaskManager:   Force finishing activity id.tjktskamuda.kamerav60pro/.MainActivity
+12-25 10:49:46.259   576  4863 I DropBoxManagerService: add tag=data_app_crash isTagEnabled=true flags=0x2
+12-25 10:49:46.266   979  1072 V WindowManagerShell: Transition requested (#28): android.os.BinderProxy@1642b2c TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = null, displayChange = null, flags = 16, debugId = 28 }
+12-25 10:49:46.268   576  1110 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.devicelockcontroller, role: android.app.role.SYSTEM_FINANCED_DEVICE_CONTROLLER
+12-25 10:49:46.268  1408  1408 W JobService: onNetworkChanged() not implemented in androidx.work.impl.background.systemjob.SystemJobService. Must override in a subclass.
+12-25 10:49:46.275  3343  3343 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=8, baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity }
+12-25 10:49:46.275   506   552 D Camera2ClientBase: Camera 1: start to disconnect
+12-25 10:49:46.276   506   552 D Camera2ClientBase: Camera 1: serialization
