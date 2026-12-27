@@ -270,62 +270,77 @@ class LogikaTest {
         for (i in 0 until 168 * 308) peta.put(2 * i, 20); isi(0.7f, 0.7f, 90); k.ukur(petak, peta, 168, 308, 0.5f, 0.5f); assertEquals("tidak ada objek", -1f, k.objek, 0f); assertEquals(0.7f, k.latar, 0.03f)
     }
 
-    /** Kamera tiruan: fokus terus-menerus yang tidak pernah mencari sendiri, bisa dikunci, dan menemukan objeknya hanya bila disuruh. */
-    private class FokusTiruan(val mauKunci: Boolean = true, val bisaTajam: Boolean = true, var tajam: Float = 0.75f) {
+    /**
+     * Kamera tiruan. Fokus "terus" mengejar bendanya, kecuali selagi [tersesat] ke latar; cara sekali jalan diam sampai disuruh mencari.
+     * Jarak dalam dioptri.
+     */
+    private class FokusTiruan(val bisaDiam: Boolean = true, val batas: Float = 9f, val cariSelesai: Boolean = true) {
         val catatan = ArrayList<String>(); val perintah = ArrayList<Pair<Long, PengaturFokus.Perintah>>()
         val p = PengaturFokus { catatan += it }
-        var t = 1000L; var af = 2; var objek = 1; var tenang = true; var asing = 0f; var goyang = false; var latar = 0.45f; private var nomor = 0L; private var nanti = ArrayDeque<Pair<Long, Int>>()
+        var t = 1000L; var af = 2; var objek = 1; var tenang = true; var asing = 0f; var goyang = false; var benda = 1.6f; var lensa = 1.6f; var tersesat = false
+        private var terus = true; private var mulai = -1L; private var nomor = 0L; private val nilai = ArrayList<Pair<Long, Float>>()
+        fun tajam() = (0.76f - 1.1f * kotlin.math.abs(benda - lensa)).coerceAtLeast(0.44f)
+        fun ketuk() { terus = false; mulai = t; p.diketuk(t) }
         fun jalan(ms: Int) { val akhir = t + ms; while (t < akhir) {
-            t += 33; while (nanti.isNotEmpty() && nanti.first().first <= t) { af = nanti.removeFirst().second; if (af == 4 && perintah.last().second == PengaturFokus.Perintah.CARI) tajam = if (bisaTajam) 0.74f else tajam }
-            val kini = if (af == 3) 0.45f else if (goyang && nomor % 3 != 0L) 0.42f else tajam
-            val r = p.lapor(t, af, objek, kini, latar, ++nomor, tenang, asing)
+            t += 33; nomor++
+            if (terus) { af = 2; lensa = if (tersesat) 1.3f else minOf(batas, benda) }
+            else if (mulai >= 0) { val u = t - mulai; if (u > 100) { af = 3; lensa = minOf(batas, benda) }; if (u > 1000 && cariSelesai) { af = 4; mulai = -1 } }
+            nilai += t to tajam()
+            val r = p.lapor(t, af, objek, if (goyang && nomor % 3 != 0L) 0.42f else tajam(), 0.45f, nomor, tenang, asing)
             if (r != PengaturFokus.Perintah.TIDAK) { perintah += t to r; when (r) {
-                PengaturFokus.Perintah.KUNCI -> if (mauKunci) nanti += (t + 100) to 4
-                PengaturFokus.Perintah.CARI -> { nanti += (t + 100) to 3; nanti += (t + 700) to 4 }
-                else -> { nanti += (t + 100) to 0; nanti += (t + 200) to 2 }
+                PengaturFokus.Perintah.TAHAN -> { terus = false; af = 0; if (!bisaDiam) lensa = 1.2f }
+                PengaturFokus.Perintah.CARI -> { terus = false; mulai = t }
+                else -> { terus = true; mulai = -1 }
             } }
         } }
+        /** Berapa lama (ms) bendanya kabur sejak [sejak]. */
+        fun kabur(sejak: Long) = nilai.count { it.first >= sejak && it.second < 0.6f } * 33
         val jenis get() = perintah.map { it.second }
     }
+    private val TAHAN = PengaturFokus.Perintah.TAHAN; private val CARI = PengaturFokus.Perintah.CARI; private val TERUS = PengaturFokus.Perintah.TERUS
 
-    @Test fun fokusDikunciSelamaObjeknyaTajam() {
+    @Test fun lensaDitahanSelamaBendanyaTajam() {
         val k = FokusTiruan(); k.jalan(20_000)
-        assertEquals("dikunci sekali, lalu dibiarkan", listOf(PengaturFokus.Perintah.KUNCI), k.jenis); assertTrue(k.p.menahan); assertTrue("segera", k.perintah[0].first in 1900..2600)
-        k.goyang = true; k.jalan(10_000); assertEquals("tangan bergetar bukan alasan melepas", 1, k.perintah.size)
-        k.goyang = false; k.objek = 0; k.jalan(800); k.objek = 1; k.jalan(3000); assertEquals("hilang sekejap", 1, k.perintah.size)
-        k.objek = 2; k.jalan(700); assertEquals("objek lain", PengaturFokus.Perintah.LEPAS, k.jenis.last()); assertFalse(k.p.menahan)
-        k.jalan(3000); assertEquals(PengaturFokus.Perintah.KUNCI, k.jenis.last())
-        k.asing = 0.7f; k.jalan(66); assertEquals("HP diarahkan ke tempat lain", PengaturFokus.Perintah.LEPAS, k.jenis.last())
+        assertEquals("ditahan sekali, lalu dibiarkan", listOf(TAHAN), k.jenis); assertTrue("segera", k.perintah[0].first in 1700..2500)
+        k.tersesat = true; k.goyang = true; k.jalan(10_000); assertEquals("fokus otomatisnya tidak lagi bisa tersesat, dan tangan bergetar bukan alasan melepas", 1, k.perintah.size); assertEquals(0, k.kabur(0))
+        k.tersesat = false; k.goyang = false; k.objek = 0; k.jalan(800); k.objek = 1; k.jalan(3000); assertEquals("hilang sekejap", 1, k.perintah.size)
+        k.objek = 2; k.jalan(700); assertEquals("objek lain", TERUS, k.jenis.last()); k.jalan(3000); assertEquals(TAHAN, k.jenis.last())
+        k.asing = 0.7f; k.jalan(66); assertEquals("HP diarahkan ke tempat lain", TERUS, k.jenis.last()); assertFalse(k.p.sekaliJalan)
     }
 
-    @Test fun fokusDilepasSaatObjeknyaMulaiKabur() {
-        val k = FokusTiruan(); k.jalan(5000); k.tajam = 0.57f; val saat = k.t; k.jalan(2500)
-        assertEquals(PengaturFokus.Perintah.LEPAS, k.jenis.last()); assertTrue("${k.perintah.last().first - saat}", k.perintah.last().first - saat in 700..2000)
-        // Turun sedikit karena cahayanya berubah: tetap terkunci
-        val q = FokusTiruan(); q.jalan(5000); q.tajam = 0.64f; q.jalan(20_000); assertEquals(1, q.perintah.size)
+    /** Bendanya didekati pelan-pelan: lensanya menyusul dalam sekejap, tanpa disuruh mencari. */
+    @Test fun lensaMenyusulBendanya() {
+        val k = FokusTiruan(); k.jalan(5000); val saat = k.t; k.benda = 1.85f; k.jalan(6000)
+        assertEquals(listOf(TAHAN, TERUS, TAHAN), k.jenis); assertTrue("kabur ${k.kabur(saat)} ms", k.kabur(saat) < 900)
+        // Bergeser sedikit: masih di dalam ruang tajamnya
+        val q = FokusTiruan(); q.jalan(5000); q.benda = 1.65f; q.jalan(20_000); assertEquals(1, q.perintah.size)
+        // Maju mundur terus: serahkan ke fokus otomatis
+        val g = FokusTiruan(); g.jalan(3000); for (i in 0 until 12) { g.benda = if (i % 2 == 0) 2.1f else 1.6f; g.jalan(1500) }
+        assertTrue("${g.jenis}", g.jenis.count { it == TAHAN } <= 7); val lepas = g.perintah.zipWithNext().maxOf { (a, b) -> if (a.second == TERUS) b.first - a.first else 0 }; assertTrue("jeda $lepas", lepas > 6000 || g.jenis.last() == TERUS)
     }
 
     /** Detik 104 sampai 124 di video 7.6: kameranya merasa sudah tajam, padahal yang tajam lemari di belakang objeknya. */
-    @Test fun fokusYangMelesetDicariDiObjeknya() {
-        val k = FokusTiruan(tajam = 0.45f); k.jalan(2500)
-        assertEquals(listOf(PengaturFokus.Perintah.CARI), k.jenis); assertTrue(k.p.sekaliJalan)
-        k.jalan(20_000); assertEquals("ketemu, lalu ditahan", 1, k.perintah.size); assertTrue(k.p.menahan)
-        k.objek = 5; k.jalan(700); assertEquals("kembali ke fokus otomatis", PengaturFokus.Perintah.TERUS, k.jenis.last()); assertFalse(k.p.sekaliJalan)
-        // Latarnya jelas lebih tajam daripada objeknya
-        val q = FokusTiruan(tajam = 0.55f); q.jalan(3000); assertTrue("0,55 saja belum tentu meleset", q.perintah.isEmpty()); q.latar = 0.75f; q.jalan(2500); assertEquals(listOf(PengaturFokus.Perintah.CARI), q.jenis)
+    @Test fun fokusYangMelesetDicariDiBendanya() {
+        val k = FokusTiruan(); k.tersesat = true; val mulai = k.t; k.jalan(1500); assertEquals(listOf(CARI), k.jenis); assertTrue("kabur ${k.kabur(mulai)} ms", k.kabur(mulai) < 1400)
+        k.tersesat = false; k.jalan(4000); assertEquals("ketemu, dihaluskan, lalu ditahan", listOf(CARI, TERUS, TAHAN), k.jenis)
+        k.jalan(20_000); assertEquals(3, k.perintah.size)
+        // Diketuk: langsung mencari di ketukan, sesudahnya mengikuti bendanya
+        val q = FokusTiruan(); q.jalan(3000); q.ketuk(); assertTrue(q.p.sekaliJalan); q.objek = 0; q.jalan(300); q.objek = 7; q.benda = 2.2f; q.jalan(4000); assertEquals(listOf(TAHAN, TERUS, TAHAN), q.jenis)
+        val o = FokusTiruan(); o.ketuk(); o.objek = 0; o.jalan(6000); assertEquals("yang diketuk orang: fokus otomatis", listOf(TERUS), o.jenis)
     }
 
     @Test fun fokusYangTidakBisaTajamDibiarkan() {
-        val k = FokusTiruan(bisaTajam = false, tajam = 0.45f); k.jalan(9000)
-        assertEquals("dua kali, lalu menyerah", listOf(PengaturFokus.Perintah.CARI, PengaturFokus.Perintah.CARI, PengaturFokus.Perintah.TERUS), k.jenis)
-        k.jalan(52_000); assertTrue("makin jarang: ${k.jenis}", k.jenis.count { it == PengaturFokus.Perintah.CARI } <= 6)
-        val z = FokusTiruan(tajam = 0.45f); z.tenang = false; z.jalan(9000); assertTrue("selama zoom tidak diapa-apakan", z.perintah.isEmpty())
+        val k = FokusTiruan(batas = 1.5f); k.benda = 2.5f; k.jalan(60_000)
+        val n = k.jenis.count { it == CARI }; assertTrue("makin jarang: $n", n in 2..10); assertFalse("tidak pernah ditahan dalam keadaan kabur", TAHAN in k.jenis)
+        val z = FokusTiruan(); z.tersesat = true; z.tenang = false; z.jalan(9000); assertTrue("selama zoom tidak diapa-apakan", z.perintah.isEmpty())
+        val o = FokusTiruan(); o.objek = 0; o.jalan(20_000); assertTrue("tanpa benda dibiarkan", o.perintah.isEmpty())
+        val m = FokusTiruan(cariSelesai = false); m.tersesat = true; m.jalan(60_000); assertEquals("pencarian yang tidak pernah selesai tidak diulang terus", 2, m.jenis.count { it == CARI }); assertFalse(m.p.sekaliJalan)
     }
 
-    @Test fun kameraYangTidakMauDikunciDibiarkan() {
-        val k = FokusTiruan(mauKunci = false); k.jalan(60_000)
-        assertEquals(listOf(PengaturFokus.Perintah.KUNCI, PengaturFokus.Perintah.LEPAS, PengaturFokus.Perintah.KUNCI, PengaturFokus.Perintah.LEPAS), k.jenis); assertFalse(k.p.menahan)
-        val n = FokusTiruan(); n.objek = 0; n.jalan(20_000); assertTrue("tanpa objek tidak dikunci", n.perintah.isEmpty())
+    /** Bila lensanya ternyata tetap bergerak saat diminta diam, cara itu ditinggalkan. */
+    @Test fun lensaYangTidakMauDiamDibiarkan() {
+        val k = FokusTiruan(bisaDiam = false); k.jalan(60_000)
+        assertEquals(3, k.jenis.count { it == TAHAN }); assertFalse(k.p.sekaliJalan); val saat = k.t; k.jalan(20_000); assertEquals(0, k.kabur(saat))
     }
 
     @Test fun petaKedalamanLebihJarangSaatTenang() {

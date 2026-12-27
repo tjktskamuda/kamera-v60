@@ -122,7 +122,8 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     /** Ikuti cahaya sedikit demi sedikit, supaya terangnya tidak terlihat melompat. */
     private fun ikutiEv(k: Konfig) {
         val kini = SystemClock.elapsedRealtime()
-        if (kini < evNanti || kunci || !mesin.pajananSiap) return
+        // Selama terangnya diukur dari titik yang diketuk, pajanannya tidak lagi menunjukkan gelapnya tempat itu
+        if (kini < evNanti || kunci || titik != null || !mesin.pajananSiap) return
         val lalu = evKirim[k.lensa.id] ?: return
         val beda = evTuju(k) - lalu
         if (kotlin.math.abs(beda) < 0.25f && !(evTuju(k) == 0f && lalu != 0f)) return
@@ -241,14 +242,33 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         }
     }
 
-    fun fokusKe(x: Float, y: Float, kunciPajanan: Boolean) = h.post {
+    /**
+     * [hanyaFokus]: terangnya tidak ikut dihitung dari titik itu, dan sesudahnya fokusnya mengikuti bendanya. Dipakai Sinematik; di video 7.8
+     * ketukan pada kotak yang gelap membuat seluruh gambar mendadak seperempat lebih terang, lalu mendadak kembali lima detik kemudian.
+     */
+    fun fokusKe(x: Float, y: Float, kunciPajanan: Boolean, hanyaFokus: Boolean = false) = h.post {
         val l = aktif?.lensa ?: return@post
         val s = sesi ?: return@post
         val sisi = (minOf(l.sensor.width(), l.sensor.height()) * 0.16f).roundToInt()
         val kiri = (x * l.sensor.width() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.width() - sisi)
         val atas = (y * l.sensor.height() - sisi / 2f).roundToInt().coerceIn(0, l.sensor.height() - sisi)
+        val daerah = MeteringRectangle(kiri, atas, sisi, sisi, MeteringRectangle.METERING_WEIGHT_MAX - 1)
+        val k = aktif
+        if (hanyaFokus && !kunciPajanan && k?.video != null && setelan.fokus == null) {
+            titik = null
+            kunci = false
+            if (l.bisaFokus && l.titikFokus > 0) {
+                sesiFokus = s
+                fokusSinema.diketuk(SystemClock.elapsedRealtime())
+                bidikKirim[l.id] = daerah
+                ulangi()
+                menungguFokus = true
+                mulaiCari(k)
+            } else dengar.fokusSelesai(true)
+            return@post
+        }
         mesin.berhentiSamakan()
-        titik = MeteringRectangle(kiri, atas, sisi, sisi, MeteringRectangle.METERING_WEIGHT_MAX - 1)
+        titik = daerah
         kunci = false
         ulangi()
         if (l.bisaFokus && l.titikFokus > 0 && setelan.fokus == null) {
@@ -1133,7 +1153,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
      */
     private fun daerahTetap(k: Konfig): MeteringRectangle? {
         val lalu = bidikKirim[k.lensa.id]
-        if (lalu != null && diatur(k) && fokusSinema.menahan) return lalu
+        if (lalu != null && diatur(k) && fokusSinema.sekaliJalan) return lalu
         val baru = daerahObjek(k) ?: return null
         return if (lalu != null && !jauh(baru, lalu)) lalu else baru
     }
@@ -1142,56 +1162,47 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private fun diatur(k: Konfig) = k === aktif && sesi === sesiFokus
     /** Sesi yang sedang diatur [fokusSinema]; lensa lain mulai dari awal. */
     private var sesiFokus: CameraCaptureSession? = null
-    /** Lensa yang fokusnya masih terkunci di kameranya, juga selagi ia menunggu di belakang. */
-    private val terkunci = HashSet<String>()
     private var zoomLalu = 0f
     private var zoomSejak = 0L
     private var tajamCatat = 0L
 
-    /** Kunci, lepas, atau cari fokus menurut [PengaturFokus]. */
+    /** Tahan, cari, atau jalankan lagi fokusnya menurut [PengaturFokus]. */
     private fun aturFokus(k: Konfig, af: Int, kini: Long) {
-        val lensa = k.lensa.id
         if (sesi !== sesiFokus) {
-            sesiFokus = sesi
             val sekali = fokusSinema.sekaliJalan
+            sesiFokus = sesi
             fokusSinema.ulang()
-            if (terkunci.remove(lensa)) picuFokus(k, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL) else if (sekali) ulangi()
+            if (sekali) ulangi()
             return
         }
         val z = mesin.tampilKini
         if (kotlin.math.abs(z / zoomLalu - 1f) > 0.01f) { zoomLalu = z; zoomSejak = kini }
         val p = mesin.pengenalSinema?.takeIf { k.lensa.bisaFokus && k.lensa.titikFokus > 0 }
-        if (p == null) { if (fokusSinema.menahan) lepaskanFokus(k); return }
+        if (p == null) { if (fokusSinema.sekaliJalan) { fokusSinema.ulang(); ulangi() }; return }
         val o = p.keadaan
         val t = p.tajam
         when (fokusSinema.lapor(kini, af, o.objek, t.objek, t.latar, t.nomor, kini - zoomSejak > 600, o.asing)) {
             PengaturFokus.Perintah.TIDAK -> {}
-            PengaturFokus.Perintah.KUNCI -> { terkunci += lensa; picuFokus(k, CaptureRequest.CONTROL_AF_TRIGGER_START) }
-            PengaturFokus.Perintah.LEPAS -> { terkunci -= lensa; picuFokus(k, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL) }
-            PengaturFokus.Perintah.CARI -> { terkunci -= lensa; bidikKirim.remove(lensa); ulangi(); picuFokus(k, CaptureRequest.CONTROL_AF_TRIGGER_START) }
-            PengaturFokus.Perintah.TERUS -> ulangi()
+            PengaturFokus.Perintah.TAHAN -> ulangi()
+            PengaturFokus.Perintah.CARI -> { bidikKirim.remove(k.lensa.id); ulangi(); mulaiCari(k) }
+            PengaturFokus.Perintah.TERUS -> { bidikKirim.remove(k.lensa.id); ulangi() }
         }
         if (kini - tajamCatat > 4000) { tajamCatat = kini; mesin.buku.tulis(fokusSinema.ringkas(kini)) }
     }
 
-    /** Kembali ke fokus otomatis biasa, misalnya karena modenya diganti. */
-    private fun lepaskanFokus(k: Konfig) {
-        val sekali = fokusSinema.sekaliJalan
-        fokusSinema.ulang()
-        if (terkunci.remove(k.lensa.id)) picuFokus(k, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
-        if (sekali) ulangi()
-    }
-
-    private fun picuFokus(k: Konfig, perintah: Int) {
+    private fun mulaiCari(k: Konfig) {
         val s = sesi ?: return
         coba {
             val b = pembangun(acuan(k)) ?: return@coba
-            b.set(CaptureRequest.CONTROL_AF_TRIGGER, perintah)
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             s.capture(b.build(), pantau, h)
         }
     }
 
     private var fokusLalu = ""
+    private var dioptriLalu = 0f
+    private var dioptriCatat = 0L
+    private var dioptriLensa = ""
     private var fokusCatat = 0L
 
     /** Perbarui petunjuk fokusnya bila objeknya sudah berpindah, dan catat apa yang dilakukan lensanya. */
@@ -1212,10 +1223,17 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
             mesin.buku.tulis("fokus L$lensa $keadaan, ${"%.2f".format(java.util.Locale.ROOT, hasil.get(CaptureResult.LENS_FOCUS_DISTANCE) ?: 0f)} dpt" +
                 (bidikKirim[lensa]?.let { ", bidik ${(it.x + it.width / 2) * 100 / k.lensa.sensor.width()} ${(it.y + it.height / 2) * 100 / k.lensa.sensor.height()}" } ?: ""))
         }
-        // Pengguna memilih titiknya sendiri, atau mengatur jaraknya; itu menggantikan kunci yang ada
-        if (titik != null || setelan.fokus != null) { if (fokusSinema.menahan) fokusSinema.ulang(); terkunci -= lensa; return }
+        // Lensa yang berpindah sendiri hanya terlihat di sini: keadaan yang dilaporkan kameranya bisa tetap "terkunci"
+        hasil.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { d ->
+            if (kotlin.math.abs(d - dioptriLalu) > 0.08f && kini - dioptriCatat > 100) {
+                if (dioptriLensa == lensa) mesin.buku.tulis("lensa L$lensa bergeser ${"%.2f > %.2f".format(java.util.Locale.ROOT, dioptriLalu, d)} dpt, keadaan $af cara ${hasil.get(CaptureResult.CONTROL_AF_MODE)}")
+                dioptriLalu = d; dioptriCatat = kini; dioptriLensa = lensa
+            }
+        }
+        // Pengguna memilih titiknya sendiri, atau mengatur jaraknya; itu menggantikan yang diatur otomatis
+        if (titik != null || setelan.fokus != null) { if (fokusSinema.sekaliJalan) fokusSinema.ulang(); return }
         aturFokus(k, af, kini)
-        if (kini < bidikNanti || fokusSinema.menahan) return
+        if (kini < bidikNanti || fokusSinema.sekaliJalan) return
         bidikNanti = kini + 250
         val baru = daerahObjek(k)
         val lalu = bidikKirim[lensa]

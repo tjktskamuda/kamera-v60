@@ -690,7 +690,7 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
         val (sx, sy) = titikSensor(asli?.first ?: x, asli?.second ?: y, l.sudutSensor, l.depan, aliran,
             if (asli != null) aliran else batas[2].toFloat() / batas[3], l.sensor.height().toFloat() / l.sensor.width())
         if (evGeser) { evGeser = false; setelan = setelan.copy(ev = 0); terapkan() }
-        kamera.fokusKe(sx, sy, kunci)
+        kamera.fokusKe(sx, sy, kunci, hanyaFokus = sinema)
         ui.removeCallbacks(lepasOtomatis)
         if (!kunci) ui.postDelayed(lepasOtomatis, 5000)
         if (sinema) {
