@@ -181,22 +181,26 @@ def uji_sisa():
     print(f"lensa berganti saat ada sisa goyangan {langkah[49, 0]:+.4f}: gambar bergeser {ganti:.0f} titik (biasanya paling besar {biasa:.0f})")
     assert abs(langkah[49, 0]) > .005 and ganti < biasa * 1.2 + 3, "gambar melompat saat lensa berganti"
 
-def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, hilang=(), milik=1, tunda=0, rinci=False, tangan="pegang"):
+def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, hilang=(), milik=1, tunda=0, rinci=False, tangan="pegang", jejak=None, lihat=10, latar=None, sendiri=None, fokus=True):
     """
     Sinematik di 3x pada benda sejauh 70 cm: HP tidak hanya berputar tetapi juga bergeser. Giroskop tidak membacanya, jadi geserannya diukur
     dari gambar. Pada 7.4 geseran itu boleh lebih besar daripada tepi yang tersisa di 3x, sehingga tepi gambarnya tertarik menjadi garis.
     [laju] = cm/detik, bergantian ke kiri dan ke kanan. [pinjam] = zoom keluar sudah dimulai dan meminjam tepinya, lihat MENDAHULUI.
     [hilang] = nomor bingkai yang tidak dikirim kamera. Gantinya gambar bingkai sesudahnya ([milik] = 1) atau sebelumnya (0). [tunda] = gambar
-    kecilnya baru diukur sekian bingkai kemudian, seperti saat merekam Sinematik.
+    kecilnya baru diukur sekian bingkai kemudian, seperti saat merekam Sinematik. [jejak] = putaran dan geseran HP-nya sendiri. [lihat] = berapa
+    bingkai rekamannya melihat ke depan. [latar] = di belakang bendanya ada latar yang geserannya sekian kali lebih kecil; [sendiri] = gerak
+    bendanya sendiri (tangen), [fokus] = peta fokusnya ikut diberikan. Hasil rincinya lalu juga memuat letak latarnya.
     """
     acak = np.random.default_rng(4)
     besar = np.kron(acak.integers(40, 216, (260, 420)), np.ones((4, 4))).astype(np.float32)
     for _ in range(3): besar = (besar + np.roll(besar, 1, 0) + np.roll(besar, 1, 1) + np.roll(besar, -1, 0) + np.roll(besar, -1, 1)) / 5
     titik = SX * .98 / z / 60 # tangen tiap titik gambar kecil
-    t = np.arange(0, 14, .001); arah = Slerp(t, gerakan(tangan, t))
+    t = np.arange(0, 14, .001); arah = Slerp(t, jejak[0] if jejak else gerakan(tangan, t))
     getar = lambda a: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(.8, 5, 14))
     gerak = np.where((t > 2) & (t < 5), 1, 0) - np.where((t > 7) & (t < 10), 1, 0)
     geser = np.stack([np.cumsum(np.convolve(gerak, np.ones(300) / 300, "same")) * .001 * laju / 70 + getar(.1) / 70, getar(.1) / 70], 1)
+    if jejak: geser = jejak[1]
+    benda = geser if sendiri is None else geser + sendiri
     g = np.arange(0, 13.9, 1 / 400); w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81])
     a, keluar, i = C.c_void_p(lib.stabil_buat()), np.zeros(88, np.float32), 0
     ay = SY / 1.15 / z; ax = ay * 9 / 16; luas = np.array([SY * 9 / 16 / z, SY / z]) if cara == 1 else np.array([SX, SX]) / z
@@ -204,16 +208,25 @@ def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, h
     fx, fy = np.meshgrid((np.arange(120) + .5) / 60 - 1, 1 - (np.arange(160) + .5) / 80); fx, fy = fx * SX * .98 / z, fy * SY * .98 / z
     bingkai, pusat, polos, tepi, saatnya, antre = np.arange(.5, 11.5, 1 / 30), [], [], [], {}, []
     acuan = arah(0.)
-    def dunia(s, x, y): # letak pada bidang bendanya (tangen) yang terlihat di titik (x, y) gambar
-        d = (acuan.inv() * arah(s)).as_matrix() @ np.stack([x, y, -np.ones_like(x)]).reshape(3, -1); k = int(s * 1000)
-        return -d[0] / d[2] + geser[k, 0], -d[1] / d[2] + geser[k, 1]
+    def dunia(s, x, y, belakang=False): # letak pada bidang bendanya, atau latarnya (tangen), yang terlihat di titik (x, y) gambar
+        d = (acuan.inv() * arah(s)).as_matrix() @ np.stack([x, y, -np.ones_like(x)]).reshape(3, -1); p = geser[int(s * 1000)] * latar if belakang else benda[int(s * 1000)]
+        return -d[0] / d[2] + p[0], -d[1] / d[2] + p[1]
+    def lihatlah(s, belakang): # gambar kecilnya
+        u, v = dunia(s, fx, fy, belakang); u, v = u / titik + (1140 if belakang else 840), 520 - v / titik
+        x0, y0 = u.astype(int), v.astype(int); p, q = u - x0, v - y0
+        return ((besar[y0, x0] * (1 - p) + besar[y0, x0 + 1] * p) * (1 - q) + (besar[y0 + 1, x0] * (1 - p) + besar[y0 + 1, x0 + 1] * p) * q).reshape(160, 120)
+    def bendanya(s, x, y): u, v = dunia(s, x, y); return ((u / (SX / z * .55)) ** 2 + (v / (SY / z * .7)) ** 2 < 1).reshape(x.shape)
+    px, py = np.meshgrid((np.arange(168) + .5) / 84 - 1, 1 - (np.arange(308) + .5) / 154)
+    def ukur(n, b): # gambar kecilnya sampai, bersama peta fokusnya: bendanya tajam, latarnya kabur
+        if latar is None or not fokus: lib.stabil_ukur(a, C.c_int64(n), P(b), *lebar); return
+        peta = np.zeros((308, 168, 2), np.uint8); peta[..., 0] = np.where(bendanya(bingkai[n], px * luas[0], py * luas[1]), 128, 30)
+        lib.stabil_ukur_fokus(a, C.c_int64(n), P(b), *lebar, P(peta), 168, 308)
     for n, s in enumerate(bingkai):
         while tg[i] < s + .05:
             ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
-        u, v = dunia(s, fx, fy); u, v = u / titik + 840, 520 - v / titik
-        x0, y0 = u.astype(int), v.astype(int); p, q = u - x0, v - y0
-        b = (besar[y0, x0] * (1 - p) + besar[y0, x0 + 1] * p) * (1 - q) + (besar[y0 + 1, x0] * (1 - p) + besar[y0 + 1, x0 + 1] * p) * q
-        b = np.repeat(np.clip(b.reshape(160, 120) + acak.normal(0, 2, (160, 120)), 0, 255)[..., None], 4, 2).astype(np.uint8).copy()
+        b = lihatlah(s, False)
+        if latar is not None: b = np.where(bendanya(s, fx, fy), 90 + (b - 128) * .4, lihatlah(s, True)) # bendanya gelap dan polanya lemah
+        b = np.repeat(np.clip(b + acak.normal(0, 2, (160, 120)), 0, 255)[..., None], 4, 2).astype(np.uint8).copy()
         f = P(np.array([*luas, *luas, -SX / z, -1, ay], np.float32)); lebar = C.c_float(SX * .98 / z), C.c_float(SY * .98 / z)
         saatnya[n] = s, s
         if n in hilang: continue # diganti begitu bingkai berikutnya datang
@@ -225,23 +238,62 @@ def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, h
         lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, .0001])), f, 4, None if tunda else P(b), *lebar)
         if tunda:
             antre.append((n, b))
-            while antre and antre[0][0] <= n - tunda: q = antre.pop(0); lib.stabil_ukur(a, C.c_int64(q[0]), P(q[1]), *lebar)
-        for m in range(len(pusat) + (0 if jalur else 10), n - 9 if jalur else n + 1):
+            while antre and antre[0][0] <= n - tunda: ukur(*antre.pop(0))
+        for m in range(len(pusat) + (0 if jalur else 10), n - lihat + 1 if jalur else n + 1):
             if not jalur and m < 10: continue
             saat = bingkai[m]
             if pinjam: ay = SY / 1.15 / z / (.93 if 3.5 < saat < 4.5 or 8 < saat < 9.5 else 1); ax = ay * 9 / 16
-            assert lib.stabil_hitung(a, jalur, C.c_int64(m), cara, C.c_float(0), C.c_float((10 / 30 + .02) * jalur), C.c_float(ax), C.c_float(ay), P(keluar))
+            assert lib.stabil_hitung(a, jalur, C.c_int64(m), cara, C.c_float(0), C.c_float((lihat / 30 + .02) * jalur), C.c_float(ax), C.c_float(ay), P(keluar))
             k = keluar[:81].reshape(9, 3, 3)[4]
             e = [abs(k @ np.array([x * ax, y * ay, -1.])) / luas_ for x in (-1, 0, 1) for y in (-1, 0, 1) for luas_ in [np.array([*luas, 1])]]
             tepi.append(max(max(q[0], q[1]) / q[2] for q in e))
-            q = k @ np.array([0, 0, -1.]); pusat.append(np.ravel(dunia(saatnya[m][int(keluar[87])], np.array(-q[0] / q[2]), np.array(-q[1] / q[2])))); polos.append(np.ravel(dunia(saat, np.array(0.), np.array(0.))))
+            q = k @ np.array([0, 0, -1.]); q = saatnya[m][int(keluar[87])], np.array(-q[0] / q[2]), np.array(-q[1] / q[2])
+            pusat.append(np.ravel(dunia(*q)) if latar is None else np.ravel([dunia(*q), dunia(*q, True)])); polos.append(np.ravel(dunia(saat, np.array(0.), np.array(0.))))
     sentak = lambda j: np.sqrt((np.diff(np.array(j)[20:], 2, axis=0) ** 2).sum(-1).mean()) * 540 / ax
     if rinci: return np.array(pusat) * 540 / ax, tepi
     lewat = max(0, max(tepi) - 1) * luas[0] / ax * 540
     print(f"{nama:22}: sentakan {sentak(polos):5.2f} -> {sentak(pusat):4.2f} piksel, tepi terpakai {max(tepi):.3f} (garis sampai {lewat:.0f} piksel, {sum(np.array(tepi) > 1.002)} dari {len(tepi)} bingkai)")
     return max(tepi), sentak(pusat) / sentak(polos), batas
 
-def uji_pengganti_dekat(batas=(2, 5)):
+def uji_mengitari():
+    """
+    Mengitari benda dekat di 3x, seperti di video 7.6: HP digeser terus dan diputar balik supaya bendanya tetap di tengah. Di sana geserannya
+    hanya dilawan menurut yang sudah lewat, sehingga selama HP bergeser seluruh ruangnya habis dan getarannya lolos (simulasi ini: 4,2 piksel
+    pada 1,5-3 Hz dan 1,4 pada 3-6 Hz; videonya 2-12 dan 1-6).
+    """
+    from scipy.signal import butter, sosfiltfilt
+    titik = 540 / (SY / 1.15 / 3 * 9 / 16); t = np.arange(0, 14, .001) # piksel tiap tangen
+    def jalan(benih, cepat):
+        r = np.random.default_rng(benih); getar = lambda a, lo, hi: sum(a * np.sqrt(1 / 8) * np.sin(2 * np.pi * (f * t + r.random())) for f in r.uniform(lo, hi, 16)) / titik
+        k = {0: (20, 8, 2, .7), 1: (60, 30, 5, 1.2), 2: (150, 90, 16, 5)}[cepat]; tangan = lambda s: getar(k[0], .05, .35) + getar(k[1] * s, .4, 1.4) + getar(k[2] * s, 1.5, 3) + getar(k[3] * s, 3, 7)
+        x, y = tangan(1), tangan(.5); u, v = tangan(.6) - .8 * x, tangan(.4) - .8 * y; w = lambda a, s: Rot.from_rotvec(np.outer(a, s))
+        sendiri = np.stack([getar(30, .2, .9) + getar(12, .9, 2.2) + getar(3, 2.2, 5), getar(12, .2, .9) + getar(6, .9, 2.2) + getar(2, 2.2, 5)], 1)
+        return (w(-u, [0, 0, 1]) * TEGAK * w(v, [1, 0, 0]) * w(getar(.4, .2, 3) * titik * np.pi / 180, [0, 0, 1]), np.stack([x, y], 1)), sendiri
+    def nilai(p):
+        p = p[20:]; pita = lambda lo, hi: np.sqrt((sosfiltfilt(butter(3, (lo, hi), "band", fs=30, output="sos"), p, axis=0) ** 2).sum(1).mean())
+        return np.percentile(np.linalg.norm(np.diff(p, 2, axis=0), axis=1), 97), pita(1.5, 3), pita(3, 6)
+    def rata(cepat, orang=False, **lain):
+        h, tepi = [], 0
+        for benih in range(3):
+            jejak, sendiri = jalan(benih, cepat); p, e = uji_geser_dekat("", 0, jejak=jejak, tunda=1, rinci=True, sendiri=sendiri if orang else None, **lain)
+            h.append([nilai(p[:, i:i + 2]) for i in range(0, p.shape[1], 2)]); tepi = max(tepi, max(e))
+        assert tepi <= 1.002, "tepi gambar terlihat"
+        return np.mean(h, 0)
+    for cepat, lihat, batas in ((1, 10, (2.6, 3.2, 1.0)), (1, 16, (1.5, 2.1, .45)), (2, 10, (9, 9.5, 3)), (2, 16, (7.5, 8.8, 2.1))):
+        h = rata(cepat, lihat=lihat)[0]
+        print(f"mengitari benda dekat {('', 'pelan', 'cepat')[cepat]}, melihat {lihat} bingkai ke depan: perubahan laju {h[0]:.2f}, goyangan 1,5-3 Hz {h[1]:.2f}, 3-6 Hz {h[2]:.2f} piksel")
+        assert all(a < b for a, b in zip(h, batas)), "masih bergoyang"
+    hilang = [n for n in range(30, 310, 11)]
+    for cepat in (0, 1):
+        for h, n in ((hilang, "dan 26 gambar hilang"), ((), "")):
+            biasa, ikut = rata(cepat, latar=.35, lihat=16, hilang=h, fokus=False), rata(cepat, latar=.35, lihat=16, hilang=h)
+            print(f"benda dekat di depan latar jauh, HP {('diam', 'mengitarinya')[cepat]} {n}: perubahan laju bendanya {biasa[0][0]:.2f} -> {ikut[0][0]:.2f}, latarnya {biasa[1][0]:.2f} -> {ikut[1][0]:.2f} piksel")
+            assert ikut[0][0] < biasa[0][0] * .75, "benda yang difokuskan masih bergoyang"
+    biasa, ikut = rata(0, True, latar=.35, lihat=16, fokus=False), rata(0, True, latar=.35, lihat=16)
+    print(f"orang yang bergerak sendiri, HP diam: goyangan latarnya {biasa[1][1]:.2f} -> {ikut[1][1]:.2f}, {biasa[1][2]:.2f} -> {ikut[1][2]:.2f} piksel")
+    assert ikut[1][1] < biasa[1][1] * 1.5 + .3, "latarnya ikut bergoyang bersama orangnya"
+
+def uji_pengganti_dekat(batas=(.6, 1.5)):
     """
     Telefoto V60 sesekali tidak mengirim satu gambar. Selama HP digeser di depan benda dekat, gambar penggantinya harus berada di tempat
     yang sama dengan gambar yang seharusnya ada; di video 7.5 ia meleset 7 sampai 13 piksel (di sini 9 sampai
@@ -443,6 +495,7 @@ dekat = [uji_geser_dekat("HP diam, 3x", 0), uji_geser_dekat("HP digeser pelan, 3
 assert max(d[0] for d in dekat) <= 1.002, "tepi gambar terlihat"
 assert all(d[1] < d[2] for d in dekat), "masih goyang"
 uji_pengganti_dekat()
+uji_mengitari()
 uji_layar()
 uji_zoom()
 uji_zoom(lebar=True)

@@ -1132,7 +1132,8 @@ private fun genap(v: Float) = (v / 2).roundToInt() * 2
 /** @param rasio sisi pendek / sisi panjang aliran kamera, yang tersempit di antara semua lensa */
 fun susunStabil(cara: Stabil, v: PilihanVideo, rasio: Float, sinema: Boolean, hemat: Boolean = false): SusunanStabil {
     val besar = if (hemat && !sinema) 0.75f else 1f // GPU kewalahan: simpan bingkai sedikit lebih kecil
-    val tunda = if (v.fps > 30) 16 else if (v.lebar >= 3840) 8 else 10
+    // Sinematik menyimpan salinannya sendiri, jadi boleh melihat setengah detik ke depan. Yang lain menahan gambar kamera, dan jumlahnya terbatas.
+    val tunda = if (v.fps > 30 || sinema) 16 else if (v.lebar >= 3840) 8 else 10
     if (cara == Stabil.HORIZON && !sinema) {
         val sisi = v.tinggi / 9f * DIAGONAL_16_9 / LINGKARAN_HORIZON * besar
         val jari = rasio * LINGKARAN_HORIZON
@@ -1310,7 +1311,11 @@ class PilihanInti {
 
 /**
  * Jarak antara dua hitungan peta kedalaman (milidetik). [rata] = lama sekali hitung, [panas] = tingkat panas HP menurut Android, [tenang] =
- * sudah berapa lama zoom dan lensanya tidak berubah. Pekerjaan ini separuh dari seluruh beban prosesor aplikasi, dan di antara dua hitungan
- * petanya tetap mengikuti gerakan. Jadi selagi HP panas dan pemandangannya itu-itu saja, petanya cukup lebih jarang diperbarui.
+ * sudah berapa lama zoom dan lensanya tidak berubah, [asing] = bagian gambar yang belum pernah dilihat modelnya. Pekerjaan ini separuh dari
+ * seluruh beban prosesor aplikasi, dan selama ia berjalan telefoto V60 kehilangan gambar lima kali lebih sering: hampir satu untuk tiap
+ * hitungan (log 7.6). Di antara dua hitungan petanya tetap mengikuti gerakan, jadi selagi pemandangannya itu-itu saja ia cukup jarang.
  */
-fun jedaKedalaman(rata: Float, panas: Int, tenang: Long): Float = maxOf(150f, rata * 1.6f).let { if (panas >= 3 && tenang >= 2000) maxOf(it, 650f) else it }
+fun jedaKedalaman(rata: Float, panas: Int, tenang: Long, asing: Float): Float {
+    val biasa = maxOf(150f, rata * 1.6f)
+    return if (tenang < 2000) biasa else if (asing > 0.1f) (if (panas >= 3) maxOf(biasa, 650f) else biasa) else maxOf(biasa, if (panas >= 3) 800f else 600f)
+}

@@ -248,10 +248,11 @@ class LogikaTest {
         assertTrue(p.lapor(27_000, 10f, 2f)); for (s in 28..50) assertFalse(p.lapor(s * 1000L, 10f, 2f)); assertTrue(p.lapor(51_000, 10f, 2f))
     }
 
-    @Test fun petaKedalamanLebihJarangSaatPanas() {
-        assertEquals("HP dingin", 368f, jedaKedalaman(230f, 1, 9000), 0.1f); assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500), 0.1f)
-        assertEquals("panas dan tenang", 650f, jedaKedalaman(230f, 3, 5000), 0.1f); assertEquals("sudah lambat sendiri", 800f, jedaKedalaman(500f, 4, 5000), 0.1f)
-        assertEquals(150f, jedaKedalaman(0f, 0, 0), 0f)
+    @Test fun petaKedalamanLebihJarangSaatTenang() {
+        assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500, 0f), 0.1f); assertEquals("tenang", 600f, jedaKedalaman(230f, 1, 5000, 0f), 0.1f)
+        assertEquals("HP digeser ke tempat yang belum terlihat", 368f, jedaKedalaman(230f, 1, 5000, 0.2f), 0.1f)
+        assertEquals("panas dan tenang", 800f, jedaKedalaman(230f, 3, 5000, 0f), 0.1f); assertEquals("panas, tempat baru", 650f, jedaKedalaman(230f, 3, 5000, 0.2f), 0.1f)
+        assertEquals("sudah lambat sendiri", 960f, jedaKedalaman(600f, 4, 5000, 0f), 0.1f); assertEquals(150f, jedaKedalaman(0f, 0, 0, 1f), 0f)
     }
 
     @Test fun ultrawideTidakDimintaMemotong() {
@@ -732,6 +733,8 @@ class LogikaTest {
         assertTrue(h.keluarY / h.luasY * h.tinggi >= 1919f)
         // Sinematik tidak punya kunci horizon
         assertEquals(1, susunStabil(Stabil.HORIZON, VIDEO_SINEMATIK, 0.75f, true).cara)
+        // tetapi boleh melihat lebih jauh ke depan, karena yang disimpan salinannya sendiri
+        assertEquals(16, susunStabil(Stabil.STABIL, VIDEO_SINEMATIK, 0.75f, true).tunda); assertEquals(10, susunStabil(Stabil.STABIL, VIDEO_SINEMATIK, 0.75f, false).tunda)
     }
 
     @Test fun aliranLuasUntukPenstabil() {
