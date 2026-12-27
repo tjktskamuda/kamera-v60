@@ -210,7 +210,7 @@ def uji_sisa():
     print(f"lensa berganti saat ada sisa goyangan {langkah[49, 0]:+.4f}: gambar bergeser {ganti:.0f} titik (biasanya paling besar {biasa:.0f})")
     assert abs(langkah[49, 0]) > .005 and ganti < biasa * 1.2 + 3, "gambar melompat saat lensa berganti"
 
-def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, hilang=(), milik=1, tunda=0, rinci=False, tangan="pegang", jejak=None, lihat=10, latar=None, sendiri=None, fokus=True):
+def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, hilang=(), milik=1, tunda=0, rinci=False, tangan="pegang", jejak=None, lihat=10, latar=None, sendiri=None, fokus=True, pola=None):
     """
     Sinematik di 3x pada benda sejauh 70 cm: HP tidak hanya berputar tetapi juga bergeser. Giroskop tidak membacanya, jadi geserannya diukur
     dari gambar. Pada 7.4 geseran itu boleh lebih besar daripada tepi yang tersisa di 3x, sehingga tepi gambarnya tertarik menjadi garis.
@@ -218,11 +218,12 @@ def uji_geser_dekat(nama, laju, z=3., cara=1, batas=.3, pinjam=False, jalur=1, h
     [hilang] = nomor bingkai yang tidak dikirim kamera. Gantinya gambar bingkai sesudahnya ([milik] = 1) atau sebelumnya (0). [tunda] = gambar
     kecilnya baru diukur sekian bingkai kemudian, seperti saat merekam Sinematik. [jejak] = putaran dan geseran HP-nya sendiri. [lihat] = berapa
     bingkai rekamannya melihat ke depan. [latar] = di belakang bendanya ada latar yang geserannya sekian kali lebih kecil; [sendiri] = gerak
-    bendanya sendiri (tangen), [fokus] = peta fokusnya ikut diberikan. Hasil rincinya lalu juga memuat letak latarnya.
+    bendanya sendiri (tangen), [fokus] = peta fokusnya ikut diberikan. [pola] = isi gambarnya. Hasil rincinya lalu juga memuat letak latarnya.
     """
     acak = np.random.default_rng(4)
     besar = np.kron(acak.integers(40, 216, (260, 420)), np.ones((4, 4))).astype(np.float32)
     for _ in range(3): besar = (besar + np.roll(besar, 1, 0) + np.roll(besar, 1, 1) + np.roll(besar, -1, 0) + np.roll(besar, -1, 1)) / 5
+    if pola: besar = pola(*np.meshgrid(np.arange(1680.), np.arange(1040.))).astype(np.float32)
     titik = SX * .98 / z / 60 # tangen tiap titik gambar kecil
     t = np.arange(0, 14, .001); arah = Slerp(t, jejak[0] if jejak else gerakan(tangan, t))
     getar = lambda a: sum(a / 2.6 * np.sin(2 * np.pi * (f * t + acak.random())) for f in acak.uniform(.8, 5, 14))
@@ -322,6 +323,32 @@ def uji_mengitari():
     print(f"orang yang bergerak sendiri, HP diam: goyangan latarnya {biasa[1][1]:.2f} -> {ikut[1][1]:.2f}, {biasa[1][2]:.2f} -> {ikut[1][2]:.2f} piksel")
     assert ikut[1][1] < biasa[1][1] * 1.5 + .3, "latarnya ikut bergoyang bersama orangnya"
 
+def uji_menyambar():
+    """
+    Keluhan pada 8.0: "seperti ketarik". Di 3x HP digerakkan mendadak di depan benda dekat (video 1000250217: 35 sampai 60 piksel per bingkai,
+    lalu berbalik dalam dua bingkai). Pelacak geserannya hanya mencari di sekitar laju sebelumnya, jadi ia kehilangan jejak dan gambarnya
+    ditarik ke tempat yang salah (sampai 129 piksel); jalurnya sendiri ditahan dulu lalu ditarik. [bagi] = bagian gerakan yang berupa geseran.
+    Pencarian yang lebih luas juga tidak boleh salah kunci: ubin, kisi, dan garis cocok di beberapa tempat sekaligus.
+    """
+    gelombang = lambda x, s: np.tanh(4 * np.sin(2 * np.pi * x / s))
+    titik = 540 / (SY / 1.15 / 3 * 9 / 16); t = np.arange(0, 14, .001); w = lambda a, s: Rot.from_rotvec(np.outer(a, s))
+    laju = np.zeros((len(t), 2)) # piksel tiap bingkai: pelan, menyambar, berbalik, berhenti
+    for dari, sampai, x, y in ((1.5, 1.8, 45, 6), (1.8, 2.05, -50, -10), (3, 3.35, -38, 20), (4.2, 4.6, 36, -30), (4.6, 4.8, -8, 40), (6, 6.3, -55, 0), (6.9, 7.3, 42, 8), (8.2, 8.5, 30, -35), (8.5, 8.8, -40, 30), (9.6, 9.9, 50, 0)):
+        laju[(t >= dari) & (t < sampai)] = x, y
+    halus = np.hanning(100); halus /= halus.sum(); p = np.cumsum(np.stack([np.convolve(laju[:, i], halus, "same") for i in (0, 1)], 1), 0) * .03
+    r = np.random.default_rng(3); getar = lambda a, lo, hi: sum(a * np.sqrt(1 / 8) * np.sin(2 * np.pi * (f * t + r.random())) for f in r.uniform(lo, hi, 16))
+    p += np.stack([getar(9, .3, 1.5) + getar(3, 1.5, 6) for _ in (0, 1)], 1); p /= titik; parah = []
+    pola = {"ubin 6 titik": lambda x, y: 128 + 45 * gelombang(x, 6) * gelombang(y, 6), "ubin 14 titik": lambda x, y: 128 + 45 * gelombang(x, 14) * gelombang(y, 14),
+            "kisi 22 titik": lambda x, y: 110 + 40 * ((x % 22 < 3) | (y % 22 < 3)) + 10 * np.sin(x / 70) * np.sin(y / 90), "garis tegak": lambda x, y: 128 + 25 * gelombang(x, 200) + 25 * gelombang(x, 77)}
+    for bagi, latar, isi in [(b, l, None) for b in (0, .5, 1) for l in (None, .4)] + [(1.6, None, None)] + [(0, None, n) for n in pola] + [(.5, None, "kisi 22 titik")]:
+        u, v = (p * (1 - bagi)).T
+        j, tepi = uji_geser_dekat("", 0, jejak=(w(-u, [0, 0, 1]) * TEGAK * w(v, [1, 0, 0]), p * bagi), tunda=1, rinci=True, lihat=16, latar=latar, pola=pola.get(isi))
+        laju_ = np.diff(j[20:, :2], axis=0); cepat, sentak = [np.linalg.norm(np.diff(laju_, k, axis=0), axis=1) for k in (1, 2)]
+        print(f"menyambar benda dekat, {bagi * 100:3.0f}% geseran{', latar jauh' if latar else ', ' + isi if isi else '':15}: perubahan laju rata-rata {cepat.mean():.2f}, 97% {np.percentile(cepat, 97):.1f}, terbesar {cepat.max():.1f}; tarikan terbesar {sentak.max():.1f} piksel; tepi {max(tepi):.3f}")
+        parah.append((cepat.max(), sentak.max(), max(tepi)))
+    assert max(q[2] for q in parah) <= 1.002, "tepi gambar terlihat"
+    assert max(q[0] for q in parah) < 16 and max(q[1] for q in parah) < 5.5, "gambar masih tertarik"
+
 def uji_pengganti_dekat(batas=(.6, 1.5)):
     """
     Telefoto V60 sesekali tidak mengirim satu gambar. Selama HP digeser di depan benda dekat, gambar penggantinya harus berada di tempat
@@ -333,7 +360,8 @@ def uji_pengganti_dekat(batas=(.6, 1.5)):
         for milik in (1, 0):
             for tunda in (0, 2):
                 (penuh, _), (isi, tepi) = [uji_geser_dekat("", laju, hilang=h, milik=milik, tunda=tunda, rinci=True, tangan="tangan") for h in ((), hilang)]
-                beda = np.linalg.norm(penuh - isi, axis=1); d = beda[hilang]
+                h = np.array(hilang); geser = penuh - isi; beda = np.linalg.norm(geser, axis=1)
+                d = np.linalg.norm(geser[h] - (geser[h - 1] + geser[h + 1]) / 2, axis=1) # terhadap tetangganya: jalurnya sendiri boleh sedikit lain, asal halus
                 s0, s1 = [np.linalg.norm(np.diff(j, 2, axis=0), axis=1) for j in (penuh, isi)]
                 print(f"HP digeser {laju} cm/detik, {len(hilang)} gambar hilang, ganti dari yang {'baru' if milik else 'lama'}, diukur {tunda} bingkai kemudian: pengganti meleset rata-rata {d.mean():.2f}, paling jauh {d.max():.2f} piksel; "
                       f"semua bingkai {beda[20:].mean():.2f}, {beda[20:].max():.2f}; tepi {max(tepi):.3f}; sentakan {np.sqrt((s0[20:]**2).mean()):.2f} (lengkap) {np.sqrt((s1[20:]**2).mean()):.2f}, terbesar {s0[20:].max():.1f} {s1[20:].max():.1f}")
@@ -525,6 +553,7 @@ assert max(d[0] for d in dekat) <= 1.002, "tepi gambar terlihat"
 assert all(d[1] < d[2] for d in dekat), "masih goyang"
 uji_pengganti_dekat()
 uji_mengitari()
+uji_menyambar()
 uji_layar()
 uji_layar_menyahut()
 uji_zoom()
