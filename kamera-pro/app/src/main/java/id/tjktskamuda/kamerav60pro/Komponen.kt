@@ -375,6 +375,13 @@ class LapisanSentuh(ctx: Context, private val dengar: Pendengar) : View(ctx) {
         invalidate()
     }
 
+    /** Tandanya sekarang dilukis mesin gambar. */
+    fun gantiTanda() {
+        if (!adaFokus && lx < 0) return
+        fx = -1f; terang = null; lx = -1f; ly = -1f
+        invalidate()
+    }
+
     fun hapusFokus() { fx = -1f; terkunci = false; terang = null; invalidate() }
     fun hasilFokus(tepat: Boolean) { if (adaFokus) { warnaFokus = if (tepat) Warna.AMBER else Warna.REDUP; invalidate() } }
     fun terang(teks: String?) { terang = teks; invalidate() }

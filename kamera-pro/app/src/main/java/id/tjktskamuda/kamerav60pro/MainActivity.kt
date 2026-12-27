@@ -699,19 +699,25 @@ class MainActivity : Activity(), PendengarKamera, LapisanSentuh.Pendengar, Surfa
             val (fx, fy) = mesin.keLayar(f.x, f.y)
             val lagi = f.memilih && kotlin.math.hypot((x - fx) * batas[2], (y - fy) * batas[3]) < dp(40f)
             if (lagi) { pengenal.otomatis(); lepasFokus(); beriPesan("Fokus otomatis", 1200) }
-            else { mesin.keAnalisis(x, y).let { (u, v) -> pengenal.pilih(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }; sentuhan.terang("Mengikuti"); ui.removeCallbacks(ikutiFokus); ui.postDelayed(ikutiFokus, 350) }
+            else { mesin.keAnalisis(x, y).let { (u, v) -> pengenal.pilih(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }; sentuhan.terang("Mengikuti"); mesin.sisiTanda = 0f; ui.removeCallbacks(ikutiFokus); ui.postDelayed(ikutiFokus, 350) }
         }
     }
 
     private val lepasOtomatis = Runnable { lepasFokus() }
 
-    /** Tanda fokus bergerak bersama objek yang diikuti. */
+    /**
+     * Tanda fokus bergerak bersama objek yang diikuti. Yang melukisnya mesin gambar, bersama gambarnya; di sini cukup diperiksa sesekali
+     * apakah masih perlu. View-nya hanya cadangan untuk HP yang menolak konteks GPU kedua.
+     */
     private val ikutiFokus = object : Runnable {
         override fun run() {
             val f = pengenal.keadaan
-            if (!sinema || !tampil || !f.memilih) { sentuhan.lacak(-1f, -1f); return }
-            mesin.keLayar(f.x, f.y).let { (u, v) -> sentuhan.lacak(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }
-            ui.postDelayed(this, 33)
+            if (!sinema || !tampil || !f.memilih) { mesin.sisiTanda = 0f; sentuhan.lacak(-1f, -1f); return }
+            mesin.sisiTanda = dp(26f) / batas[2].coerceAtLeast(1)
+            val dilukis = mesin.melukisTanda
+            if (dilukis) sentuhan.gantiTanda()
+            else mesin.keLayar(f.x, f.y).let { (u, v) -> sentuhan.lacak(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f)) }
+            ui.postDelayed(this, if (dilukis) 250L else 33L)
         }
     }
 

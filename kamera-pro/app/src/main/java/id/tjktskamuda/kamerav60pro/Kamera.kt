@@ -1181,7 +1181,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         if (p == null) { if (fokusSinema.sekaliJalan) { fokusSinema.ulang(); ulangi() }; return }
         val o = p.keadaan
         val t = p.tajam
-        when (fokusSinema.lapor(kini, af, o.objek, t.objek, t.latar, t.nomor, kini - zoomSejak > 600, o.asing)) {
+        when (fokusSinema.lapor(kini, af, o.objek, t.objek, t.latar, t.nomor, kini - zoomSejak > 600, o.asing, kini - lensaSejak)) {
             PengaturFokus.Perintah.TIDAK -> {}
             PengaturFokus.Perintah.TAHAN -> ulangi()
             PengaturFokus.Perintah.CARI -> { bidikKirim.remove(k.lensa.id); ulangi(); mulaiCari(k) }
@@ -1203,6 +1203,9 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
     private var dioptriLalu = 0f
     private var dioptriCatat = 0L
     private var dioptriLensa = ""
+    /** Letak lensanya saat terakhir bergeser (dpt), dan kapan. */
+    private var lensaDiam = 0f
+    private var lensaSejak = 0L
     private var fokusCatat = 0L
 
     /** Perbarui petunjuk fokusnya bila objeknya sudah berpindah, dan catat apa yang dilakukan lensanya. */
@@ -1225,6 +1228,7 @@ class Kamera(private val manager: CameraManager, private val mesin: MesinGambar,
         }
         // Lensa yang berpindah sendiri hanya terlihat di sini: keadaan yang dilaporkan kameranya bisa tetap "terkunci"
         hasil.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { d ->
+            if (kotlin.math.abs(d - lensaDiam) > 0.03f) { lensaDiam = d; lensaSejak = kini }
             if (kotlin.math.abs(d - dioptriLalu) > 0.08f && kini - dioptriCatat > 100) {
                 if (dioptriLensa == lensa) mesin.buku.tulis("lensa L$lensa bergeser ${"%.2f > %.2f".format(java.util.Locale.ROOT, dioptriLalu, d)} dpt, keadaan $af cara ${hasil.get(CaptureResult.CONTROL_AF_MODE)}")
                 dioptriLalu = d; dioptriCatat = kini; dioptriLensa = lensa

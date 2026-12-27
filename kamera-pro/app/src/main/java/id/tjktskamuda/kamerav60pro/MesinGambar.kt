@@ -1120,7 +1120,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         rincian.ukur("samakan") { samakan(m) }
         bingkaiMasuk++
         val memandu = m === pemandu()
-        if (memandu) { kameraLalu = SystemClock.elapsedRealtime(); catatHilang(m) }
+        if (memandu) { kameraLalu = SystemClock.elapsedRealtime(); layarRekam.perjalanan = m.perjalanan; catatHilang(m) }
         beku?.let {
             // Kamera berikutnya baru ditampilkan setelah terangnya pas
             val umur = SystemClock.elapsedRealtime() - m.sejak
@@ -1687,7 +1687,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         val r = if (bergerak || zoomBergerak) (gerakZoom.lihat(t) / tampilSlot).coerceIn(0.75f, 1.35f) else 1f
         layarStabil(p, if (abs(r - 1f) < 0.0005f) 1f else r)
         egl.pakaiKosong()
-        layarRekam.catat(System.nanoTime(), bergerak)
+        layarRekam.catat(System.nanoTime(), bergerak, usia = System.nanoTime() - antreWaktu)
         if (bergerak) mintaLayar()
     }
 
@@ -1897,8 +1897,18 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
         return st.tayang { salinan, id, letak, terlebar, usai ->
             val pagar = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
             GLES30.glFlush()
-            u.kirim(UtasLayar.Bahan(salinan, id, letak, slot.tampil, slot.tampil * terlebar, slot.waktu, pagar, filter, kuat, detik) { if (pagar != 0L) GLES30.glDeleteSync(pagar); usai() }, l.egl, l.lebar, l.tinggi)
+            u.kirim(UtasLayar.Bahan(salinan, id, letak, slot.tampil, slot.tampil * terlebar, slot.waktu, pagar, filter, kuat, detik, tandaUntuk(slot)) { if (pagar != 0L) GLES30.glDeleteSync(pagar); usai() }, l.egl, l.lebar, l.tinggi)
         } ?: false
+    }
+
+    /** Setengah sisi tanda objek dibanding lebar layar, 0 = tidak ditampilkan. Dilukis bersama gambarnya, lihat [PelukisTanda]. */
+    @Volatile var sisiTanda = 0f
+    /** Layarnya sedang digambar [UtasLayar], jadi tandanya tidak perlu digambar siapa pun lagi. */
+    val melukisTanda get() = utasLayarAda?.sedangMenggambar == true
+    private fun tandaUntuk(slot: Sinematik.Slot): Tanda? {
+        val s = sisiTanda; val a = slot.analisis
+        if (s <= 0f || a.tandaX < 0f) return null
+        return keLayar(a.tandaX, a.tandaY).let { (x, y) -> Tanda(x, y, s) }
     }
 
     /** Permukaan layar hanya boleh dipakai satu utas. Semua yang menggambar atau menghapusnya di utas gambar lewat sini. */

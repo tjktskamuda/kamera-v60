@@ -250,7 +250,7 @@ class LogikaTest {
 
     @Test fun petaRinciHanyaSaatBendanyaDipegang() {
         assertTrue(petaRinci(true, 0.02f, 5000)); assertFalse("belum ada benda", petaRinci(false, 0f, 5000)); assertFalse("HP sedang pindah tempat", petaRinci(true, 0.3f, 5000)); assertFalse("baru zoom", petaRinci(true, 0f, 300))
-        assertEquals(1300f, jedaRinci(0f, 0), 0f); assertEquals(1300f, jedaRinci(650f, 1), 0f); assertEquals("panas", 1700f, jedaRinci(650f, 4), 0f); assertEquals("lambat", 1900f, jedaRinci(1000f, 0), 0.1f)
+        assertTrue("HP mengitari bendanya", petaRinci(true, 0.15f, 5000)); assertEquals(1700f, jedaRinci(0f), 0f); assertEquals(1700f, jedaRinci(700f), 0f); assertEquals("lambat", 1900f, jedaRinci(1000f), 0.1f)
     }
 
     /** Tepi tajam: beda dekat hampir sama dengan beda jauh. Tepi kabur: jauh lebih kecil. */
@@ -278,15 +278,18 @@ class LogikaTest {
         val catatan = ArrayList<String>(); val perintah = ArrayList<Pair<Long, PengaturFokus.Perintah>>()
         val p = PengaturFokus { catatan += it }
         var t = 1000L; var af = 2; var objek = 1; var tenang = true; var asing = 0f; var goyang = false; var benda = 1.6f; var lensa = 1.6f; var tersesat = false
+        /** Lensanya bergeser sekian dpt tiap gambar, bukan sekejap, walau kameranya sudah melapor "tajam". */
+        var laju = 9f; private var lensaSejak = 0L
         private var terus = true; private var mulai = -1L; private var nomor = 0L; private val nilai = ArrayList<Pair<Long, Float>>()
         fun tajam() = (0.76f - 1.1f * kotlin.math.abs(benda - lensa)).coerceAtLeast(0.44f)
         fun ketuk() { terus = false; mulai = t; p.diketuk(t) }
         fun jalan(ms: Int) { val akhir = t + ms; while (t < akhir) {
             t += 33; nomor++
-            if (terus) { af = 2; lensa = if (tersesat) 1.3f else minOf(batas, benda) }
+            val dulu = lensa
+            if (terus) { af = 2; lensa += ((if (tersesat) 1.3f else minOf(batas, benda)) - lensa).coerceIn(-laju, laju) }
             else if (mulai >= 0) { val u = t - mulai; if (u > 100) { af = 3; lensa = minOf(batas, benda) }; if (u > 1000 && cariSelesai) { af = 4; mulai = -1 } }
-            nilai += t to tajam()
-            val r = p.lapor(t, af, objek, if (goyang && nomor % 3 != 0L) 0.42f else tajam(), 0.45f, nomor, tenang, asing)
+            nilai += t to tajam(); if (lensa != dulu) lensaSejak = t
+            val r = p.lapor(t, af, objek, if (goyang && nomor % 3 != 0L) 0.42f else tajam(), 0.45f, nomor, tenang, asing, t - lensaSejak)
             if (r != PengaturFokus.Perintah.TIDAK) { perintah += t to r; when (r) {
                 PengaturFokus.Perintah.TAHAN -> { terus = false; af = 0; if (!bisaDiam) lensa = 1.2f }
                 PengaturFokus.Perintah.CARI -> { terus = false; mulai = t }
@@ -306,6 +309,12 @@ class LogikaTest {
         k.tersesat = false; k.goyang = false; k.objek = 0; k.jalan(800); k.objek = 1; k.jalan(3000); assertEquals("hilang sekejap", 1, k.perintah.size)
         k.objek = 2; k.jalan(700); assertEquals("objek lain", TERUS, k.jenis.last()); k.jalan(3000); assertEquals(TAHAN, k.jenis.last())
         k.asing = 0.7f; k.jalan(66); assertEquals("HP diarahkan ke tempat lain", TERUS, k.jenis.last()); assertFalse(k.p.sekaliJalan)
+    }
+
+    /** Detik 38 di log 7.9: kameranya melapor "tajam" selagi lensanya masih berjalan, dan ia ditahan di tengah jalan. */
+    @Test fun lensaBaruDitahanSesudahSampai() {
+        val k = FokusTiruan(); k.jalan(5000); k.benda = 1.2f; k.laju = 0.02f; k.jalan(4000)
+        assertEquals(listOf(TAHAN, TERUS, TAHAN), k.jenis); assertEquals("berhenti tepat di bendanya", 1.2f, k.lensa, 0.001f); assertTrue(k.tajam() > 0.75f)
     }
 
     /** Bendanya didekati pelan-pelan: lensanya menyusul dalam sekejap, tanpa disuruh mencari. */
@@ -344,9 +353,9 @@ class LogikaTest {
     }
 
     @Test fun petaKedalamanLebihJarangSaatTenang() {
-        assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500, 0f), 0.1f); assertEquals("tenang", 600f, jedaKedalaman(230f, 1, 5000, 0f), 0.1f)
-        assertEquals("HP digeser ke tempat yang belum terlihat", 368f, jedaKedalaman(230f, 1, 5000, 0.2f), 0.1f)
-        assertEquals("panas dan tenang", 800f, jedaKedalaman(230f, 3, 5000, 0f), 0.1f); assertEquals("panas, tempat baru", 650f, jedaKedalaman(230f, 3, 5000, 0.2f), 0.1f)
+        assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500, 0f), 0.1f); assertEquals("tenang", 800f, jedaKedalaman(230f, 1, 5000, 0f), 0.1f)
+        assertEquals("HP digeser ke tempat yang belum terlihat", 368f, jedaKedalaman(230f, 1, 5000, 0.4f), 0.1f); assertEquals("HP mengitari bendanya", 650f, jedaKedalaman(230f, 1, 5000, 0.2f), 0.1f)
+        assertEquals("panas dan tenang", 800f, jedaKedalaman(230f, 3, 5000, 0f), 0.1f); assertEquals("panas, tempat baru", 650f, jedaKedalaman(230f, 3, 5000, 0.4f), 0.1f)
         assertEquals("sudah lambat sendiri", 960f, jedaKedalaman(600f, 4, 5000, 0f), 0.1f); assertEquals(150f, jedaKedalaman(0f, 0, 0, 1f), 0f)
     }
 
@@ -641,6 +650,15 @@ class LogikaTest {
         for (i in 0 until 30) { val t = 1_000_000_000L + (i + 1) * 34_000_000L; r.mulai(); r.ukur("tunggu perekam") { lewat(if (i == 9) 80 else 20) }; r.ukur("gambar") { lewat(4) }; lewat(2); r.selesai(if (i == 10) 3 else 0); jam = maxOf(jam, t) }
         assertEquals(listOf("satu gambar 86 ms (prosesor 3): tunggu perekam 80, gambar 4, lain 2, antre 0",
             "30 gambar, rata 28 terlama 86 ms (prosesor 3): tunggu perekam 22, gambar 4, lain 2, antre 3"), b)
+    }
+
+    /** Layar yang diam zoomnya pun dicatat: seberapa rata, dan seberapa lama sesudah dipotret gambarnya baru terlihat. */
+    @Test fun layarTenangDicatat() {
+        val b = ArrayList<String>(); val c = CatatanLayar { b += it }; c.perjalanan = 90_000_000L
+        for (i in 0..160) if (i % 40 != 7) c.catat(i * 33_333_333L, false, 3f, 0.0, 0.0, 150_000_000L + i % 2 * 10_000_000L)
+        assertEquals(listOf("layar: 29 gambar/detik, jeda terlama 66 ms, 4 kali lewat 50 ms, umur gambarnya 154 ms (paling lama 160), 90 ms di antaranya sebelum diterima dari kamera"), b)
+        // Selama zoom bergerak yang dicatat zoomnya, dan hitungannya mulai lagi sesudahnya
+        b.clear(); c.ulang(); for (i in 0..100) c.catat(i * 33_333_333L, i in 60..70, 3f, 0.0, 0.0, 150_000_000L); assertTrue("$b", b.none { it.startsWith("layar") })
     }
 
     @Test fun kelancaranLayarDicatat() {

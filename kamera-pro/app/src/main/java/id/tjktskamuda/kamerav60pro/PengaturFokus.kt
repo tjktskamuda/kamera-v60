@@ -133,9 +133,11 @@ class PengaturFokus(private val catat: (String) -> Unit = {}) {
 
     /**
      * Laporan tiap gambar kamera. [af] = CONTROL_AF_STATE, [objek] = nomor benda yang dipegang (0 = tidak ada, atau orang), [tajam] dan
-     * [latar] = [Ketajaman] yang diukur pada [sampel], [tenang] = zoomnya sedang tidak berubah, [asing] = bagian gambar yang belum pernah dilihat.
+     * [latar] = [Ketajaman] yang diukur pada [sampel], [tenang] = zoomnya sedang tidak berubah, [asing] = bagian gambar yang belum pernah
+     * dilihat, [diam] = sudah berapa lama lensanya tidak bergeser. Keadaan yang dilaporkan kameranya tidak cukup: di detik 38 log 7.9 ia sudah
+     * "tajam" selagi lensanya masih bergeser dari 1,9 ke 1,5 dpt, dan yang ditahan tajam di tengah jalan itu.
      */
-    fun lapor(t: Long, af: Int, objek: Int, tajam: Float, latar: Float, sampel: Long, tenang: Boolean, asing: Float = 0f): Perintah {
+    fun lapor(t: Long, af: Int, objek: Int, tajam: Float, latar: Float, sampel: Long, tenang: Boolean, asing: Float = 0f, diam: Long = 1000L): Perintah {
         val dt = if (laluT == 0L) 0L else (t - laluT).coerceIn(0, 200)
         laluT = t
         if (!tenang) { banyak = 0; terbaik = 0f; lamaTurun = 0; lamaKabur = 0 } // zoom digital mengubah tajamnya tepi
@@ -163,7 +165,7 @@ class PengaturFokus(private val catat: (String) -> Unit = {}) {
                     ke(Tahap.MENCARI, t); sudahMulai = false; cobaan++; sebelum = kini
                     return Perintah.CARI
                 }
-                if (kini >= CUKUP && t >= bolehTahan && gagalTahan < 3 && sejakDiam != 0L && t - sejakDiam >= 400) {
+                if (kini >= CUKUP && t >= bolehTahan && gagalTahan < 3 && sejakDiam != 0L && t - sejakDiam >= 400 && diam >= 350) {
                     // Menjalankan "terus" tidak menambah tajamnya: memang segitu, jadi berikutnya jangan terlalu cepat dilepas
                     istirahatLepas = if (sebelum >= 0 && kini < sebelum * 1.06f) minOf(istirahatLepas * 2, 30_000L) else JEDA
                     istirahatCari = JEDA; cobaan = 0; bolehLepas = t + istirahatLepas; terbaik = kini; lamaTurun = 0
