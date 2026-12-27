@@ -1,0 +1,335 @@
+12-25 03:11:03.990  1170  1178 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:04.091   577  1023 I ActivityManager: Force stopping id.tjktskamuda.kamerav60pro appid=10209 user=0: from pid 3478
+12-25 03:11:04.093   577  1023 I AppsFilter: interaction: PackageSetting{21408de com.android.microdroid.empty_payload/10204} -> PackageSetting{6ef9abf id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-25 03:11:04.203   577  1822 V SplashScreenExceptionList: SplashScreen checking exception for package id.tjktskamuda.kamerav60pro (target sdk:35) -> false
+12-25 03:11:04.213   577  1822 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-25 03:11:04.239  1152  1152 D CarrierSvcBindHelper: onPackageAdded: id.tjktskamuda.kamerav60pro
+12-25 03:11:04.278   577   959 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10209, mPackageName='id.tjktskamuda.kamerav60pro, mAppProcessToken='null'}
+12-25 03:11:04.282  1152  1388 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-25 03:11:04.299   577   933 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped true
+12-25 03:11:04.304   985   985 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: id.tjktskamuda.kamerav60pro, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-25 03:11:04.331   577   948 D ShortcutService: adding package: id.tjktskamuda.kamerav60pro userId0
+12-25 03:11:04.331   577   948 D ShortcutService: handlePackageAdded: id.tjktskamuda.kamerav60pro user=0
+12-25 03:11:04.331   577   948 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-25 03:11:04.331   577  1023 I AppsFilter: interaction: PackageSetting{21408de com.android.microdroid.empty_payload/10204} -> PackageSetting{c2e299d id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-25 03:11:04.345  3490  3490 I da.kamerav60pro: Using CollectorTypeCMC GC.
+12-25 03:11:04.346  3490  3490 W da.kamerav60pro: Unexpected CPU variant for x86: x86_64.
+12-25 03:11:04.346  3490  3490 W da.kamerav60pro: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-25 03:11:04.347  3490  3490 E da.kamerav60pro: Not starting debugger since process cannot load the jdwp agent.
+12-25 03:11:04.362  1152  1152 D CarrierSvcBindHelper: onHandleForceStop: [id.tjktskamuda.kamerav60pro]
+12-25 03:11:04.380   577   948 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-25 03:11:04.441   577   613 I ActivityManager: Start proc 3490:id.tjktskamuda.kamerav60pro/u0a209 for next-top-activity {id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-25 03:11:04.452   577  1905 D CoreBackPreview: Window{82e1275 u0 Splash Screen id.tjktskamuda.kamerav60pro}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@a328409, mPriority=0, mIsAnimationCallback=false}
+12-25 03:11:04.553   577   577 I AppsFilter: interaction: PackageSetting{21408de com.android.microdroid.empty_payload/10204} -> PackageSetting{c2e299d id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-25 03:11:04.566   577   933 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-25 03:11:04.570   577   948 D ShortcutService: changing package: id.tjktskamuda.kamerav60pro userId0
+12-25 03:11:04.570   577   948 D ShortcutService: handlePackageChanged: id.tjktskamuda.kamerav60pro user=0
+12-25 03:11:04.570   577   948 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-25 03:11:04.571   577   948 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-25 03:11:04.633  3490  3490 D nativeloader: Configuring clns-7 for other apk /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/lib/x86_64:/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/id.tjktskamuda.kamerav60pro
+12-25 03:11:04.742  1567  1567 I AiAiEcho: AppFetcherImpl onPackageChanged id.tjktskamuda.kamerav60pro.
+12-25 03:11:04.743  1567  2178 I AiAiEcho: AppIndexer Package:[id.tjktskamuda.kamerav60pro] UserProfile:[0] Enabled:[true].
+12-25 03:11:04.743  1567  2178 I AiAiEcho: AppFetcherImplV2 updateApps package:[id.tjktskamuda.kamerav60pro], userId:[0], reason:[package is updated.].
+12-25 03:11:04.776  1152  1152 D CarrierSvcBindHelper: onPackageModified: id.tjktskamuda.kamerav60pro
+12-25 03:11:04.795  1152  1388 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-25 03:11:04.847   577   600 V WindowManager:         {WCT{RemoteToken{af3c36f Task{5b14cc6 #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=9)/@0xa8af750 sb=Rect(0, 0 - 1080, 2392) eb=Rect(0, 0 - 1080, 2392) d=0 taskParent=-1},
+12-25 03:11:05.134  3490  3490 D nativeloader: Load /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/lib/x86_64/libfokus.so using ns clns-7 from class loader (caller=/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk): ok
+12-25 03:11:05.255  3490  3490 I KameraPro: Mesin disiapkan 59 ms, tampilan 79 ms
+12-25 03:11:05.284   577  1901 D CoreBackPreview: Window{eb742d1 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3b4e1a4, mPriority=0, mIsAnimationCallback=false}
+12-25 03:11:05.459  3144  3187 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-25 03:11:05.510  3490  3519 I KameraPro: Bunyi dan galeri disiapkan 90 ms
+12-25 03:11:05.841  1170  1178 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:06.087  3490  3490 I KameraPro: Sahutan buka aplikasi: daftar lensa 969 ms
+12-25 03:11:06.116   577   600 I ActivityTaskManager: Displayed id.tjktskamuda.kamerav60pro/.MainActivity for user 0: +1s945ms
+12-25 03:11:06.173  1481  3538 I Blockstore: [DataStoreImpl] Clearing Blockstore Data for package id.tjktskamuda.kamerav60pro [CONTEXT service_id=258 ]
+12-25 03:11:06.186   577  1905 D CoreBackPreview: Window{82e1275 u0 Splash Screen id.tjktskamuda.kamerav60pro EXITING}: Setting back callback null
+12-25 03:11:06.189   577   667 W InputManager-JNI: Input channel object '82e1275 Splash Screen id.tjktskamuda.kamerav60pro (client)' was disposed without first being removed with the input manager!
+12-25 03:11:06.192   506   551 I CameraService: CameraService::connect call (PID 3490 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-25 03:11:06.199   506   551 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 3490, UID 10209)
+12-25 03:11:06.237   577   711 I ImeTracker: id.tjktskamuda.kamerav60pro:3851eae6: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-25 03:11:06.237   577   711 I ImeTracker: id.tjktskamuda.kamerav60pro:3851eae6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-25 03:11:06.303  3490  3591 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=id.tjktskamuda.kamerav60pro
+12-25 03:11:06.318  1408  1408 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=id.tjktskamuda.kamerav60pro, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-25 03:11:06.403   577  1967 W PackageConfigPersister: App-specific configuration not found for packageName: id.tjktskamuda.kamerav60pro and userId: 0
+12-25 03:11:06.418  3144  3187 D SessionCommitReceiver: Removing PromiseIcon for package: id.tjktskamuda.kamerav60pro, install reason: 0, alreadyAddedPromiseIcon: false
+12-25 03:11:06.420  3144  3187 D PackageUpdatedTask: Package updated: mOp=ADD packages=[id.tjktskamuda.kamerav60pro]
+12-25 03:11:07.786  3490  3490 I KameraPro: Sahutan buka aplikasi: gambar pertama 2669 ms
+12-25 03:11:07.878  3144  3187 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[id.tjktskamuda.kamerav60pro]
+12-25 03:11:08.357  1274  1695 I FontLog : Package id.tjktskamuda.kamerav60pro has no metadata [CONTEXT service_id=132 ]
+12-25 03:11:10.620  3144  3158 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:10.715  1440  1446 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:11.020  1481  1488 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:14.532  3490  3494 I da.kamerav60pro: Background concurrent mark compact GC freed 3869KB AllocSpace bytes, 83(1964KB) LOS objects, 49% free, 5054KB/10108KB, paused 88us,502us total 112.738ms
+12-25 03:11:14.670  1567  1576 W ogle.android.as: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:17.655  3817  3817 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8706; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-25 03:11:19.691  3490  3521 D nativeloader: Load /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/lib/x86_64/libonnxruntime4j_jni.so using ns clns-7 from class loader (caller=/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk): ok
+12-25 03:11:19.884  3490  3490 I KameraPro: Tirai jadi 596 ms
+12-25 03:11:20.230  3490  3520 D nativeloader: Load /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/lib/x86_64/libtensorflowlite_jni.so using ns clns-7 from class loader (caller=/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk): ok
+12-25 03:11:20.232  3490  3520 D nativeloader: Load libtensorflowlite_jni_gms_client.so using ns clns-7 from class loader (caller=/data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk): dlopen failed: library "libtensorflowlite_jni_gms_client.so" not found
+12-25 03:11:20.330  3490  3607 W da.kamerav60pro: Long monitor contention with owner kamera (3526) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=1 in void android.hardware.camera2.impl.CameraDeviceImpl$4.run() for 588ms
+12-25 03:11:20.331  3490  3769 W da.kamerav60pro: Long monitor contention with owner kamera (3526) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 797ms
+12-25 03:11:21.034   514  2366 D MediaRecorderService: OMX service is not available
+12-25 03:11:21.164   514  2874 D MPEG4Writer: PreAllocation enabled
+12-25 03:11:22.030  1481  1488 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:22.743  3490  3490 I KameraPro: Sahutan ganti mode: gambar pertama 3457 ms
+12-25 03:11:23.797  3490  3490 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@id.tjktskamuda.kamerav60pro>
+12-25 03:11:25.034  3490  3494 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 2280KB AllocSpace bytes, 1(20KB) LOS objects, 49% free, 9754KB/19MB, paused 229us,1.195ms total 494.297ms
+12-25 03:11:26.522  3490  3649 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 1963 ms
+12-25 03:11:29.627  1440  1446 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:48.467  1440  1446 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:11:57.215  3490  3494 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 783KB AllocSpace bytes, 10(2040KB) LOS objects, 49% free, 10MB/20MB, paused 80us,600us total 160.488ms
+12-25 03:12:14.152  4465  4465 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8711; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-25 03:12:16.871  3490  3521 I KameraPro: Kedalaman 2365 ms, ukuran (140, 252)
+12-25 03:12:19.194  4512  4512 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@871b; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-25 03:12:20.895  3490  3523 I KameraPro: Mutu blur diturunkan ke 1
+12-25 03:12:24.953  4595  4595 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8725; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-25 03:12:37.514   514  2437 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-25 03:12:37.514   514  2437 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-25 03:12:37.514   514  2437 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-25 03:12:37.515   514  2437 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: 8113919 bps and the estimated moov size 3192 bytes
+12-25 03:12:37.517   514  2437 I MPEG4Writer: Start time offset: 100000 us
+12-25 03:12:37.518   514  2437 I MPEG4Writer: Start time offset: 100000 us
+12-25 03:12:37.543  3490  3490 I KameraPro: Sahutan mulai merekam: berjalan 1391 ms
+12-25 03:12:37.918   514  4690 I MPEG4Writer: setStartTimestampUs: 220404
+12-25 03:12:37.918   514  4690 I MPEG4Writer: Earliest track starting time: 220404
+12-25 03:12:47.555   514  4688 I MPEG4Writer: setStartTimestampUs: 4556992
+12-25 03:12:54.484  3490  3494 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 1544KB AllocSpace bytes, 12(1680KB) LOS objects, 49% free, 10MB/20MB, paused 153us,3.121ms total 148.796ms
+12-25 03:13:06.809  3490  3523 I KameraPro: Rekaman: 22 bingkai, 96 hilang, tertinggal 95%, salin; GPU ?+? ms, tunggu 0.0+372.3 ms, antre 95%, pegang 15/15, diisi 111, bintik 0.008, dilewati 204, 68 hilang di awal, Sinematik 23 jadi 0 dilewati, GPU efek ?+? ms, 1 bingkai/detik, gambar 1104 ms, mutu 2/3, analisis 58 ms, kedalaman 1815 ms (140 x 252), inti cepat tidak ada
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro: Rekaman 1280 x 720, 30/detik, lensa 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 0.00 peredam aplikasi, sakelar mati, tanpa lensa siaga
+12-25 03:13:06.810  3490  3523 I KameraPro: 0.03 perekam mulai, sudah siaga (bak 0 ms, 10 gambar 1963 ms)
+12-25 03:13:06.810  3490  3523 I KameraPro: 0.21 satu gambar 208 ms (prosesor 35): kembalikan 1, ambil 81, kirim kecil 124, lain 2, antre 8
+12-25 03:13:06.810  3490  3523 I KameraPro: 0.49 analisis: 3 gambar, rata 34 terlama 41 ms (prosesor 7): lacak 32, lain 2, antre 0, inti 0:1 2:2, sampai 253 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 0.93 Sinematik: satu gambar 721 ms (prosesor 102): layar 714, lain 6, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 1.12 L0 hilang 10, dipotret 1, pegang 15/15, antre 13, diolah 1983 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 1.31 satu gambar 376 ms (prosesor 41): kembalikan 67, ambil 128, kirim kecil 148, lain 34, antre 13
+12-25 03:13:06.810  3490  3523 I KameraPro: 1.31 2 gambar, rata 292 terlama 376 ms (prosesor 38): kembalikan 34, ambil 104, kirim kecil 136, lain 18, antre 13
+12-25 03:13:06.810  3490  3523 I KameraPro: 1.32 kedalaman: satu gambar 824 ms (prosesor 248): lain 824, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 1.83 perekam: satu gambar 266 ms (prosesor 41): gambar rekam 4, kirim rekam 231, lain 30, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.18 Sinematik: satu gambar 874 ms (prosesor 218): rekam 528, layar 329, lain 17, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.18 Sinematik: 2 gambar, rata 798 terlama 874 ms (prosesor 160): rekam 264, layar 521, lain 12, antre 1, inti 0:21 1:14 2:17 3:8
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.18 HP tertinggal, antrean dipendekkan
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.19 perekam: satu gambar 359 ms (prosesor 27): kirim rekam 318, lain 41, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.53 satu gambar 346 ms (prosesor 64): ambil 89, kirim kecil 175, lain 81, antre 8
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.68 analisis: satu gambar 147 ms (prosesor 8): lacak 147, antre 0, sampai 240 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 2.68 analisis: 2 gambar, rata 82 terlama 147 ms (prosesor 7): lacak 81, lain 1, antre 0, inti 0:2, sampai 240 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.02 perekam: satu gambar 201 ms (prosesor 56): kirim rekam 177, lain 24, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.02 perekam: 6 gambar, rata 179 terlama 359 ms (prosesor 29): gambar rekam 1, kirim rekam 152, lain 26, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.15 perekam: satu gambar 129 ms (prosesor 12): kirim rekam 91, lain 38, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.53 perekam: satu gambar 379 ms (prosesor 37): kirim rekam 125, lain 254, antre 9
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.65 Sinematik: satu gambar 1111 ms (prosesor 236): rekam 737, layar 261, lain 112, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.65 Sinematik: 1 gambar, rata 1111 terlama 1111 ms (prosesor 236): rekam 737, layar 261, lain 112, antre 1, inti 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.84 perekam: satu gambar 192 ms (prosesor 48): kirim rekam 132, lain 61, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.92 satu gambar 170 ms (prosesor 63): ambil 17, kirim kecil 98, lain 55, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 3.92 2 gambar, rata 258 terlama 346 ms (prosesor 64): ambil 53, kirim kecil 136, lain 68, antre 8
+12-25 03:13:06.810  3490  3523 I KameraPro: 4.24 perekam: satu gambar 388 ms (prosesor 35): kirim rekam 116, lain 271, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 4.24 perekam: 5 gambar, rata 239 terlama 388 ms (prosesor 28): kirim rekam 110, lain 129, antre 9
+12-25 03:13:06.810  3490  3523 I KameraPro: 4.76 Sinematik: satu gambar 842 ms (prosesor 92): rekam 355, layar 356, lain 131, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 4.77 perekam: satu gambar 443 ms (prosesor 55): kirim rekam 108, lain 334, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.09 satu gambar 329 ms (prosesor 35): kembalikan 1, ambil 132, kirim kecil 183, lain 13, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.40 perekam: satu gambar 510 ms (prosesor 63): kirim rekam 85, lain 425, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.40 perekam: 3 gambar, rata 349 terlama 510 ms (prosesor 50): kirim rekam 89, lain 260, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.64 analisis: satu gambar 130 ms (prosesor 11): lacak 130, antre 0, sampai 257 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.64 analisis: 2 gambar, rata 80 terlama 130 ms (prosesor 7): lacak 80, antre 0, inti 0:1 1:1, sampai 257 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.94 Sinematik: satu gambar 848 ms (prosesor 99): efek 9, rekam 297, layar 522, lain 20, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.94 Sinematik: 2 gambar, rata 845 terlama 848 ms (prosesor 95): efek 5, rekam 326, layar 439, lain 75, antre 1, inti 1:1 2:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 5.96 perekam: satu gambar 553 ms (prosesor 104): kirim rekam 181, lain 373, an
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro: tre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.02 L0 hilang 14, dipotret 7, pegang 4/15, antre 2, diolah 618 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.11 perekam: satu gambar 144 ms (prosesor 20): kirim rekam 76, lain 68, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.11 satu gambar 176 ms (prosesor 49): kembalikan 23, ambil 64, kirim kecil 81, lain 9, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.11 2 gambar, rata 253 terlama 329 ms (prosesor 42): kembalikan 12, ambil 98, kirim kecil 132, lain 11, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.12 kedalaman: satu gambar 2180 ms (prosesor 297): lain 2180, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.12 kedalaman: 2 gambar, rata 1502 terlama 2180 ms (prosesor 272): lain 1502, antre 0, inti 0:1 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.27 analisis: satu gambar 153 ms (prosesor 2): cari orang 1, lacak 114, lain 39, antre 0, sampai 240 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.49 perekam: satu gambar 378 ms (prosesor 57): kirim rekam 61, lain 317, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.49 perekam: 3 gambar, rata 358 terlama 553 ms (prosesor 60): kirim rekam 106, lain 252, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 6.97 perekam: satu gambar 436 ms (prosesor 42): kirim rekam 135, lain 301, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.06 Sinematik: satu gambar 946 ms (prosesor 91): rekam 375, layar 487, lain 84, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.14 perekam: satu gambar 162 ms (prosesor 31): kirim rekam 91, lain 71, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.35 satu gambar 295 ms (prosesor 72): kembalikan 7, ambil 78, kirim kecil 202, lain 7, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.73 analisis: 2 gambar, rata 109 terlama 153 ms (prosesor 5): cari orang 1, lacak 89, lain 20, antre 0, inti 0:1 1:1, sampai 268 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.73 perekam: satu gambar 560 ms (prosesor 29): kirim rekam 109, lain 451, antre 14
+12-25 03:13:06.810  3490  3523 I KameraPro: 7.73 perekam: 3 gambar, rata 386 terlama 560 ms (prosesor 34): kirim rekam 112, lain 274, antre 14
+12-25 03:13:06.810  3490  3523 I KameraPro: 8.20 Sinematik: satu gambar 850 ms (prosesor 191): rekam 386, layar 458, lain 5, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 8.20 Sinematik: 2 gambar, rata 898 terlama 946 ms (prosesor 141): rekam 381, layar 473, lain 44, antre 1, inti 2:1 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 8.30 perekam: satu gambar 562 ms (prosesor 42): kirim rekam 170, lain 392, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.02 perekam: satu gambar 454 ms (prosesor 26): kirim rekam 152, lain 303, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.02 perekam: 2 gambar, rata 508 terlama 562 ms (prosesor 34): kirim rekam 161, lain 347, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.03 Sinematik: satu gambar 814 ms (prosesor 122): rekam 353, layar 413, lain 48, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.29 perekam: satu gambar 159 ms (prosesor 10): kirim rekam 143, lain 16, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.59 satu gambar 199 ms (prosesor 55): ambil 116, letak 1, kirim kecil 81, lain 2, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.59 2 gambar, rata 247 terlama 295 ms (prosesor 63): kembalikan 4, ambil 97, kirim kecil 142, lain 4, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.68 L0 hilang 4, dipotret 1, pegang 5/15, antre 3, diolah 199 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.69 analisis: satu gambar 96 ms (prosesor 11): lacak 90, lain 6, antre 0, sampai 251 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.81 satu gambar 217 ms (prosesor 46): kembalikan 1, ambil 89, kirim kecil 122, lain 5, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.86 L0 hilang 4, dipotret 2, pegang 4/15, antre 2, diolah 201 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 9.98 satu gambar 153 ms (prosesor 31): kembalikan 1, ambil 34, kirim kecil 117, lain 1, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.72 perekam: satu gambar 463 ms (prosesor 39): kirim rekam 181, lain 282, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.72 perekam: 4 gambar, rata 213 terlama 463 ms (prosesor 26): kirim rekam 126, lain 87, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.73 Sinematik: satu gambar 747 ms (prosesor 93): rekam 282, layar 464, lain 1, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.73 Sinematik: 2 gambar, rata 780 terlama 814 ms (prosesor 108): rekam 317, layar 438, lain 24, antre 2, inti 0:1 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.75 L0 hilang 6, dipotret 2, pegang 3/15, antre 1, diolah 787 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.85 satu gambar 119 ms (prosesor 23): ambil 20, kirim kecil 98, lain 1, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 10.85 3 gambar, rata 163 terlama 217 ms (prosesor 33): kembalikan 1, ambil 48, kirim kecil 112, lain 
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro: 2, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 11.38 analisis: satu gambar 138 ms (prosesor 17): lacak 138, lain 1, antre 0, sampai 260 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 11.38 analisis: 4 gambar, rata 83 terlama 138 ms (prosesor 9): lacak 81, lain 2, antre 0, inti 0:3 1:1, sampai 260 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 11.76 Sinematik: satu gambar 916 ms (prosesor 153): rekam 565, layar 314, lain 37, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 11.77 perekam: satu gambar 530 ms (prosesor 89): kirim rekam 165, lain 366, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.66 Sinematik: satu gambar 898 ms (prosesor 171): rekam 352, layar 525, lain 21, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.66 Sinematik: 2 gambar, rata 907 terlama 916 ms (prosesor 162): rekam 458, layar 419, lain 29, antre 2, inti 0:1 2:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.66 HP kembali mengejar, 75 gambar dilewati
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.69 perekam: satu gambar 926 ms (prosesor 81): kirim rekam 400, lain 526, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.69 perekam: 2 gambar, rata 728 terlama 926 ms (prosesor 85): kirim rekam 282, lain 446, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.86 L0 hilang 10, dipotret 1, pegang 11/15, antre 9, diolah 2103 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 12.98 perekam: satu gambar 203 ms (prosesor 32): kirim rekam 89, lain 114, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.08 satu gambar 415 ms (prosesor 57): ambil 195, kirim kecil 128, lain 92, antre 11
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.32 kedalaman: satu gambar 1875 ms (prosesor 175): lain 1875, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.33 kedalaman: 2 gambar, rata 1274 terlama 1875 ms (prosesor 203): lain 1274, antre 0, inti 0:1 2:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.45 perekam: satu gambar 373 ms (prosesor 33): kirim rekam 125, lain 247, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.71 perekam: satu gambar 159 ms (prosesor 6): kirim rekam 156, lain 4, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 13.71 perekam: 5 gambar, rata 182 terlama 373 ms (prosesor 22): kirim rekam 105, lain 77, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.05 Sinematik: satu gambar 971 ms (prosesor 85): efek 8, rekam 621, layar 316, lain 25, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.13 perekam: satu gambar 418 ms (prosesor 22): kirim rekam 136, lain 282, antre 9
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.17 L0 hilang 15, dipotret 1, pegang 15/15, antre 13, diolah 2812 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.37 satu gambar 321 ms (prosesor 22): kembalikan 24, ambil 98, kirim kecil 198, lain 1, antre 13
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.37 2 gambar, rata 368 terlama 415 ms (prosesor 39): kembalikan 12, ambil 147, kirim kecil 163, lain 46, antre 13
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.41 analisis: 2 gambar, rata 49 terlama 56 ms (prosesor 10): lacak 45, lain 4, antre 0, inti 0:2, sampai 250 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.67 perekam: satu gambar 507 ms (prosesor 28): gambar rekam 8, kirim rekam 137, lain 362, antre 9
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.89 perekam: satu gambar 213 ms (prosesor 8): kirim rekam 211, lain 2, antre 11
+12-25 03:13:06.810  3490  3523 I KameraPro: 14.89 perekam: 3 gambar, rata 379 terlama 507 ms (prosesor 19): gambar rekam 3, kirim rekam 161, lain 215, antre 11
+12-25 03:13:06.810  3490  3523 I KameraPro: 15.38 Sinematik: satu gambar 1012 ms (prosesor 99): efek 4, rekam 719, layar 267, lain 21, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 15.38 Sinematik: 2 gambar, rata 991 terlama 1012 ms (prosesor 92): efek 6, rekam 670, layar 291, lain 23, antre 1, inti 0:1 2:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 15.38 HP tertinggal, antrean dipendekkan
+12-25 03:13:06.810  3490  3523 I KameraPro: 15.39 perekam: satu gambar 401 ms (prosesor 39): kirim rekam 77, lain 324, antre 15
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.21 perekam: satu gambar 754 ms (prosesor 36): kirim rekam 397, lain 357, antre 31
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.21 perekam: 3 gambar, rata 420 terlama 754 ms (prosesor 35): kirim rekam 188, lain 231, antre 31
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.34 Sinematik: satu gambar 915 ms (prosesor 53): simpan 1, rekam 488, layar 351, lain 75, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.35 perekam: satu gambar 136 ms (prosesor 10): kirim rekam 90, lain 46, antre 30
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.51 perekam: satu gambar 162 ms (prosesor 23): kirim rekam 115, lain 48, antre 9
+12-25 03:13:06.810  3490  3523 I KameraPro: 16.64 perekam: satu gambar 130 ms (prosesor 18): kirim rekam 110, lain 19, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.01 satu gambar 228 ms (prosesor 35): ambil 128, kirim kecil 98, lain 3, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.01 1 gambar, rata 228 terlama 228 ms (prosesor 35): ambil 128, kirim kecil 98,
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro:  lain 3, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.04 L0 hilang 5, dipotret 1, pegang 3/15, antre 1, diolah 125 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.10 analisis: satu gambar 79 ms (prosesor 7): cari orang 2, lacak 69, lain 7, antre 0, sampai 235 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.21 satu gambar 204 ms (prosesor 44): ambil 26, kirim kecil 165, lain 13, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.22 analisis: satu gambar 78 ms (prosesor 8): lacak 61, lain 17, antre 0, sampai 222 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.22 kedalaman: satu gambar 2786 ms (prosesor 231): lain 2786, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 17.22 kedalaman: 1 gambar, rata 2786 terlama 2786 ms (prosesor 231): lain 2786, antre 0, inti 0:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.03 perekam: satu gambar 463 ms (prosesor 26): kirim rekam 227, lain 236, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.03 perekam: 6 gambar, rata 175 terlama 463 ms (prosesor 16): kirim rekam 111, lain 64, antre 30
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.10 Sinematik: satu gambar 892 ms (prosesor 86): rekam 369, layar 519, lain 3, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.10 Sinematik: 2 gambar, rata 903 terlama 915 ms (prosesor 70): rekam 428, layar 435, lain 39, antre 1, inti 0:1 2:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.15 L0 hilang 9, dipotret 3, pegang 4/15, antre 2, diolah 613 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.33 satu gambar 225 ms (prosesor 70): ambil 41, kirim kecil 175, lain 9, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.33 2 gambar, rata 215 terlama 225 ms (prosesor 57): ambil 33, kirim kecil 170, lain 11, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 18.36 analisis: 3 gambar, rata 60 terlama 79 ms (prosesor 7): cari orang 1, lacak 46, lain 13, antre 0, inti 0:3, sampai 219 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.31 perekam: satu gambar 555 ms (prosesor 62): kirim rekam 154, lain 401, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.39 Sinematik: satu gambar 1058 ms (prosesor 109): efek 3, rekam 631, layar 341, lain 83, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.39 Sinematik: 1 gambar, rata 1058 terlama 1058 ms (prosesor 109): efek 3, rekam 631, layar 341, lain 83, antre 1, inti 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.46 perekam: satu gambar 155 ms (prosesor 18): kirim rekam 97, lain 58, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.63 satu gambar 242 ms (prosesor 59): kembalikan 50, ambil 21, kirim kecil 148, lain 23, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 19.64 perekam: satu gambar 174 ms (prosesor 37): kirim rekam 140, lain 34, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.10 analisis: satu gambar 110 ms (prosesor 7): lacak 110, antre 0, sampai 248 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.17 perekam: satu gambar 182 ms (prosesor 35): kirim rekam 148, lain 34, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.17 perekam: 4 gambar, rata 267 terlama 555 ms (prosesor 38): kirim rekam 135, lain 132, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.51 Sinematik: satu gambar 883 ms (prosesor 211): simpan 7, rekam 528, layar 287, lain 61, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.77 kedalaman: satu gambar 2412 ms (prosesor 295): lain 2412, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 20.77 kedalaman: 1 gambar, rata 2412 terlama 2412 ms (prosesor 295): lain 2412, antre 0, inti 0:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.33 perekam: satu gambar 1158 ms (prosesor 185): kirim rekam 193, lain 965, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.33 perekam: 1 gambar, rata 1158 terlama 1158 ms (prosesor 185): kirim rekam 193, lain 965, antre 12
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.43 Sinematik: satu gambar 920 ms (prosesor 189): efek 18, rekam 286, layar 514, lain 102, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.44 Sinematik: 2 gambar, rata 901 terlama 920 ms (prosesor 200): efek 9, simpan 3, rekam 407, layar 401, lain 81, antre 1, inti 1:1 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.46 perekam: satu gambar 125 ms (prosesor 19): kirim rekam 73, lain 52, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.79 perekam: satu gambar 217 ms (prosesor 38): kirim rekam 115, lain 103, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.86 satu gambar 283 ms (prosesor 53): ambil 90, kirim kecil 111, lain 82, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.86 2 gambar, rata 263 terlama 283 ms (prosesor 56): kembalikan 25, ambil 55, kirim kecil 129, lain 53, antre 6
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.93 analisis: 2 gambar, rata 77 terlama 110 ms (prosesor 8): lacak 76, lain 1, antre 0, inti 3:2, sampai 238 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 21.93 L0 hilang 4, dipotret 2, pegang 5/15, antre 3, diolah 126 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 22.05 satu gambar 195 ms (prose
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro: sor 43): ambil 74, kirim kecil 115, lain 6, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 22.12 L0 hilang 8, dipotret 4, pegang 4/15, antre 2, diolah 84 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 22.25 satu gambar 193 ms (prosesor 24): kembalikan 2, ambil 60, kirim kecil 109, lain 22, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 22.32 analisis: satu gambar 94 ms (prosesor 8): lacak 94, antre 0, sampai 241 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.20 Sinematik: satu gambar 953 ms (prosesor 221): rekam 371, layar 518, lain 63, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.22 L0 hilang 7, dipotret 4, pegang 4/15, antre 2, diolah 945 ms sesudah datang, rana 4.3 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.38 satu gambar 172 ms (prosesor 20): kembalikan 4, ambil 14, kirim kecil 98, lain 56, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.38 3 gambar, rata 186 terlama 195 ms (prosesor 29): kembalikan 2, ambil 49, kirim kecil 107, lain 28, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.38 perekam: satu gambar 753 ms (prosesor 123): kirim rekam 591, lain 161, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.38 perekam: 4 gambar, rata 298 terlama 753 ms (prosesor 52): kirim rekam 214, lain 84, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.39 analisis: 3 gambar, rata 55 terlama 94 ms (prosesor 10): lacak 40, lain 15, antre 0, inti 2:2 3:1, sampai 218 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.60 kedalaman: satu gambar 1671 ms (prosesor 241): lain 1671, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 23.60 kedalaman: 1 gambar, rata 1671 terlama 1671 ms (prosesor 241): lain 1671, antre 0, inti 3:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 24.36 perekam: satu gambar 586 ms (prosesor 78): kirim rekam 222, lain 364, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 24.42 Sinematik: satu gambar 1036 ms (prosesor 179): rekam 582, layar 387, lain 66, antre 2
+12-25 03:13:06.810  3490  3523 I KameraPro: 24.42 Sinematik: 2 gambar, rata 995 terlama 1036 ms (prosesor 200): rekam 477, layar 453, lain 65, antre 2, inti 0:2
+12-25 03:13:06.810  3490  3523 I KameraPro: 24.83 perekam: satu gambar 473 ms (prosesor 57): kirim rekam 237, lain 236, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 24.83 perekam: 2 gambar, rata 530 terlama 586 ms (prosesor 67): kirim rekam 229, lain 300, antre 4
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.01 perekam: satu gambar 183 ms (prosesor 22): kirim rekam 174, lain 9, antre 3
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.43 perekam: satu gambar 414 ms (prosesor 29): kirim rekam 133, lain 280, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.50 Sinematik: satu gambar 1085 ms (prosesor 106): rekam 723, layar 288, lain 73, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.50 Sinematik: 1 gambar, rata 1085 terlama 1085 ms (prosesor 106): rekam 723, layar 288, lain 73, antre 1, inti 0:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.79 perekam: satu gambar 127 ms (prosesor 46): kirim rekam 49, lain 78, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 25.89 satu gambar 380 ms (prosesor 73): kembalikan 11, ambil 143, kirim kecil 221, lain 6, antre 5
+12-25 03:13:06.810  3490  3523 I KameraPro: 26.02 analisis: satu gambar 87 ms (prosesor 9): cari orang 1, lacak 85, lain 1, antre 0, sampai 223 ms
+12-25 03:13:06.810  3490  3523 I KameraPro: 26.30 perekam: satu gambar 505 ms (prosesor 78): kirim rekam 73, lain 432, antre 7
+12-25 03:13:06.810  3490  3523 I KameraPro: 26.30 perekam: 6 gambar, rata 242 terlama 505 ms (prosesor 37): kirim rekam 104, lain 138, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 26.85 Sinematik: satu gambar 966 ms (prosesor 150): efek 42, rekam 399, layar 433, lain 91, antre 1
+12-25 03:13:06.810  3490  3523 I KameraPro: 26.85 perekam: satu gambar 513 ms (prosesor 97): kirim rekam 51, lain 462, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 27.75 perekam: satu gambar 902 ms (prosesor 100): kirim rekam 237, lain 665, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 27.75 perekam: 2 gambar, rata 708 terlama 902 ms (prosesor 99): kirim rekam 144, lain 563, antre 10
+12-25 03:13:06.810  3490  3523 I KameraPro: 27.77 Sinematik: satu gambar 907 ms (prosesor 173): efek 2, rekam 399, layar 457, lain 49, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 27.77 Sinematik: 2 gambar, rata 936 terlama 966 ms (prosesor 162): efek 22, rekam 399, layar 445, lain 70, antre 1, inti 0:1 1:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 27.94 perekam: satu gambar 174 ms (prosesor 15): kirim rekam 117, lain 58, antre 16
+12-25 03:13:06.810  3490  3523 I KameraPro: 28.01 kedalaman: satu gambar 1970 ms (prosesor 207): lain 1970, antre 0
+12-25 03:13:06.810  3490  3523 I KameraPro: 28.01 kedalaman: 1 gambar, rata 1970 terlama 1970 ms (prosesor 207): lain 1970, antre 0, inti 0:1
+12-25 03:13:06.810  3490  3523 I KameraPro: 28.09 perekam: satu gambar 149 ms (prosesor 15): kirim rekam 142, lain 7, antre 15
+12-25 03:13:06.810  3490  3523 I KameraPro: 28.85 perekam: 12 gambar, rata 89 terlama 174 ms (pr
+12-25 03:13:06.810  3490  3523 I KameraPro: Catatan rekaman
+12-25 03:13:06.810  3490  3523 I KameraPro: osesor 24): kirim rekam 76, lain 14, antre 16
+12-25 03:13:06.810  3490  3523 I KameraPro: 29.30 selesai: 22 gambar, 96 hilang, 111 diisi
+12-25 03:13:06.820  3490  3490 I KameraPro: Sahutan berhenti merekam: siap lagi 1573 ms
+12-25 03:13:06.825   514   545 D MPEG4Writer: reset()
+12-25 03:13:06.825   514   545 D MPEG4Writer: Video track stopping. Stop source
+12-25 03:13:06.825   514   545 D MPEG4Writer: Video track source stopping
+12-25 03:13:06.853   514  4690 I MPEG4Writer: Received total/0-length (1360/0) buffers and encoded 1359 frames. - Audio
+12-25 03:13:06.853   514  4690 I MPEG4Writer: Audio track drift time: 0 us
+12-25 03:13:08.127   514  4688 I MPEG4Writer: Received total/0-length (55/0) buffers and encoded 54 frames. - Video
+12-25 03:13:08.295  3490  3523 I KameraPro: Mutu blur diturunkan ke 2
+12-25 03:13:08.320   984  1000 W ndroid.systemui: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~Dud8sz4OptSb41fZEHUmVA==/id.tjktskamuda.kamerav60pro-JX2Di1fJSIxkp_ZFNS48qA==/base.apk' with 1 weak references
+12-25 03:13:08.426   514   545 D MPEG4Writer: Video track source stopped
+12-25 03:13:08.426   514   545 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-25 03:13:08.426   514   545 D MPEG4Writer: Audio track stopping. Stop source
+12-25 03:13:08.426   514   545 D MPEG4Writer: Audio track source stopping
+12-25 03:13:08.426   514   545 D MPEG4Writer: Audio track source stopped
+12-25 03:13:08.426   514   545 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-25 03:13:08.426   514   545 D MPEG4Writer: Duration from tracks range is [21893454, 28991999] us
+12-25 03:13:08.426   514  4686 D MPEG4Writer: 0 chunks are written in the last batch
+12-25 03:13:08.426   514   545 D MPEG4Writer: WriterThread stopped. Status:0
+12-25 03:13:08.426   514   545 I MPEG4Writer: Adjust the moov start time from 220404 us -> 220404 us
+12-25 03:13:08.426   514   545 I MPEG4Writer: The mp4 file will not be streamable.
+12-25 03:13:08.426   514   545 I MPEG4Writer: MOOV atom was written to the file
+12-25 03:13:08.426   514   545 D MPEG4Writer: release()
+12-25 03:13:08.426   514   545 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:2166274 mOffset:2165275 mMdatEndOffset:2157850 diff:999
+12-25 03:13:08.993   514   545 D MPEG4Writer: final fsync() takes 566 ms, file size 2165275
+12-25 03:13:08.994   514   545 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-25 03:13:08.994   514   545 D MPEG4Writer: Top 5 write durations(microseconds): #1:85 #2:85 #3:142 #4:383 #5:35221
+12-25 03:13:08.994   514   545 D MPEG4Writer: reset()
+12-25 03:13:08.994   514   545 D MPEG4Writer: Video track stopping. Stop source
+12-25 03:13:08.994   514   545 E MPEG4Writer: Stop() called but track is not started or stopped
+12-25 03:13:08.994   514   545 D MPEG4Writer: Audio track stopping. Stop source
+12-25 03:13:08.994   514   545 E MPEG4Writer: Stop() called but track is not started or stopped
+12-25 03:13:09.313   514  4045 D MediaRecorderService: OMX service is not available
+12-25 03:13:09.321   514  4045 D MPEG4Writer: PreAllocation enabled
+12-25 03:13:09.764  3490  3490 I KameraPro: Sahutan berhenti merekam: tersimpan 4517 ms
+12-25 03:13:10.777  3490  3519 I KameraPro: berkas: 54 gambar, 17.56 s, gambar mulai 4.34, suara mulai 0.00, 11 celah (detik +ms): 0.20 +199, 1.90 +1402, 4.67 +2771, 4.84 +99, 5.61 +700, 5.84 +233, 12.16 +6057, 12.26 +99, 14.64 +2072, 16.99 +2356, 17.16 +132
+12-25 03:13:13.456  3490  3649 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 2725 ms
+12-25 03:13:21.826  5021  5021 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@872f; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-25 03:13:29.344  3490  3494 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 1047KB AllocSpace bytes, 39(2220KB) LOS objects, 49% free, 10MB/21MB, paused 128us,564us total 403.001ms

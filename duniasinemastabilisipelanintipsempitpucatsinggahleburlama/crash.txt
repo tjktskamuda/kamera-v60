@@ -1,0 +1,30 @@
+FATAL EXCEPTION: gambar
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: Process: id.tjktskamuda.kamerav60pro, PID: 3567
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: java.lang.IllegalArgumentException: Cannot coerce value to an empty range: maximum -0.007634433 is less than minimum 0.007634433.
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at kotlin.ranges.RangesKt___RangesKt.coerceIn(_Ranges.kt:1442)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.sumber$satu$215(MesinGambar.kt:1741)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.sumber(MesinGambar.kt:1747)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.antrekan(MesinGambar.kt:1592)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.lukis(MesinGambar.kt:1215)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.jadwalkan$lambda$132(MesinGambar.kt:1045)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar.$r8$lambda$eWTj3zpfL449R3Myz3JnOAaTMDo(Unknown Source:0)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at id.tjktskamuda.kamerav60pro.MesinGambar$$ExternalSyntheticLambda91.run(D8$$SyntheticClass:0)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-25 11:11:29.158  3567  3615 E AndroidRuntime: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-25 11:11:29.177   586  5017 I DropBoxManagerService: add tag=data_app_crash isTagEnabled=true flags=0x2
+12-25 11:11:29.181   586  1869 W ActivityTaskManager:   Force finishing activity id.tjktskamuda.kamerav60pro/.MainActivity
+12-25 11:11:29.187  1009  1080 V WindowManagerShell: Transition requested (#28): android.os.BinderProxy@4b53b52 TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = null, displayChange = null, flags = 16, debugId = 28 }
+12-25 11:11:29.195  1515  4714 W ModuleInitIntentOp: Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-25 11:11:29.211  1515  4718 I MlBenchmarkInstaller: Intent: com.google.android.gms.phenotype.COMMITTED [CONTEXT service_id=340 ]
+12-25 11:11:29.211  1515  4718 I MlBenchmarkInstaller: COMMITTED Extra package name: com.google.android.gms.games [CONTEXT service_id=340 ]
+12-25 11:11:29.215  3107  3107 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=8, baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity }
+12-25 11:11:29.220  3567  3615 I Process : Sending signal. PID: 3567 SIG: 9
+12-25 11:11:29.223   393  4690 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-25 11:11:29.224  1515  4548 I MdiSyncModule: flag handling is skipping irrelevant intent.
+12-25 11:11:29.243  1515  4714 I SyncIntentOperation: Handling the intent: Intent { act=com.google.android.gms.phenotype.COMMITTED pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }. [CONTEXT service_id=80 ]
+12-25 11:11:29.250   511   542 D BufferPoolAccessor2.0: bufferpool2 0x70abc66d2848 : 0(0 size) total buffers - 0(0 size) used buffers - 44/47 (recycle/alloc) - 3/46 (fetch/transfer)
+12-25 11:11:29.251   511  1005 D BufferPoolAccessor2.0: bufferpool2 0x70abc66ce098 : 0(0 size) total buffers - 0(0 size) used buffers - 39/42 (recycle/alloc) - 3/41 (fetch/transfer)
+12-25 11:11:29.251   511  1005 D Buffe

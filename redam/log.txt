@@ -1,0 +1,354 @@
+12-26 05:52:17.557   582  1167 I ActivityManager: Force stopping id.tjktskamuda.kamerav60pro appid=10209 user=0: from pid 3264
+12-26 05:52:17.607   582  1167 I AppsFilter: interaction: PackageSetting{2dadb2b com.android.microdroid.empty_payload/10195} -> PackageSetting{4389b88 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-26 05:52:17.719   582  1067 V SplashScreenExceptionList: SplashScreen checking exception for package id.tjktskamuda.kamerav60pro (target sdk:35) -> false
+12-26 05:52:17.727   582  1067 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-26 05:52:17.739   985  1059 V WindowManagerShell: Transition requested (#10): android.os.BinderProxy@c851695 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity } baseActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} topActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} origActivity=null realActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} numActivities=1 lastActiveTime=41503 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@dca33aa} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{a51fb9b id.tjktskamuda.kamerav60pro.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2392 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 10 }
+12-26 05:52:17.784   582   618 I ActivityManager: Start proc 3292:id.tjktskamuda.kamerav60pro/u0a209 for next-top-activity {id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}
+12-26 05:52:17.861  3292  3292 I da.kamerav60pro: Using CollectorTypeCMC GC.
+12-26 05:52:17.861  3292  3292 W da.kamerav60pro: Unexpected CPU variant for x86: x86_64.
+12-26 05:52:17.861  3292  3292 W da.kamerav60pro: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-26 05:52:17.865  3292  3292 E da.kamerav60pro: Not starting debugger since process cannot load the jdwp agent.
+12-26 05:52:17.909  3292  3292 D nativeloader: Configuring clns-7 for other apk /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/lib/x86_64:/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/id.tjktskamuda.kamerav60pro
+12-26 05:52:17.927   582  1167 D CoreBackPreview: Window{c2d754a u0 Splash Screen id.tjktskamuda.kamerav60pro}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@5767f0, mPriority=0, mIsAnimationCallback=false}
+12-26 05:52:18.277   582   608 I AppsFilter: interaction: PackageSetting{2dadb2b com.android.microdroid.empty_payload/10195} -> PackageSetting{7a239c8 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-26 05:52:18.440  3292  3292 D nativeloader: Load /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/lib/x86_64/libfokus.so using ns clns-7 from class loader (caller=/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk): ok
+12-26 05:52:18.460   582   607 E AppHibernationService: Package id.tjktskamuda.kamerav60pro is not installed for user 0
+12-26 05:52:18.474   582   607 E AppHibernationService: Package id.tjktskamuda.kamerav60pro is not installed for any user
+12-26 05:52:18.475   582   607 E AppHibernationService: Package id.tjktskamuda.kamerav60pro is not installed for user 0
+12-26 05:52:18.475   582   607 E AppHibernationService: Package id.tjktskamuda.kamerav60pro is not installed for any user
+12-26 05:52:18.593  3292  3292 I KameraPro: Mesin disiapkan 35 ms, tampilan 122 ms
+12-26 05:52:18.619  3292  3336 I KameraPro: Bunyi dan galeri disiapkan 133 ms
+12-26 05:52:18.694  3292  3292 I KameraPro: Sahutan buka aplikasi: daftar lensa 258 ms
+12-26 05:52:18.706   516   560 I CameraService: CameraService::connect call (PID 3292 "id.tjktskamuda.kamerav60pro", camera ID 0) and Camera API version 2
+12-26 05:52:18.711   516   560 I Camera2ClientBase: Camera 0: Opened. Client: id.tjktskamuda.kamerav60pro (PID 3292, UID 10209)
+12-26 05:52:18.716   582  1166 D CoreBackPreview: Window{cc0de77 u0 id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c471b26, mPriority=0, mIsAnimationCallback=false}
+12-26 05:52:19.000   582   605 V WindowManager: Sent Transition (#10) createdAt=12-26 05:52:17.702 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=id.tjktskamuda.kamerav60pro/.MainActivity } baseActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} topActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} origActivity=null realActivity=ComponentInfo{id.tjktskamuda.kamerav60pro/id.tjktskamuda.kamerav60pro.MainActivity} numActivities=1 lastActiveTime=41503 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{f5b3f27 Task{841d73d #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{641f5d4 id.tjktskamuda.kamerav60pro.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2392 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 10 }
+12-26 05:52:19.000   582   605 V WindowManager:         {WCT{RemoteToken{f5b3f27 Task{841d73d #9 type=standard A=10209:id.tjktskamuda.kamerav60pro}}} m=OPEN f=NONE leash=Surface(name=Task=9)/@0xe8bf0c5 sb=Rect(0, 0 - 1080, 2392) eb=Rect(0, 0 - 1080, 2392) d=0 taskParent=-1},
+12-26 05:52:19.547  1171  1171 D CarrierSvcBindHelper: onPackageAdded: id.tjktskamuda.kamerav60pro
+12-26 05:52:19.555  1171  1397 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-26 05:52:19.556  1171  1171 D CarrierSvcBindHelper: onHandleForceStop: [id.tjktskamuda.kamerav60pro]
+12-26 05:52:19.822   582  1067 D CoreBackPreview: Window{c2d754a u0 Splash Screen id.tjktskamuda.kamerav60pro EXITING}: Setting back callback null
+12-26 05:52:19.822   582  1270 W InputManager-JNI: Input channel object 'c2d754a Splash Screen id.tjktskamuda.kamerav60pro (client)' was disposed without first being removed with the input manager!
+12-26 05:52:19.847   582   605 I ActivityTaskManager: Displayed id.tjktskamuda.kamerav60pro/.MainActivity for user 0: +2s64ms
+12-26 05:52:20.241  1549  1549 I AiAiEcho: AppFetcherImplV2 updateApps package:[id.tjktskamuda.kamerav60pro], userId:[0], reason:[package is added.].
+12-26 05:52:20.245   582   957 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10209, mPackageName='id.tjktskamuda.kamerav60pro, mAppProcessToken='null'}
+12-26 05:52:20.476   582   582 I AppsFilter: interaction: PackageSetting{2dadb2b com.android.microdroid.empty_payload/10195} -> PackageSetting{7a239c8 id.tjktskamuda.kamerav60pro/10209} BLOCKED
+12-26 05:52:20.485   582   949 D ShortcutService: adding package: id.tjktskamuda.kamerav60pro userId0
+12-26 05:52:20.485   582   949 D ShortcutService: handlePackageAdded: id.tjktskamuda.kamerav60pro user=0
+12-26 05:52:20.485   582   949 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-26 05:52:20.486   582   949 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-26 05:52:21.652   582   712 I ImeTracker: id.tjktskamuda.kamerav60pro:5f652745: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-26 05:52:21.652   582   712 I ImeTracker: id.tjktskamuda.kamerav60pro:5f652745: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 05:52:21.728  3292  3450 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=id.tjktskamuda.kamerav60pro
+12-26 05:52:21.862  1428  1428 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=id.tjktskamuda.kamerav60pro, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 05:52:21.891   582   602 W PackageConfigPersister: App-specific configuration not found for packageName: id.tjktskamuda.kamerav60pro and userId: 0
+12-26 05:52:21.957   582   934 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-26 05:52:21.957   582   934 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package id.tjktskamuda.kamerav60pro isStopped false
+12-26 05:52:22.007  2747  2755 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:22.099  2747  2773 D SessionCommitReceiver: Removing PromiseIcon for package: id.tjktskamuda.kamerav60pro, install reason: 0, alreadyAddedPromiseIcon: false
+12-26 05:52:22.105   985  1006 W ndroid.systemui: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 2 weak references
+12-26 05:52:22.156   582   949 D ShortcutService: changing package: id.tjktskamuda.kamerav60pro userId0
+12-26 05:52:22.156   582   949 D ShortcutService: handlePackageChanged: id.tjktskamuda.kamerav60pro user=0
+12-26 05:52:22.156   582   949 D ShortcutService: rescanPackageIfNeeded 0@id.tjktskamuda.kamerav60pro, forceRescan=true , isNewApp=true
+12-26 05:52:22.156   582   949 D ShortcutService: Package id.tjktskamuda.kamerav60pro has 0 manifest shortcut(s), and 0 share target(s)
+12-26 05:52:22.271  3292  3292 I KameraPro: Sahutan buka aplikasi: gambar pertama 3835 ms
+12-26 05:52:22.691  1171  1171 D CarrierSvcBindHelper: onPackageModified: id.tjktskamuda.kamerav60pro
+12-26 05:52:23.289  1171  1397 D ImsResolver: maybeAddedImsService, packageName: id.tjktskamuda.kamerav60pro
+12-26 05:52:23.866  1572  1579 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:24.356  1464  1470 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:25.266  1549  1549 I AiAiEcho: AppFetcherImpl onPackageChanged id.tjktskamuda.kamerav60pro.
+12-26 05:52:25.267  1549  2333 I AiAiEcho: AppIndexer Package:[id.tjktskamuda.kamerav60pro] UserProfile:[0] Enabled:[true].
+12-26 05:52:25.267  1549  2333 I AiAiEcho: AppFetcherImplV2 updateApps package:[id.tjktskamuda.kamerav60pro], userId:[0], reason:[package is updated.].
+12-26 05:52:25.842  2747  2773 D PackageUpdatedTask: Package updated: mOp=ADD packages=[id.tjktskamuda.kamerav60pro]
+12-26 05:52:26.932   986   986 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: id.tjktskamuda.kamerav60pro, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-26 05:52:27.083   454   454 I WVCdm   : [oemcrypto_adapter_dynamic.cpp(841):Initialize] L3 Initialized. Trying L1.
+12-26 05:52:27.084   454   454 E WVCdm   : [oemcrypto_adapter_dynamic.cpp(1326):ValidateOrInstallL1KeyboxOrCert] L1 not initialized. Falling back to L3
+12-26 05:52:27.084   454   454 I WVCdm   : [oemcrypto_adapter_dynamic.cpp(890):Level1Terminate] L1 Terminate not needed
+12-26 05:52:27.084   454   454 D WVCdm   : [crypto_session.cpp(453):CacheVersion] OEMCrypto version (L3 security level): 18.3
+12-26 05:52:27.117   454   454 I WVCdm   : [(0):] L3 Terminate.
+12-26 05:52:27.130   454   454 I WVCdm   : [oemcrypto_adapter_dynamic.cpp(841):Initialize] L3 Initialized. Trying L1.
+12-26 05:52:27.130   454   454 E WVCdm   : [oemcrypto_adapter_dynamic.cpp(1326):ValidateOrInstallL1KeyboxOrCert] L1 not initialized. Falling back to L3
+12-26 05:52:27.130   454   454 I WVCdm   : [oemcrypto_adapter_dynamic.cpp(890):Level1Terminate] L1 Terminate not needed
+12-26 05:52:27.130   454   454 D WVCdm   : [crypto_session.cpp(453):CacheVersion] OEMCrypto version (L3 security level): 18.3
+12-26 05:52:27.193   454   454 I WVCdm   : [(0):] L3 Terminate.
+12-26 05:52:28.064  3292  3314 I da.kamerav60pro: Background concurrent mark compact GC freed 3722KB AllocSpace bytes, 249(5772KB) LOS objects, 49% free, 5143KB/10MB, paused 86us,10.297ms total 192.038ms
+12-26 05:52:28.330  2747  2773 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[id.tjktskamuda.kamerav60pro]
+12-26 05:52:29.235  1302  3601 I FontLog : Package id.tjktskamuda.kamerav60pro has no metadata [CONTEXT service_id=132 ]
+12-26 05:52:29.354  3658  3658 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8708; boundsInParent: Rect(0, 0 - 1080, 1440); boundsInScreen: Rect(0, 352 - 1080, 1792); boundsInWindow: Rect(0, 352 - 1080, 1792); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:52:29.610  2747  2755 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:30.222  1572  3699 I Blockstore: [DataStoreImpl] Clearing Blockstore Data for package id.tjktskamuda.kamerav60pro [CONTEXT service_id=258 ]
+12-26 05:52:31.530  3292  3292 I KameraPro: Tirai jadi 326 ms
+12-26 05:52:33.558   524  1071 D MediaRecorderService: OMX service is not available
+12-26 05:52:33.599   524  1071 D MPEG4Writer: PreAllocation enabled
+12-26 05:52:34.774  3292  3385 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=1 in void android.hardware.camera2.impl.CameraDeviceImpl$4.run() for 2.729s
+12-26 05:52:34.782  3292  3321 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 2.737s
+12-26 05:52:34.798  1174  1199 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:35.343  3292  3292 I KameraPro: Sahutan ganti mode: gambar pertama 4140 ms
+12-26 05:52:36.184  1174  1199 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:36.253  1572  1579 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:37.707  3292  3292 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@id.tjktskamuda.kamerav60pro>
+12-26 05:52:39.107  3292  3451 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 4287 ms
+12-26 05:52:42.520  4034  4034 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8714; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:52:47.744  4170  4170 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8719; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:52:48.321  1464  1470 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:48.671  1572  1579 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:51.760  3292  3385 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$4.run() for 1.331s
+12-26 05:52:51.814  3292  3319 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=1 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 1.353s
+12-26 05:52:53.375  1549  1557 W ogle.android.as: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:54.993  3292  3340 I KameraPro: Lensa 0 ke 0: berurutan, siap setelah 1446 ms, geser 0 0.000 0.000 skala 1.000
+12-26 05:52:55.766  3292  3340 I KameraPro: Menyamakan lensa 0: 0 berhasil, 0 gagal, 2219 ms, Koreksi(r=1.0, g=1.0, b=1.0, rg=0.0, rb=0.0, gr=0.0, gb=0.0, br=0.0, bg=0.0, hr=0.0, hg=0.0, hb=0.0, kontras=1.0)
+12-26 05:52:56.803   524  1071 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-26 05:52:56.803   524  1071 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-26 05:52:56.803   524  1071 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-26 05:52:56.803   524  1071 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: 8113919 bps and the estimated moov size 3192 bytes
+12-26 05:52:56.855   524  1071 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:52:57.052   524  1071 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:52:57.140  3292  3292 I KameraPro: Sahutan mulai merekam: berjalan 1164 ms
+12-26 05:52:57.195  1464  1470 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:52:57.368   524  4349 I MPEG4Writer: setStartTimestampUs: 181015
+12-26 05:52:57.368   524  4349 I MPEG4Writer: Earliest track starting time: 181015
+12-26 05:53:01.367   524  4344 I MPEG4Writer: setStartTimestampUs: 1825577
+12-26 05:53:05.989  3292  3340 I KameraPro: Rekaman: 11 bingkai, 120 hilang, tertinggal 100%, langsung; GPU ?+? ms, tunggu 258.1+435.9 ms, antre 100%, pegang 12/15, bintik 0.008, dilewati 27, 68 hilang di awal
+12-26 05:53:05.989  3292  3340 I KameraPro: Catatan rekaman
+12-26 05:53:05.989  3292  3340 I KameraPro: Rekaman 1280 x 720, 30/detik, lensa 0
+12-26 05:53:05.989  3292  3340 I KameraPro: 0.01 peredam aplikasi, jalur pratinjau, tanpa lensa siaga, 3x dari telefoto, gelap -1.1
+12-26 05:53:05.989  3292  3340 I KameraPro: 0.35 perekam mulai, sudah siaga (bak 0 ms, 10 gambar 4287 ms)
+12-26 05:53:05.989  3292  3340 I KameraPro: 0.84 satu gambar 845 ms (prosesor 118): lain 844, antre 5
+12-26 05:53:05.989  3292  3340 I KameraPro: 0.88 L0 hilang 14, dipotret 0, pegang 6/15, antre 4, diolah 1291 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 1.14 pajanan L0: ISO 100 x 100%, 4.5 ms, gelap -1.1
+12-26 05:53:05.989  3292  3340 I KameraPro: 1.65 satu gambar 800 ms (prosesor 127): kembalikan 36, ambil 3, lain 761, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 1.65 2 gambar, rata 822 terlama 845 ms (prosesor 123): kembalikan 18, ambil 2, lain 803, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 2.44 satu gambar 788 ms (prosesor 83): ambil 1, lain 787, antre 9
+12-26 05:53:05.989  3292  3340 I KameraPro: 2.63 L0 hilang 5, dipotret 0, pegang 12/15, antre 10, diolah 2551 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 3.42 satu gambar 983 ms (prosesor 116): kembalikan 34, ambil 155, lain 794, antre 13
+12-26 05:53:05.989  3292  3340 I KameraPro: 3.42 2 gambar, rata 885 terlama 983 ms (prosesor 99): kembalikan 17, ambil 78, lain 790, antre 13
+12-26 05:53:05.989  3292  3340 I KameraPro: 3.46 HP tertinggal, antrean dipendekkan
+12-26 05:53:05.989  3292  3340 I KameraPro: 4.34 satu gambar 915 ms (prosesor 150): kembalikan 37, ambil 4, lain 874, antre 9
+12-26 05:53:05.989  3292  3340 I KameraPro: 5.36 satu gambar 893 ms (prosesor 197): ambil 39, lain 854, antre 8
+12-26 05:53:05.989  3292  3340 I KameraPro: 5.36 2 gambar, rata 904 terlama 915 ms (prosesor 173): kembalikan 18, ambil 21, lain 864, antre 9
+12-26 05:53:05.989  3292  3340 I KameraPro: 6.14 satu gambar 777 ms (prosesor 111): kembalikan 14, ambil 1, lain 762, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 6.20 L0 hilang 26, dipotret 3, pegang 5/15, antre 3, diolah 789 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 6.94 satu gambar 798 ms (prosesor 144): kembalikan 30, ambil 23, lain 745, antre 7
+12-26 05:53:05.989  3292  3340 I KameraPro: 6.94 2 gambar, rata 788 terlama 798 ms (prosesor 128): kembalikan 22, ambil 12, lain 753, antre 7
+12-26 05:53:05.989  3292  3340 I KameraPro: 6.94 L0 hilang 23, dipotret 3, pegang 5/15, antre 3, diolah 565 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 7.72 satu gambar 774 ms (prosesor 102): lain 774, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 7.72 L0 hilang 23, dipotret 3, pegang 4/15, antre 2, diolah 487 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 8.49 satu gambar 776 ms (prosesor 153): ambil 1, lain 775, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 8.49 2 gambar, rata 775 terlama 776 ms (prosesor 128): ambil 1, lain 775, antre 6
+12-26 05:53:05.989  3292  3340 I KameraPro: 8.50 L0 hilang 29, dipotret 3, pegang 4/15, antre 2, diolah 513 ms sesudah datang, rana 4.5 ms
+12-26 05:53:05.989  3292  3340 I KameraPro: 9.19 satu gambar 701 ms (prosesor 236): kembalikan 8, ambil 1, lain 692, antre 5
+12-26 05:53:05.989  3292  3340 I KameraPro: 9.19 selesai: 11 gambar, 120 hilang, 0 diisi
+12-26 05:53:06.025  3292  3292 I KameraPro: Sahutan berhenti merekam: siap lagi 1255 ms
+12-26 05:53:06.029   524  1072 D MPEG4Writer: reset()
+12-26 05:53:06.029   524  1072 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:53:06.029   524  1072 D MPEG4Writer: Video track source stopping
+12-26 05:53:06.075   524  4349 I MPEG4Writer: Received total/0-length (420/0) buffers and encoded 419 frames. - Audio
+12-26 05:53:06.075   524  4349 I MPEG4Writer: Audio track drift time: 0 us
+12-26 05:53:07.342   524  4344 I MPEG4Writer: Received total/0-length (8/0) buffers and encoded 7 frames. - Video
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Video track source stopped
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Audio track source stopping
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Audio track source stopped
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-26 05:53:07.346   524  1072 D MPEG4Writer: Duration from tracks range is [8710380, 8938666] us
+12-26 05:53:07.346   524  4339 D MPEG4Writer: 0 chunks are written in the last batch
+12-26 05:53:07.346   524  1072 D MPEG4Writer: WriterThread stopped. Status:0
+12-26 05:53:07.346   524  1072 I MPEG4Writer: Adjust the moov start time from 181015 us -> 181015 us
+12-26 05:53:07.346   524  1072 I MPEG4Writer: MOOV atom was written to the file
+12-26 05:53:07.346   524  1072 D MPEG4Writer: release()
+12-26 05:53:07.346   524  1072 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:134769 mOffset:3149 mMdatEndOffset:130661 diff:4108
+12-26 05:53:07.808   524  1072 D MPEG4Writer: final fsync() takes 462 ms, file size 130661
+12-26 05:53:07.810   524  1072 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-26 05:53:07.810   524  1072 D MPEG4Writer: Top 5 write durations(microseconds): #1:13 #2:43 #3:47 #4:1699 #5:33652
+12-26 05:53:07.810   524  1072 D MPEG4Writer: reset()
+12-26 05:53:07.810   524  1072 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:53:07.810   524  1072 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:53:07.810   524  1072 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:53:07.810   524  1072 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:53:08.991  3292  3292 I KameraPro: Sahutan berhenti merekam: tersimpan 4221 ms
+12-26 05:53:09.486   524  1056 D MediaRecorderService: OMX service is not available
+12-26 05:53:09.487   524  2432 D MPEG4Writer: PreAllocation enabled
+12-26 05:53:10.309  3292  3336 I KameraPro: berkas: 7 gambar, 7.07 s, gambar mulai 1.64, suara mulai 0.00, 6 celah (detik +ms): 1.03 +1032, 2.56 +1525, 3.44 +886, 4.26 +813, 5.06 +800, 6.06 +1004
+12-26 05:53:12.792  4525  4525 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8723; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:53:15.102  3292  3451 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 5057 ms
+12-26 05:53:18.824  4598  4598 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@872d; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:53:27.604   524  1072 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-26 05:53:27.604   524  1072 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-26 05:53:27.605   524  1072 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-26 05:53:27.653   524  1072 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: 8113919 bps and the estimated moov size 3192 bytes
+12-26 05:53:27.653   524  1072 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:53:27.659   524  1072 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:53:27.675  3292  3292 I KameraPro: Sahutan mulai merekam: berjalan 823 ms
+12-26 05:53:27.986   524  4690 I MPEG4Writer: setStartTimestampUs: 220316
+12-26 05:53:27.986   524  4690 I MPEG4Writer: Earliest track starting time: 220316
+12-26 05:53:31.859   524  4688 I MPEG4Writer: setStartTimestampUs: 687976
+12-26 05:53:32.200  1464  1470 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:53:36.325  3292  3340 I KameraPro: Rekaman: 12 bingkai, 72 hilang, tertinggal 100%, langsung; GPU ?+? ms, tunggu 251.9+397.4 ms, antre 100%, pegang 15/15, bintik 0.008, dilewati 31, 72 hilang di awal
+12-26 05:53:36.325  3292  3340 I KameraPro: Catatan rekaman
+12-26 05:53:36.325  3292  3340 I KameraPro: Rekaman 1280 x 720, 30/detik, lensa 0
+12-26 05:53:36.325  3292  3340 I KameraPro: 0.00 peredam aplikasi, jalur pratinjau, tanpa lensa siaga, 3x dari telefoto, gelap -1.2
+12-26 05:53:36.325  3292  3340 I KameraPro: 0.07 perekam mulai, sudah siaga (bak 0 ms, 10 gambar 5057 ms)
+12-26 05:53:36.325  3292  3340 I KameraPro: 0.67 satu gambar 672 ms (prosesor 110): ambil 25, lain 646, antre 8
+12-26 05:53:36.325  3292  3340 I KameraPro: 1.51 satu gambar 836 ms (prosesor 58): kembalikan 3, ambil 2, lain 831, antre 13
+12-26 05:53:36.325  3292  3340 I KameraPro: 1.51 2 gambar, rata 754 terlama 836 ms (prosesor 84): kembalikan 2, ambil 14, lain 739, antre 13
+12-26 05:53:36.325  3292  3340 I KameraPro: 1.51 L0 hilang 1, dipotret 0, pegang 14/15, antre 12, diolah 1985 ms sesudah datang, rana 4.5 ms
+12-26 05:53:36.325  3292  3340 I KameraPro: 2.15 satu gambar 643 ms (prosesor 164): lain 642, antre 13
+12-26 05:53:36.325  3292  3340 I KameraPro: 2.95 satu gambar 779 ms (prosesor 210): ambil 1, lain 778, antre 13
+12-26 05:53:36.325  3292  3340 I KameraPro: 2.95 2 gambar, rata 711 terlama 779 ms (prosesor 187): ambil 1, lain 710, antre 13
+12-26 05:53:36.325  3292  3340 I KameraPro: 2.96 HP tertinggal, antrean dipendekkan
+12-26 05:53:36.325  3292  3340 I KameraPro: 3.71 satu gambar 763 ms (prosesor 161): kembalikan 8, ambil 2, lain 754, antre 9
+12-26 05:53:36.325  3292  3340 I KameraPro: 4.39 satu gambar 672 ms (prosesor 202): ambil 16, lain 656, antre 9
+12-26 05:53:36.325  3292  3340 I KameraPro: 4.39 2 gambar, rata 718 terlama 763 ms (prosesor 181): kembalikan 4, ambil 9, lain 705, antre 9
+12-26 05:53:36.325  3292  3340 I KameraPro: 5.08 satu gambar 684 ms (prosesor 44): lain 683, antre 6
+12-26 05:53:36.325  3292  3340 I KameraPro: 5.09 L0 hilang 10, dipotret 3, pegang 5/15, antre 3, diolah 715 ms sesudah datang, rana 4.5 ms
+12-26 05:53:36.325  3292  3340 I KameraPro: 5.77 satu gambar 691 ms (prosesor 100): kembalikan 7, ambil 1, lain 683, antre 6
+12-26 05:53:36.325  3292  3340 I KameraPro: 5.77 2 gambar, rata 687 terlama 691 ms (prosesor 72): kembalikan 4, ambil 1, lain 683, antre 6
+12-26 05:53:36.325  3292  3340 I KameraPro: 6.51 satu gambar 738 ms (prosesor 75): kembalikan 4, ambil 16, lain 719, antre 7
+12-26 05:53:36.325  3292  3340 I KameraPro: 6.53 L0 hilang 25, dipotret 3, pegang 6/15, antre 4, diolah 502 ms sesudah datang, rana 4.5 ms
+12-26 05:53:36.325  3292  3340 I KameraPro: 7.21 satu gambar 699 ms (prosesor 224): kembalikan 2, ambil 24, lain 673, antre 6
+12-26 05:53:36.325  3292  3340 I KameraPro: 7.21 2 gambar, rata 719 terlama 738 ms (prosesor 150): kembalikan 3, ambil 20, lain 696, antre 7
+12-26 05:53:36.325  3292  3340 I KameraPro: 7.22 L0 hilang 14, dipotret 3, pegang 6/15, antre 4, diolah 700 ms sesudah datang, rana 4.5 ms
+12-26 05:53:36.325  3292  3340 I KameraPro: 8.05 satu gambar 840 ms (prosesor 135): kembalikan 3, ambil 2, lain 835, antre 9
+12-26 05:53:36.325  3292  3340 I KameraPro: 8.05 L0 hilang 22, dipotret 4, pegang 6/15, antre 4, diolah 569 ms sesudah datang, rana 4.5 ms
+12-26 05:53:36.325  3292  3340 I KameraPro: 8.72 satu gambar 670 ms (prosesor 91): lain 669, antre 7
+12-26 05:53:36.325  3292  3340 I KameraPro: 8.72 2 gambar, rata 755 terlama 840 ms (prosesor 113): kembalikan 2, ambil 1, lain 752, antre 9
+12-26 05:53:36.325  3292  3340 I KameraPro: 8.72 selesai: 12 gambar, 72 hilang, 0 diisi
+12-26 05:53:36.343  3292  3292 I KameraPro: Sahutan berhenti merekam: siap lagi 935 ms
+12-26 05:53:36.343   524  1072 D MPEG4Writer: reset()
+12-26 05:53:36.343   524  1072 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:53:36.343   524  1072 D MPEG4Writer: Video track source stopping
+12-26 05:53:36.404   524  4690 I MPEG4Writer: Received total/0-length (395/0) buffers and encoded 394 frames. - Audio
+12-26 05:53:36.404   524  4690 I MPEG4Writer: Audio track drift time: 0 us
+12-26 05:53:37.786   524  4688 I MPEG4Writer: Received total/0-length (9/0) buffers and encoded 8 frames. - Video
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Video track source stopped
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Audio track source stopping
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Audio track source stopped
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-26 05:53:37.820   524  1072 D MPEG4Writer: Duration from tracks range is [7728574, 8405334] us
+12-26 05:53:37.821   524  4686 D MPEG4Writer: 0 chunks are written in the last batch
+12-26 05:53:37.821   524  1072 D MPEG4Writer: WriterThread stopped. Status:0
+12-26 05:53:37.821   524  1072 I MPEG4Writer: Adjust the moov start time from 220316 us -> 220316 us
+12-26 05:53:37.821   524  1072 I MPEG4Writer: MOOV atom was written to the file
+12-26 05:53:37.821   524  1072 D MPEG4Writer: release()
+12-26 05:53:37.821   524  1072 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:136105 mOffset:3081 mMdatEndOffset:132085 diff:4020
+12-26 05:53:37.834   524  1072 D MPEG4Writer: final fsync() takes 12 ms, file size 132085
+12-26 05:53:37.834   524  1072 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-26 05:53:37.834   524  1072 D MPEG4Writer: Top 5 write durations(microseconds): #1:16 #2:25 #3:26 #4:42 #5:47978
+12-26 05:53:37.834   524  1072 D MPEG4Writer: reset()
+12-26 05:53:37.834   524  1072 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:53:37.834   524  1072 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:53:37.834   524  1072 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:53:37.834   524  1072 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:53:38.681  1174  1199 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:53:38.820  3292  3292 I KameraPro: Sahutan berhenti merekam: tersimpan 3412 ms
+12-26 05:53:38.858   524  4520 D MediaRecorderService: OMX service is not available
+12-26 05:53:38.865   524  4520 D MPEG4Writer: PreAllocation enabled
+12-26 05:53:39.386  3292  3336 I KameraPro: berkas: 8 gambar, 7.26 s, gambar mulai 0.47, suara mulai 0.00, 7 celah (detik +ms): 1.03 +1034, 2.89 +1856, 3.26 +365, 4.36 +1105, 5.22 +856, 5.71 +495, 6.49 +773
+12-26 05:53:45.019  3292  3451 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 5375 ms
+12-26 05:53:47.316  4847  4847 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@873b; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:53:49.885  3292  3338 D nativeloader: Load /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/lib/x86_64/libonnxruntime4j_jni.so using ns clns-7 from class loader (caller=/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk): ok
+12-26 05:53:49.943  3292  3337 W da.kamerav60pro: Long monitor contention with owner kedalaman (3338) at void java.lang.Runtime.loadLibrary0(java.lang.ClassLoader, java.lang.Class, java.lang.String)(Runtime.java:1083) waiters=0 in void java.lang.Runtime.loadLibrary0(java.lang.ClassLoader, java.lang.Class, java.lang.String) for 461ms
+12-26 05:53:49.982  3292  3314 I da.kamerav60pro: Background concurrent mark compact GC freed 3601KB AllocSpace bytes, 15(376KB) LOS objects, 49% free, 9954KB/19MB, paused 206us,564us total 504.220ms
+12-26 05:53:50.019  3292  3337 D nativeloader: Load /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/lib/x86_64/libtensorflowlite_jni.so using ns clns-7 from class loader (caller=/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk): ok
+12-26 05:53:50.020  3292  3337 D nativeloader: Load libtensorflowlite_jni_gms_client.so using ns clns-7 from class loader (caller=/data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk): dlopen failed: library "libtensorflowlite_jni_gms_client.so" not found
+12-26 05:53:50.907  1464  1470 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:53:53.152  3292  3314 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 676KB AllocSpace bytes, 0(0B) LOS objects, 49% free, 9726KB/18MB, paused 83us,536us total 165.327ms
+12-26 05:54:06.598   524  4520 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-26 05:54:06.598   524  4520 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-26 05:54:06.599   524  4520 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-26 05:54:06.599   524  4520 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: 8113919 bps and the estimated moov size 3192 bytes
+12-26 05:54:06.604   524  4520 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:54:06.605   524  4520 I MPEG4Writer: Start time offset: 100000 us
+12-26 05:54:06.698  3292  3292 I KameraPro: Sahutan mulai merekam: berjalan 3142 ms
+12-26 05:54:06.852   524  5062 I MPEG4Writer: setStartTimestampUs: 27440
+12-26 05:54:06.852   524  5062 I MPEG4Writer: Earliest track starting time: 27440
+12-26 05:54:07.343  3292  3314 I da.kamerav60pro: NativeAlloc concurrent mark compact GC freed 750KB AllocSpace bytes, 6(5320KB) LOS objects, 49% free, 10MB/20MB, paused 117us,9.564ms total 570.082ms
+12-26 05:54:13.012   524  5059 I MPEG4Writer: setStartTimestampUs: 814847
+12-26 05:54:13.766  3292  3340 I KameraPro: Rekaman: 7 bingkai, 17 hilang, tertinggal 100%, langsung; GPU ?+? ms, tunggu 0.0+0.0 ms, antre 100%, pegang 15/15, bintik 0.008, dilewati 28, 17 hilang di awal, Sinematik 6 jadi 0 dilewati, GPU efek ?+? ms, 1 bingkai/detik, gambar 744 ms, mutu 3/3, analisis 46 ms, kedalaman 2354 ms (168 x 308), inti cepat tidak ada
+12-26 05:54:13.766  3292  3340 I KameraPro: Catatan rekaman
+12-26 05:54:13.766  3292  3340 I KameraPro: Rekaman 1280 x 720, 30/detik, lensa 0
+12-26 05:54:13.766  3292  3340 I KameraPro: 0.68 satu gambar 682 ms (prosesor 63): kembalikan 21, ambil 20, kirim kecil 563, lain 78, antre 9
+12-26 05:54:13.766  3292  3340 I KameraPro: 1.14 Sinematik: satu gambar 460 ms (prosesor 107): layar 172, lain 288, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 1.17 L0 hilang 1, dipotret 1, pegang 15/15, antre 13, diolah 1563 ms sesudah datang, rana 4.4 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 1.81 satu gambar 663 ms (prosesor 216): kembalikan 4, ambil 18, kirim kecil 637, lain 4, antre 13
+12-26 05:54:13.766  3292  3340 I KameraPro: 1.81 2 gambar, rata 672 terlama 682 ms (prosesor 140): kembalikan 12, ambil 19, kirim kecil 600, lain 41, antre 13
+12-26 05:54:13.766  3292  3340 I KameraPro: 1.82 analisis: 2 gambar, rata 33 terlama 45 ms (prosesor 8): lacak 33, antre 0, inti 1:1 2:1, sampai 293 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.23 kedalaman: satu gambar 2568 ms (prosesor 300): lain 2568, antre 0
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.23 kedalaman: 1 gambar, rata 2568 terlama 2568 ms (prosesor 300): lain 2568, antre 0, inti 1:1
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.28 Sinematik: satu gambar 474 ms (prosesor 138): efek 2, layar 133, lain 339, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.28 Sinematik: 2 gambar, rata 467 terlama 474 ms (prosesor 122): efek 1, layar 152, lain 313, antre 1, inti 1:2 2:1 3:1
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.28 L0 hilang 16, dipotret 1, pegang 13/15, antre 11, diolah 2613 ms sesudah datang, rana 4.4 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.78 satu gambar 499 ms (prosesor 177): kirim kecil 491, lain 8, antre 13
+12-26 05:54:13.766  3292  3340 I KameraPro: 2.87 analisis: satu gambar 73 ms (prosesor 8): lacak 69, lain 4, antre 0, sampai 315 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 3.29 Sinematik: satu gambar 491 ms (prosesor 62): efek 1, layar 185, lain 305, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 3.29 HP tertinggal, antrean dipendekkan
+12-26 05:54:13.766  3292  3340 I KameraPro: 3.90 satu gambar 575 ms (prosesor 140): ambil 4, kirim kecil 569, lain 2, antre 10
+12-26 05:54:13.766  3292  3340 I KameraPro: 3.90 2 gambar, rata 537 terlama 575 ms (prosesor 158): ambil 2, kirim kecil 530, lain 5, antre 13
+12-26 05:54:13.766  3292  3340 I KameraPro: 4.21 analisis: satu gambar 71 ms (prosesor 6): lacak 48, lain 22, antre 0, sampai 363 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 4.21 analisis: 2 gambar, rata 72 terlama 73 ms (prosesor 7): lacak 59, lain 13, antre 0, inti 0:1 1:1, sampai 363 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 4.36 Sinematik: satu gambar 458 ms (prosesor 35): layar 92, lain 366, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 4.36 Sinematik: 2 gambar, rata 475 terlama 491 ms (prosesor 49): efek 1, layar 139, lain 335, antre 1, inti 0:1 2:1
+12-26 05:54:13.766  3292  3340 I KameraPro: 5.02 satu gambar 659 ms (prosesor 246): kembalikan 17, ambil 14, kirim kecil 627, lain 1, antre 9
+12-26 05:54:13.766  3292  3340 I KameraPro: 5.45 analisis: satu gambar 194 ms (prosesor 12): lacak 194, antre 0, sampai 411 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 5.46 Sinematik: satu gambar 445 ms (prosesor 120): layar 112, lain 333, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.03 satu gambar 569 ms (prosesor 157): kembalikan 16, ambil 9, kirim kecil 541, lain 3, antre 8
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.03 2 gambar, rata 614 terlama 659 ms (prosesor 201): kembalikan 16, ambil 12, kirim kecil 584, lain 2, antre 9
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.21 analisis: satu gambar 157 ms (prosesor 11): cari orang 1, lacak 155, antre 0, sampai 425 ms
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.47 kedalaman: satu gambar 2260 ms (prosesor 342): lain 2260, antre 0
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.48 kedalaman: 1 gambar, rata 2260 terlama 2260 ms (prosesor 342): lain 2260, antre 0, inti 2:1
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.49 Sinematik: satu gambar 457 ms (prosesor 72): efek 1, layar 123, lain 333, antre 1
+12-26 05:54:13.766  3292  3340 I KameraPro: 6.49 Sinematik: 2 gambar, rata 451 terlama 457 ms (prosesor 96): efek 1, layar 117, lain 333, antre 1, inti 0:1 3:1
+12-26 05:54:13.766  3292  3340 I KameraPro: 7.02 satu gambar 527 ms (prosesor 197): kirim kecil 511, lain 15, antre 8
+12-26 05:54:13.766  3292  3340 I KameraPro: 7.02 selesai: 7 gambar, 17 hilang, 0 diisi
+12-26 05:54:13.771  3292  3292 I KameraPro: Sahutan berhenti merekam: siap lagi 1514 ms
+12-26 05:54:13.808   524  5062 I MPEG4Writer: Received total/0-length (331/0) buffers and encoded 330 frames. - Audio
+12-26 05:54:13.808   524  5062 I MPEG4Writer: Audio track drift time: 0 us
+12-26 05:54:13.908   524  4520 D MPEG4Writer: reset()
+12-26 05:54:13.908   524  4520 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:54:13.908   524  4520 D MPEG4Writer: Video track source stopping
+12-26 05:54:15.225   524  5059 I MPEG4Writer: Received total/0-length (3/0) buffers and encoded 2 frames. - Video
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Video track source stopped
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Audio track source stopping
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Audio track source stopped
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-26 05:54:15.299   524  4520 D MPEG4Writer: Duration from tracks range is [5766409, 7039999] us
+12-26 05:54:15.308   524  5057 D MPEG4Writer: 0 chunks are written in the last batch
+12-26 05:54:15.308   524  4520 D MPEG4Writer: WriterThread stopped. Status:0
+12-26 05:54:15.481   524  4520 I MPEG4Writer: Adjust the moov start time from 27440 us -> 27440 us
+12-26 05:54:15.481   524  4520 I MPEG4Writer: MOOV atom was written to the file
+12-26 05:54:15.481   524  4520 D MPEG4Writer: release()
+12-26 05:54:15.481   524  4520 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:102661 mOffset:2689 mMdatEndOffset:99033 diff:3628
+12-26 05:54:15.506   524  4520 D MPEG4Writer: final fsync() takes 24 ms, file size 99033
+12-26 05:54:15.506   524  4520 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-26 05:54:15.506   524  4520 D MPEG4Writer: Top 5 write durations(microseconds): #1:36 #2:38 #3:43 #4:56989 #5:173311
+12-26 05:54:15.506   524  4520 D MPEG4Writer: reset()
+12-26 05:54:15.506   524  4520 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:54:15.506   524  4520 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:54:15.507   524  4520 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:54:15.507   524  4520 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:54:16.295  1174  1199 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~i1_38H9SRPI30J_j0o8k0A==/id.tjktskamuda.kamerav60pro-SJB0H9YDk7K_p5DsapFk4g==/base.apk' with 1 weak references
+12-26 05:54:16.437  3292  3292 I KameraPro: Sahutan berhenti merekam: tersimpan 4180 ms
+12-26 05:54:16.801   524   551 D MediaRecorderService: OMX service is not available
+12-26 05:54:16.828   524  4498 D MPEG4Writer: PreAllocation enabled
+12-26 05:54:17.140  3292  3336 I KameraPro: berkas: 2 gambar, 4.98 s, gambar mulai 0.79, suara mulai 0.00, 1 celah (detik +ms): 2.49 +2489
+12-26 05:54:23.554  3292  3451 I KameraPro: Perekam siaga: bak 0 ms, 10 gambar 4933 ms
+12-26 05:54:25.319  5262  5262 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@8748; boundsInParent: Rect(0, 0 - 1080, 1920); boundsInScreen: Rect(0, 136 - 1080, 2056); boundsInWindow: Rect(0, 136 - 1080, 2056); packageName: id.tjktskamuda.kamerav60pro; className: android.widget.ImageView; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-26 05:54:27.633  3292  3292 I KameraPro: Tirai jadi 437 ms
+12-26 05:54:28.562   524   551 D MPEG4Writer: reset()
+12-26 05:54:28.562   524   551 D MPEG4Writer: release()
+12-26 05:54:28.562   524   551 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:0 mOffset:0 mMdatEndOffset:0 diff:0
+12-26 05:54:28.613   524   551 D MPEG4Writer: final fsync() takes 42 ms, file size 0
+12-26 05:54:28.614   524   551 D MPEG4Writer: reset()
+12-26 05:54:28.614   524   551 D MPEG4Writer: Video track stopping. Stop source
+12-26 05:54:28.614   524   551 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:54:28.614   524   551 D MPEG4Writer: Audio track stopping. Stop source
+12-26 05:54:28.614   524   551 E MPEG4Writer: Stop() called but track is not started or stopped
+12-26 05:54:28.658  3292  3385 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$4.run() for 735ms
+12-26 05:54:28.658  3292  3318 W da.kamerav60pro: Long monitor contention with owner kamera (3344) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1479) waiters=1 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 736ms
+12-26 05:54:28.776  1528  3696 I MediaProvider: Deleted 0 0 0 1 0 0 0 items on external due to id.tjktskamuda.kamerav60pro
+12-26 05:54:29.659  3292  3292 I KameraPro: Sahutan ganti mode: gambar pertama 2464 ms
