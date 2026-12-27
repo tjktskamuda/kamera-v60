@@ -132,7 +132,7 @@ struct Fokus {
     static constexpr float LATAR_JAUH = 0.4f;
     // Permukaan yang jauh lebih ke belakang daripada titik fokusnya bukan lagi bagian bendanya, walau menyambung. Dulu lemari di belakang
     // mikrofon ikut tajam karena menyambung lewat gagangnya, sedangkan tembok di sebelahnya kabur (video 7.6).
-    static constexpr float JAUH_BENDA = 0.25f;
+    static constexpr float JAUH_BENDA = 0.25f, JAUH_EKOR = 0.55f;
     static constexpr float LEPAS = 0.12f;        // bagian per bingkai
     static constexpr float ASING_DEKAT = 12, ASING_JAUH = 40;
     float latar = LATAR_JAUH;                    // jarak rata-rata latar dari bidang fokus
@@ -145,7 +145,7 @@ struct Fokus {
 
     void ulang() {
         adaLalu = adaPeta = adaOrang = menunggu = dipilih = orangDipilih = false;
-        bagianTajam = 1; kosongHalus = 0; gerakX = gerakY = 0; bendaJalan = dipegangErat = false; lamaDitahan = 0;
+        bagianTajam = ekor = 1; kosongHalus = 0; gerakX = gerakY = 0; bendaJalan = dipegangErat = false; lamaDitahan = 0;
         gantiPeta = kehadiran = bobotOrang = luas = putus = putusHalus = 0; putusSejakMinta = false; hilang = ditahan = 0; percaya = ragu = 1; sungguhan = false; pegangan = Pegangan(); lamaPasti = sejakTopeng = 0; for (auto& g : ingatan) g.zoom = 0; pulih = -1; zoomPeta = zoomLalu = zoomTepi = zoom; latar = LATAR_JAUH; bidik = bidikTele = Bidik();
         std::fill(utuh.begin(), utuh.end(), 0.f);
     }
@@ -340,7 +340,7 @@ struct Fokus {
         // Tepinya tidak ikut: di sana latarnya sering jauh lebih berpola daripada bendanya
         for (int y = 5; y < GT - 5; y++) for (int x = 5; x < GL - 5; x++) if (milikBenda(x, y) && milikBenda(x - 4, y) && milikBenda(x + 4, y) && milikBenda(x, y - 4) && milikBenda(x, y + 4)) titik.push_back(y * GL + x);
         if (titik.size() < 150 || titik.size() > GL * GT * 0.6f) { gerakX = gerakY = 0; return; }
-        if (const size_t jarang = titik.size() / 1200; jarang > 1) { size_t n = 0; for (size_t i = 0; i < titik.size(); i += jarang) titik[n++] = titik[i]; titik.resize(n); }
+        if (const size_t jarang = titik.size() / 700; jarang > 1) { size_t n = 0; for (size_t i = 0; i < titik.size(); i += jarang) titik[n++] = titik[i]; titik.resize(n); }
         // Dihaluskan dulu. Tanpa itu geseran pecahan titik selalu tampak lebih cocok, karena ia sekaligus meratakan bintiknya.
         static thread_local std::vector<float> A(GL * GT), B(GL * GT);
         auto haluskan = [&](const Abu& g, std::vector<float>& ke) {
@@ -1017,28 +1017,34 @@ struct Fokus {
         float cx = fx / 2, cy = fy / 2, r = dipilih ? 6 : 18;
         for (int y = std::max(0, int(cy - r)); y <= std::min(GT - 1, int(cy + r)); y++) for (int x = std::max(0, int(cx - r)); x <= std::min(GL - 1, int(cx + r)); x++)
             if (fabsf(d[y * GL + x] - dalam) < 0.06f) { masuk[y * GL + x] = 1; antre[n++] = y * GL + x; }
-        for (int k = 0; k < n; k++) {
-            int i = antre[k], x = i % GL, y = i / GL;
-            auto coba = [&](int j) {
-                if (masuk[j]) return;
-                float batas = utuh[(j / GL) * 2 * L + (j % GL) * 2] > 0.5f ? 0.034f : 0.022f;
-                if (fabsf(d[j] - d[i]) < batas && d[j] - dalam < 0.55f && dalam - d[j] < JAUH_BENDA) { masuk[j] = 1; antre[n++] = j; }
-            };
-            if (x > 0) coba(i - 1);
-            if (x < GL - 1) coba(i + 1);
-            if (y > 0) coba(i - GL);
-            if (y < GT - 1) coba(i + GL);
+        // Mula-mula sejauh JAUH_BENDA ke belakang, lalu diteruskan lebih jauh. Yang belakangan itu ekornya: ujung kaki yang menjulur
+        // memang bagian bendanya, tetapi lemari yang tersambung lewat gagang mikrofon bukan. Bedanya, ekor jauh lebih kecil daripada bendanya.
+        int inti = 0;
+        for (int lapis = 1; lapis <= 2; lapis++) {
+            const float jauh = lapis == 1 ? JAUH_BENDA : JAUH_EKOR;
+            for (int k = 0; k < n; k++) {
+                int i = antre[k], x = i % GL, y = i / GL;
+                auto coba = [&](int j) {
+                    if (masuk[j]) return;
+                    float batas = utuh[(j / GL) * 2 * L + (j % GL) * 2] > 0.5f ? 0.034f : 0.022f;
+                    if (fabsf(d[j] - d[i]) < batas && d[j] - dalam < 0.55f && dalam - d[j] < jauh) { masuk[j] = lapis; antre[n++] = j; }
+                };
+                if (x > 0) coba(i - 1);
+                if (x < GL - 1) coba(i + 1);
+                if (y > 0) coba(i - GL);
+                if (y < GT - 1) coba(i + GL);
+            }
+            if (lapis == 1) inti = n;
         }
+        ekor += (1 - halus(0.3f, 0.6f, float(n - inti) / std::max(1, inti)) - ekor) * std::min(1.f, sela / 0.3f);
         for (int y = 0; y < T; y++) for (int x = 0; x < L; x++) {
             float& u = utuh[y * L + x];
-            const float ke = masuk[(y / 2) * GL + x / 2];
+            const int m = masuk[(y / 2) * GL + x / 2];
+            const float ke = m == 1 ? 1 : m ? ekor : 0;
             u += (ke - u) * (ke > u ? 0.3f : 0.07f); // satu hasil yang keliru tidak langsung mengaburkan sebagian objek
         }
     }
-
-    // Peta jarak hanya tahu urutan: seluruh rentangnya dihabiskan benda paling dekat sampai yang paling jauh. Di 3x kaki yang terjulur
-    // memakan sebagian besar rentang itu, sehingga lemari di belakangnya tampak hampir sedekat titik fokus dan tidak ikut kabur. Karena
-    // itu batas tajam dan kuatnya kabur mengikuti jarak rata-rata latar, bukan angka tetap.
+    float ekor = 1;                              // seberapa banyak ekor bendanya ikut dianggap bendanya
     void nilaiLatar(float laju) {
         float semua = 0, n = 0, s = 0;
         for (int y = 0; y < T; y += 3) for (int x = 0; x < L; x += 3) {
@@ -1200,7 +1206,7 @@ struct Fokus {
         putusHalus += (putus - putusHalus) * e(putus > putusHalus ? 0.03f : 0.2f);
         // Bendanya keluar dari gambar karena HP-nya diayun, dan yang tersisa semuanya latar. Dulu seluruh gambarnya lalu kabur sampai peta
         // berikutnya datang (akhir video 7.7). Tidak ada lagi yang ditonjolkan, jadi kaburnya dilepas.
-        const float kosong = dipilih || orangDipilih ? 0.f : 1 - halus(0.015f, 0.045f, bagianTajam);
+        const float kosong = dipilih || orangDipilih ? 0.f : 1 - halus(0.003f, 0.012f, bagianTajam);
         kosongHalus += (kosong - kosongHalus) * e(kosong > kosongHalus ? 0.07f : 0.25f);
         const float kuat = kehadiran * (1 - putusHalus) * (1 - kosongHalus);
 
