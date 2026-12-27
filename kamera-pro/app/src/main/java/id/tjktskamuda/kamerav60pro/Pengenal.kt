@@ -66,11 +66,22 @@ class Pengenal(private val ctx: Context) {
     class Bingkai {
         val rgba: ByteBuffer = buffer(Inti.L * Inti.T * 4)
         val peta: ByteBuffer = buffer(Inti.L * Inti.T * 2)
+        /** Petak untuk [Ketajaman]; [adaPetak] = sudah terisi untuk bingkai ini. */
+        val petak: ByteBuffer = buffer(Ketajaman.L * Ketajaman.T * 4)
+        @Volatile var adaPetak = false
     }
 
     class Keadaan(val siap: Boolean, val memilih: Boolean, val orang: Boolean, val x: Float, val y: Float,
                   /** Bagian objeknya yang polanya paling jelas, tempat lensanya sebaiknya berfokus. */ val bidikX: Float = 0.5f, val bidikY: Float = 0.48f,
-                  /** Sama, tetapi untuk telefoto: selalu di dalam pandangannya, juga selagi yang tampil masih lensa lain. */ val teleX: Float = 0.5f, val teleY: Float = 0.48f)
+                  /** Sama, tetapi untuk telefoto: selalu di dalam pandangannya, juga selagi yang tampil masih lensa lain. */ val teleX: Float = 0.5f, val teleY: Float = 0.48f,
+                  /** Nomor benda yang sedang dipegang fokusnya. Berubah bila bendanya berganti, 0 = belum yakin atau orang. */ val objek: Int = 0,
+                  /** Bagian gambar yang belum pernah dilihat model kedalaman. */ val asing: Float = 0f)
+
+    /** [Ketajaman] pada satu bingkai; [nomor] bertambah tiap kali diukur. */
+    class Tajam(val objek: Float, val latar: Float, val nomor: Long)
+    @Volatile var tajam = Tajam(-1f, -1f, 0)
+        private set
+    private val ketajaman = Ketajaman()
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
@@ -119,7 +130,7 @@ class Pengenal(private val ctx: Context) {
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
-    private val k = FloatArray(11)
+    private val k = FloatArray(12)
     private var generasi = 0
 
     // Kedalaman
@@ -132,6 +143,12 @@ class Pengenal(private val ctx: Context) {
     private val pacuDalam = if (Build.VERSION.SDK_INT >= 31) Pemacu(ctx, 90_000_000L) else null
     private val pacuAnalisis = if (Build.VERSION.SDK_INT >= 31) Pemacu(ctx, 14_000_000L) else null
     private var rataDalam = 0f
+    /** Lamanya peta yang rinci, lihat [petaRinci]. */
+    private var rataRinci = 0f
+    @Volatile private var lambatSejak = 0L
+    /** Yang sedang atau terakhir dihitung adalah peta rinci. */
+    @Volatile private var sedangRinci = false
+    @Volatile private var usang = false
     private val masukDalam = buffer(3 * UKURAN[0].first * UKURAN[0].second * 4)
     @Volatile private var dalamSibuk = false
     @Volatile private var dalamGagal = false
@@ -231,7 +248,7 @@ class Pengenal(private val ctx: Context) {
 
     private fun baca() {
         Inti.keadaan(inti, k)
-        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4], k[5], k[6], k[7], k[8])
+        keadaan = Keadaan(k[0] > 0, k[1] > 0, k[2] > 0, k[3], k[4], k[5], k[6], k[7], k[8], k[11].toInt(), k[10])
     }
 
     /**
@@ -248,6 +265,7 @@ class Pengenal(private val ctx: Context) {
             try {
                 if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); Inti.tele(inti, zoomTele); amatiZoom(zoom); proses(b, sudut, dt, sisa) } else kosongkan(b)
                 petaAkhir = b.peta
+                if (ada && b.adaPetak) { ketajaman.ukur(b.petak, b.peta, Inti.L, Inti.T, k[5], k[6]); tajam = Tajam(ketajaman.objek, ketajaman.latar, tajam.nomor + 1) }
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)
                 kosongkan(b)
@@ -282,6 +300,9 @@ class Pengenal(private val ctx: Context) {
         }
         val jarak = bingkaiKe - orangLalu
         val ada = Inti.adaOrang(inti)
+        // Ada yang mirip orang, tetapi bukan itu yang difokuskan: topengnya tidak dipakai, jadi cukup diperiksa sesekali. Di video 7.7
+        // mikrofon berbusa dikira orang selama 30 detik, dan memeriksanya tiap bingkai menghabiskan seperempat inti prosesor.
+        if (ada && k[2] == 0f && k[11] > 0f && jarak < TANPA_FOKUS) return null
         // Kalau HP kewalahan, selang satu bingkai; dan bila bingkai lain sudah mengantre, yang ini tidak boleh menahannya
         if (if (ada) (rataMs >= 20f && jarak < 2) || (sisa >= 2 && jarak < 4) else jarak < (if (k[9] > 0f) CARI_ORANG else jarakCari) || SystemClock.elapsedRealtime() < tunda) return null
         orangLalu = bingkaiKe
@@ -311,19 +332,27 @@ class Pengenal(private val ctx: Context) {
             dalamSibuk = false
         }
         val kini = SystemClock.elapsedRealtime()
+        // HP sudah diarahkan ke tempat lain: peta rinci dari pemandangan lama tidak berguna lagi, dan yang baru harus segera dihitung
+        if (dalamSibuk && sedangRinci && !usang && k[10] > 0.35f && kini - mulaiDalam in 60..(rataRinci * 0.7f).toLong()) { usang = true; hentikanKedalaman() }
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])) {
+        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500)) {
+            val rinci = ukuran > 0 && kini - lambatSejak > 20_000 && petaRinci(k[11] > 0f, k[10], kini - sejakTenang)
+            // Peta yang rinci berlaku lebih lama; begitu bendanya lepas atau pemandangannya berganti, jaraknya kembali rapat
+            if (kini - mulaiDalam < if (rinci && sedangRinci) jedaRinci(rataRinci, panas) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])) return baca()
             dalamSibuk = true
             mulaiDalam = kini
-            val (sisiPendek, sisiPanjang) = UKURAN[ukuran]
+            sedangRinci = rinci
+            usang = false
+            val u = if (rinci) 0 else ukuran
+            val (sisiPendek, sisiPanjang) = UKURAN[u]
             val l = if (sudut % 180 == 0) sisiPendek else sisiPanjang
             val t = if (sudut % 180 == 0) sisiPanjang else sisiPendek
             Inti.masukanKedalaman(b.rgba, l, t, sudut, masukDalam)
             Inti.mulaiKedalaman(inti)
             val g = generasi
-            hDalam.post { hitungDalam(l, t, sudut, g) }
+            hDalam.post { hitungDalam(l, t, sudut, g, rinci) }
         }
         baca()
     }
@@ -344,7 +373,7 @@ class Pengenal(private val ctx: Context) {
         try { Prosesor.hindari(hindari) } catch (e: Throwable) { Log.w(TAG, "Pindah inti", e) }
     }
 
-    private fun hitungDalam(l: Int, t: Int, sudut: Int, g: Int) {
+    private fun hitungDalam(l: Int, t: Int, sudut: Int, g: Int, rinci: Boolean) {
         val s = bukaDalam()
         if (s == null) { dalamSibuk = false; return }
         val pilihan = OrtSession.RunOptions()
@@ -367,12 +396,17 @@ class Pengenal(private val ctx: Context) {
             intiDalam.tandai()
             rincianDalam.selesai(0)
             if (Build.VERSION.SDK_INT >= 31) pacuDalam?.lapor(ns)
-            rataDalam = if (rataDalam == 0f) ms else rataDalam + (ms - rataDalam) * 0.15f
-            sesuaikanUkuran()
+            if (rinci) {
+                rataRinci = if (rataRinci == 0f) ms else rataRinci + (ms - rataRinci) * 0.3f
+                if (rataRinci > LAMBAT_RINCI) { catat("peta rinci ${rataRinci.toInt()} ms, sementara tidak dipakai"); lambatSejak = SystemClock.elapsedRealtime(); rataRinci = 0f }
+            } else {
+                rataDalam = if (rataDalam == 0f) ms else rataDalam + (ms - rataDalam) * 0.15f
+                sesuaikanUkuran()
+            }
         } catch (e: Exception) {
             if (dihentikan) {
-                catat("kedalaman dihentikan, lensa berganti")
-                mulaiDalam = SystemClock.elapsedRealtime()
+                catat("kedalaman dihentikan, ${if (usang) "pemandangannya" else "lensa"} berganti")
+                mulaiDalam = if (usang) 0L else SystemClock.elapsedRealtime()
             } else {
                 Log.e(TAG, "Menghitung kedalaman", e)
                 dalamGagal = true
@@ -397,7 +431,7 @@ class Pengenal(private val ctx: Context) {
         sejakUbah = 0
     }
 
-    val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second}), inti cepat ${if (intiCepat == 0L) "tidak ada" else (0..63).filter { intiCepat shr it and 1L == 1L }.joinToString(",")}" + (if (tanpaPeta > 0) ", $tanpaPeta tanpa peta baru" else "")
+    val catatan get() = "analisis ${rataMs.toInt()} ms, kedalaman ${rataDalam.toInt()} ms (${UKURAN[ukuran].first} x ${UKURAN[ukuran].second})${if (rataRinci > 0f) ", rinci ${rataRinci.toInt()} ms" else ""}, inti cepat ${if (intiCepat == 0L) "tidak ada" else (0..63).filter { intiCepat shr it and 1L == 1L }.joinToString(",")}" + (if (tanpaPeta > 0) ", $tanpaPeta tanpa peta baru" else "")
 
     fun tutup() {
         try { daya?.removeThermalStatusListener(pendengarPanas) } catch (e: RuntimeException) { Log.w(TAG, "Panas HP", e) }
@@ -422,6 +456,10 @@ class Pengenal(private val ctx: Context) {
         const val CARI_ORANG = 8
         /** Tiap 0,8 detik. */
         const val JARANG_CARI = 24
+        /** Selang berapa bingkai orang yang tidak difokuskan diperiksa lagi. */
+        const val TANPA_FOKUS = 6
+        /** Hasil peta rinci yang lebih lama daripada ini (ms) sudah terlalu usang; terjadi bila HP sangat panas. */
+        const val LAMBAT_RINCI = 1100f
         /** Ukuran masukan model kedalaman (sisi pendek, sisi panjang), kelipatan 14. */
         val UKURAN = listOf(224 to 392, 168 to 308, 140 to 252)
     }

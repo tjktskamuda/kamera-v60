@@ -248,6 +248,86 @@ class LogikaTest {
         assertTrue(p.lapor(27_000, 10f, 2f)); for (s in 28..50) assertFalse(p.lapor(s * 1000L, 10f, 2f)); assertTrue(p.lapor(51_000, 10f, 2f))
     }
 
+    @Test fun petaRinciHanyaSaatBendanyaDipegang() {
+        assertTrue(petaRinci(true, 0.02f, 5000)); assertFalse("belum ada benda", petaRinci(false, 0f, 5000)); assertFalse("HP sedang pindah tempat", petaRinci(true, 0.3f, 5000)); assertFalse("baru zoom", petaRinci(true, 0f, 300))
+        assertEquals(1300f, jedaRinci(0f, 0), 0f); assertEquals(1300f, jedaRinci(650f, 1), 0f); assertEquals("panas", 1700f, jedaRinci(650f, 4), 0f); assertEquals("lambat", 1900f, jedaRinci(1000f, 0), 0.1f)
+    }
+
+    /** Tepi tajam: beda dekat hampir sama dengan beda jauh. Tepi kabur: jauh lebih kecil. */
+    @Test fun ketajamanMembedakanObjekDanLatar() {
+        val petak = java.nio.ByteBuffer.allocateDirect(Ketajaman.L * Ketajaman.T * 4); val peta = java.nio.ByteBuffer.allocateDirect(168 * 308 * 2)
+        fun dekat(x: Float, y: Float) = (x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f) * 3 < 0.05f
+        for (y in 0 until 308) for (x in 0 until 168) peta.put(2 * (y * 168 + x), (if (dekat((x + 0.5f) / 168, (y + 0.5f) / 308)) 128 else 20).toByte())
+        val acak = java.util.Random(3)
+        fun isi(objek: Float, latar: Float, kuat: Int) { for (j in 0 until Ketajaman.T) for (i in 0 until Ketajaman.L) {
+            val kasar = if (acak.nextInt(6) == 0) kuat + acak.nextInt(kuat) else acak.nextInt(12)
+            petak.put((j * Ketajaman.L + i) * 4, (kasar * (if (dekat((i + 0.5f) / Ketajaman.L, (j + 0.5f) / Ketajaman.T)) objek else latar)).toInt().toByte()); petak.put((j * Ketajaman.L + i) * 4 + 1, kasar.toByte())
+        } }
+        val k = Ketajaman()
+        isi(0.75f, 0.45f, 90); k.ukur(petak, peta, 168, 308, 0.5f, 0.5f); assertEquals(0.75f, k.objek, 0.03f); assertEquals(0.45f, k.latar, 0.03f)
+        isi(0.45f, 0.75f, 90); k.ukur(petak, peta, 168, 308, 0.5f, 0.5f); assertEquals(0.45f, k.objek, 0.03f); assertEquals(0.75f, k.latar, 0.03f)
+        isi(0.45f, 0.75f, 10); k.ukur(petak, peta, 168, 308, 0.5f, 0.5f); assertEquals("polos, tidak bisa dinilai", -1f, k.objek, 0f)
+        for (i in 0 until 168 * 308) peta.put(2 * i, 20); isi(0.7f, 0.7f, 90); k.ukur(petak, peta, 168, 308, 0.5f, 0.5f); assertEquals("tidak ada objek", -1f, k.objek, 0f); assertEquals(0.7f, k.latar, 0.03f)
+    }
+
+    /** Kamera tiruan: fokus terus-menerus yang tidak pernah mencari sendiri, bisa dikunci, dan menemukan objeknya hanya bila disuruh. */
+    private class FokusTiruan(val mauKunci: Boolean = true, val bisaTajam: Boolean = true, var tajam: Float = 0.75f) {
+        val catatan = ArrayList<String>(); val perintah = ArrayList<Pair<Long, PengaturFokus.Perintah>>()
+        val p = PengaturFokus { catatan += it }
+        var t = 1000L; var af = 2; var objek = 1; var tenang = true; var asing = 0f; var goyang = false; var latar = 0.45f; private var nomor = 0L; private var nanti = ArrayDeque<Pair<Long, Int>>()
+        fun jalan(ms: Int) { val akhir = t + ms; while (t < akhir) {
+            t += 33; while (nanti.isNotEmpty() && nanti.first().first <= t) { af = nanti.removeFirst().second; if (af == 4 && perintah.last().second == PengaturFokus.Perintah.CARI) tajam = if (bisaTajam) 0.74f else tajam }
+            val kini = if (af == 3) 0.45f else if (goyang && nomor % 3 != 0L) 0.42f else tajam
+            val r = p.lapor(t, af, objek, kini, latar, ++nomor, tenang, asing)
+            if (r != PengaturFokus.Perintah.TIDAK) { perintah += t to r; when (r) {
+                PengaturFokus.Perintah.KUNCI -> if (mauKunci) nanti += (t + 100) to 4
+                PengaturFokus.Perintah.CARI -> { nanti += (t + 100) to 3; nanti += (t + 700) to 4 }
+                else -> { nanti += (t + 100) to 0; nanti += (t + 200) to 2 }
+            } }
+        } }
+        val jenis get() = perintah.map { it.second }
+    }
+
+    @Test fun fokusDikunciSelamaObjeknyaTajam() {
+        val k = FokusTiruan(); k.jalan(20_000)
+        assertEquals("dikunci sekali, lalu dibiarkan", listOf(PengaturFokus.Perintah.KUNCI), k.jenis); assertTrue(k.p.menahan); assertTrue("segera", k.perintah[0].first in 1900..2600)
+        k.goyang = true; k.jalan(10_000); assertEquals("tangan bergetar bukan alasan melepas", 1, k.perintah.size)
+        k.goyang = false; k.objek = 0; k.jalan(800); k.objek = 1; k.jalan(3000); assertEquals("hilang sekejap", 1, k.perintah.size)
+        k.objek = 2; k.jalan(700); assertEquals("objek lain", PengaturFokus.Perintah.LEPAS, k.jenis.last()); assertFalse(k.p.menahan)
+        k.jalan(3000); assertEquals(PengaturFokus.Perintah.KUNCI, k.jenis.last())
+        k.asing = 0.7f; k.jalan(66); assertEquals("HP diarahkan ke tempat lain", PengaturFokus.Perintah.LEPAS, k.jenis.last())
+    }
+
+    @Test fun fokusDilepasSaatObjeknyaMulaiKabur() {
+        val k = FokusTiruan(); k.jalan(5000); k.tajam = 0.57f; val saat = k.t; k.jalan(2500)
+        assertEquals(PengaturFokus.Perintah.LEPAS, k.jenis.last()); assertTrue("${k.perintah.last().first - saat}", k.perintah.last().first - saat in 700..2000)
+        // Turun sedikit karena cahayanya berubah: tetap terkunci
+        val q = FokusTiruan(); q.jalan(5000); q.tajam = 0.64f; q.jalan(20_000); assertEquals(1, q.perintah.size)
+    }
+
+    /** Detik 104 sampai 124 di video 7.6: kameranya merasa sudah tajam, padahal yang tajam lemari di belakang objeknya. */
+    @Test fun fokusYangMelesetDicariDiObjeknya() {
+        val k = FokusTiruan(tajam = 0.45f); k.jalan(2500)
+        assertEquals(listOf(PengaturFokus.Perintah.CARI), k.jenis); assertTrue(k.p.sekaliJalan)
+        k.jalan(20_000); assertEquals("ketemu, lalu ditahan", 1, k.perintah.size); assertTrue(k.p.menahan)
+        k.objek = 5; k.jalan(700); assertEquals("kembali ke fokus otomatis", PengaturFokus.Perintah.TERUS, k.jenis.last()); assertFalse(k.p.sekaliJalan)
+        // Latarnya jelas lebih tajam daripada objeknya
+        val q = FokusTiruan(tajam = 0.55f); q.jalan(3000); assertTrue("0,55 saja belum tentu meleset", q.perintah.isEmpty()); q.latar = 0.75f; q.jalan(2500); assertEquals(listOf(PengaturFokus.Perintah.CARI), q.jenis)
+    }
+
+    @Test fun fokusYangTidakBisaTajamDibiarkan() {
+        val k = FokusTiruan(bisaTajam = false, tajam = 0.45f); k.jalan(9000)
+        assertEquals("dua kali, lalu menyerah", listOf(PengaturFokus.Perintah.CARI, PengaturFokus.Perintah.CARI, PengaturFokus.Perintah.TERUS), k.jenis)
+        k.jalan(52_000); assertTrue("makin jarang: ${k.jenis}", k.jenis.count { it == PengaturFokus.Perintah.CARI } <= 6)
+        val z = FokusTiruan(tajam = 0.45f); z.tenang = false; z.jalan(9000); assertTrue("selama zoom tidak diapa-apakan", z.perintah.isEmpty())
+    }
+
+    @Test fun kameraYangTidakMauDikunciDibiarkan() {
+        val k = FokusTiruan(mauKunci = false); k.jalan(60_000)
+        assertEquals(listOf(PengaturFokus.Perintah.KUNCI, PengaturFokus.Perintah.LEPAS, PengaturFokus.Perintah.KUNCI, PengaturFokus.Perintah.LEPAS), k.jenis); assertFalse(k.p.menahan)
+        val n = FokusTiruan(); n.objek = 0; n.jalan(20_000); assertTrue("tanpa objek tidak dikunci", n.perintah.isEmpty())
+    }
+
     @Test fun petaKedalamanLebihJarangSaatTenang() {
         assertEquals("baru zoom", 368f, jedaKedalaman(230f, 4, 500, 0f), 0.1f); assertEquals("tenang", 600f, jedaKedalaman(230f, 1, 5000, 0f), 0.1f)
         assertEquals("HP digeser ke tempat yang belum terlihat", 368f, jedaKedalaman(230f, 1, 5000, 0.2f), 0.1f)
