@@ -130,6 +130,35 @@ def uji(nama, cara, tunda=10, sisi=-1, hilang=False): # sisi: -1 kamera belakang
     assert meleset < .5, "kisi terlalu kasar"
     if cara == 2: assert miring < 2, "horizon miring"
 
+def uji_layar_menyahut():
+    """
+    Layar harus mengikuti HP yang diarahkan. Sampai 7.9 penstabil menahannya seperti di tripod: di 3x, HP yang diarahkan 5 derajat per detik
+    terlihat 0,18 detik terlambat, di luar umur gambarnya sendiri. Yang boleh dibuang hanya getarannya. Gambarnya di sini berumur 0,15 detik.
+    """
+    from scipy.signal import butter, sosfiltfilt
+    def jalan(sudut, z):
+        t = np.arange(0, 8, .001); y = sudut(t); arah = Slerp(t, Rot.from_rotvec(np.outer(np.radians(y), [0, 0, 1])) * TEGAK)
+        ly = SY / z; lx = ly * 9 / 16; ax, ay = lx / 1.15, ly / 1.15; a = C.c_void_p(lib.stabil_buat()); g = np.arange(0, 7.9, 1 / 400); i = 0
+        w = (arah(g[:-1]).inv() * arah(g[1:])).as_rotvec() * 400; tg = (g[:-1] + g[1:]) / 2; berat = arah(tg).inv().apply([0, 0, 9.81]); keluar, hasil = np.zeros(88, np.float32), []
+        for n, s in enumerate(np.arange(.5, 7.4, 1 / 30)):
+            while tg[i] < s + .13:
+                ns = C.c_int64(int(tg[i] * 1e9)); lib.stabil_percepatan(a, ns, *map(C.c_float, berat[i])); lib.stabil_giroskop(a, ns, *map(C.c_float, w[i])); i += 1
+            lib.stabil_bingkai(a, C.c_int64(n), P(np.array([s, s, SAPUAN])), P(np.array([lx, ly, lx, ly, -lx, -1, 0], np.float32)), 0, None, C.c_float(0), C.c_float(0))
+            assert lib.stabil_hitung(a, 0, C.c_int64(n), 1, C.c_float(0), C.c_float(0), C.c_float(ax), C.c_float(ay), P(keluar))
+            d = arah(s).as_matrix() @ keluar[36:45].reshape(3, 3) @ np.array([0, 0, -1.]); hasil.append((s, np.degrees(np.arctan2(-d[0], d[1])), np.interp(s, t, y)))
+        return np.array(hasil).T, 2 * np.degrees(np.arctan(ax))
+    for z in (1, 3):
+        for laju, batas in ((2, .15), (5, .09), (20, .035)):
+            (s, layar, hp), lebar = jalan(lambda t: laju * np.clip(t - 2, 0, 1.5), z)
+            telat = (hp - layar)[(s > 2.6) & (s < 3.4)].mean(); lewat = (layar - hp)[s > 3.5].max()
+            print(f"layar {z}x, HP diarahkan {laju:2} derajat/detik: tertinggal {telat / laju * 1000:3.0f} ms ({telat / lebar * 100:.1f}% lebar layar), lewat {lewat:.2f} derajat")
+            assert telat / laju < batas and telat / lebar < .015 and lewat < .02, "layar tertinggal di belakang HP"
+        acak = np.random.default_rng(3); f, p = acak.uniform(3, 8, 14), acak.random(14)
+        (s, layar, hp), lebar = jalan(lambda t: 6 * np.sin(1.5 * t) + sum(.12 / 2.6 * np.sin(2 * np.pi * (a * t + b)) for a, b in zip(f, p)), z)
+        pita = lambda x: np.sqrt((sosfiltfilt(butter(3, (3, 8), "band", fs=30, output="sos"), x)[10:-10] ** 2).mean()) * 1080 / lebar
+        print(f"layar {z}x, tangan bergetar selagi HP diarahkan: getaran 3-8 Hz {pita(hp):.1f} -> {pita(layar):.1f} piksel")
+        assert pita(layar) < pita(hp) * .3, "getarannya lolos ke layar"
+
 def uji_lensa():
     """Panjang fokus yang dipelajari berbeda di tiap lensa, tetapi ukuran gambar tidak boleh berubah saat lensa berganti."""
     a = C.c_void_p(lib.stabil_buat())
@@ -497,6 +526,7 @@ assert all(d[1] < d[2] for d in dekat), "masih goyang"
 uji_pengganti_dekat()
 uji_mengitari()
 uji_layar()
+uji_layar_menyahut()
 uji_zoom()
 uji_zoom(lebar=True)
 uji_zoom(lensa=True, batas=16)

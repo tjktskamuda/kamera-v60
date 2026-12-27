@@ -729,8 +729,12 @@ class CatatanLayar(private val tulis: (String) -> Unit) {
     private var umur = 0L
     private var antreLalu = 0L
     private var antreJeda = 0L
+    /** Rata-rata perjalanan gambar dari sensor sampai diterima aplikasi (nanodetik), diisi [MesinGambar]. */
+    @Volatile var perjalanan = 0L
+    private val tenang = LayarTenang()
 
-    @Synchronized fun ulang() { mula = 0L; antreJeda = 0L; lalu = 0L; banyak = 0; terlama = 0L; sahut = -1; umur = 0L }
+    @Synchronized fun ulang() { tenang.ulang(); hapus() }
+    private fun hapus() { mula = 0L; antreJeda = 0L; lalu = 0L; banyak = 0; terlama = 0L; sahut = -1; umur = 0L }
 
     /**
      * Dipanggil setiap kali layar digambar pada saat [jam] (nanodetik).
@@ -739,6 +743,7 @@ class CatatanLayar(private val tulis: (String) -> Unit) {
      * @param antre jumlah waktu utasnya mengantre prosesor sejak dibuat (nanodetik), supaya sebab jedanya diketahui
      */
     @Synchronized fun catat(jam: Long, bergerak: Boolean, zoom: Float = 0f, minta: Double = 0.0, kini: Double = 0.0, usia: Long = 0L, antre: Long = 0L) {
+        if (bergerak || mula != 0L) tenang.ulang() else tenang.catat(jam, usia)?.let { tulis("$it, ${perjalanan / 1_000_000} ms di antaranya sebelum diterima dari kamera") }
         if (mula != 0L) { banyak++; if (jam - lalu > terlama) { terlama = jam - lalu; antreJeda = antre - antreLalu }; umur = maxOf(umur, usia) }
         lalu = jam
         antreLalu = antre
@@ -750,7 +755,35 @@ class CatatanLayar(private val tulis: (String) -> Unit) {
         if (mula != 0L && jam > mula && banyak > 2) tulis("zoom di layar: ${(banyak * 1_000_000_000L + (jam - mula) / 2) / (jam - mula)} gambar/detik, jeda terlama ${terlama / 1_000_000} ms" +
             (if (antreJeda >= 1_000_000) " (mengantre ${antreJeda / 1_000_000})" else "") +
             (if (sahut > 0) ", menyahut $sahut ms" else "") + if (umur > 0) ", gambarnya paling lama ${umur / 1_000_000} ms sejak dipotret" else "")
-        ulang()
+        hapus()
+    }
+}
+
+/**
+ * Seberapa segar dan rata gambar di layar selama zoomnya diam, dirangkum tiap lima detik. Sampai 7.9 hal ini tidak pernah tercatat, sehingga
+ * layar yang tertinggal hanya ketahuan dari keluhan penggunanya.
+ */
+class LayarTenang {
+    private var mula = 0L
+    private var lalu = 0L
+    private var banyak = 0
+    private var terlama = 0L
+    private var umur = 0L
+    private var tertua = 0L
+    private var telat = 0
+
+    fun ulang() { mula = 0L }
+
+    /** Layar digambar pada saat [jam] dengan gambar yang dipotret [usia] nanodetik sebelumnya. Rangkumannya, atau null bila belum waktunya. */
+    fun catat(jam: Long, usia: Long): String? {
+        if (mula == 0L || jam - lalu > 1_000_000_000L) { mula = jam; lalu = jam; banyak = 0; terlama = 0L; umur = 0L; tertua = 0L; telat = 0; return null }
+        val jeda = jam - lalu
+        lalu = jam; banyak++; umur += usia
+        tertua = maxOf(tertua, usia); terlama = maxOf(terlama, jeda)
+        if (jeda > 50_000_000L) telat++
+        if (jam - mula < 5_000_000_000L) return null
+        return "layar: %.0f gambar/detik, jeda terlama %d ms, %d kali lewat 50 ms, umur gambarnya %d ms (paling lama %d)"
+            .format(java.util.Locale.ROOT, banyak * 1e9 / (jam - mula), terlama / 1_000_000, telat, umur / banyak / 1_000_000, tertua / 1_000_000).also { mula = 0L }
     }
 }
 
@@ -1315,18 +1348,22 @@ class PilihanInti {
  * jarang keliru, tetapi lebih dari dua kali lebih lama. Karena itu ia dipakai begitu bendanya sudah dipegang ([objek]) dan pemandangannya
  * itu-itu saja; selagi mencari, zoom, atau pindah tempat ([asing] = bagian gambar yang belum pernah dilihat) yang dipakai tetap yang cepat.
  */
-fun petaRinci(objek: Boolean, asing: Float, tenang: Long): Boolean = objek && asing <= 0.1f && tenang >= 1000
+fun petaRinci(objek: Boolean, asing: Float, tenang: Long): Boolean = objek && asing <= 0.2f && tenang >= 1000
 
 /** Jarak antara dua peta rinci (milidetik), lihat [jedaKedalaman]. */
-fun jedaRinci(rata: Float, panas: Int): Float = maxOf(if (panas >= 3) 1700f else 1300f, rata * 1.9f)
+fun jedaRinci(rata: Float): Float = maxOf(1700f, rata * 1.9f)
 
 /**
  * Jarak antara dua hitungan peta kedalaman (milidetik). [rata] = lama sekali hitung, [panas] = tingkat panas HP menurut Android, [tenang] =
  * sudah berapa lama zoom dan lensanya tidak berubah, [asing] = bagian gambar yang belum pernah dilihat modelnya. Pekerjaan ini separuh dari
  * seluruh beban prosesor aplikasi, dan selama ia berjalan telefoto V60 kehilangan gambar lima kali lebih sering: hampir satu untuk tiap
  * hitungan (log 7.6). Di antara dua hitungan petanya tetap mengikuti gerakan, jadi selagi pemandangannya itu-itu saja ia cukup jarang.
+ *
+ * Jarak yang rapat dulu hanya dilonggarkan saat HP-nya panas. Akibatnya HP yang dingin malah lebih sering kehilangan gambar: di log 7.9
+ * modelnya berjalan 54% dari waktu dan telefoto kehilangan 5,4% gambarnya, sedangkan di log 7.8 yang lebih panas 40% dan 1,5%. Diputar ulang
+ * dengan jadwal yang longgar, blurnya di kedua video itu sama rapinya.
  */
 fun jedaKedalaman(rata: Float, panas: Int, tenang: Long, asing: Float): Float {
     val biasa = maxOf(150f, rata * 1.6f)
-    return if (tenang < 2000) biasa else if (asing > 0.1f) (if (panas >= 3) maxOf(biasa, 650f) else biasa) else maxOf(biasa, if (panas >= 3) 800f else 600f)
+    return if (tenang < 2000 || asing > 0.35f && panas < 3) biasa else maxOf(biasa, if (asing > 0.1f) 650f else 800f)
 }

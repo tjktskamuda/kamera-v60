@@ -8,7 +8,7 @@ def ed(p,ps):
     open(J+p,'w').write(s)
 cari='hanyut' in m or m=='baliksinema'
 ed('PengaturFokus.kt',[('t - waktu[i] <= 600','t - waktu[i] <= 30000'),('if (n < 6) return -1f','if (n < 2) return -1f'),('CUKUP = 0.62f','CUKUP = '+('9f' if cari else '0f')),('KABUR = 0.54f','KABUR = '+('2f' if cari else '-1f'))])
-ed('Kamera.kt',[('fokusSinema.lapor(kini, af, o.objek,','fokusSinema.lapor(kini, af, (kini / 60000).toInt() + 1,'),('kini - zoomSejak > 600, o.asing)','kini - zoomSejak > 600, 0f)')])
+ed('Kamera.kt',[('fokusSinema.lapor(kini, af, o.objek,','fokusSinema.lapor(kini, af, (kini / 60000).toInt() + 1,'),('kini - zoomSejak > 600, o.asing, kini - lensaSejak)','kini - zoomSejak > 600, 0f, 9999L)')])
 ed('Pengenal.kt',[('                if (ada && b.adaPetak) {','''                if (ada && b.adaPetak && bingkaiKe % 6 == 0) {
                     val a = Array(4) { FloatArray(Ketajaman.L * Ketajaman.T) }; val c = FloatArray(Ketajaman.L * Ketajaman.T)
                     fun y(p: Int, q: Int) = b.rgba.get((q.coerceIn(0, Inti.T - 1) * Inti.L + p.coerceIn(0, Inti.L - 1)) * 4 + 1).toInt() and 255

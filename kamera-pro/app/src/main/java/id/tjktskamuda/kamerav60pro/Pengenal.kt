@@ -69,6 +69,9 @@ class Pengenal(private val ctx: Context) {
         /** Petak untuk [Ketajaman]; [adaPetak] = sudah terisi untuk bingkai ini. */
         val petak: ByteBuffer = buffer(Ketajaman.L * Ketajaman.T * 4)
         @Volatile var adaPetak = false
+        /** Letak objek yang dipilih pengguna pada bingkai ini (0..1 dari kiri atas), untuk tandanya di layar; negatif = tidak ada. */
+        @Volatile var tandaX = -1f
+        @Volatile var tandaY = -1f
     }
 
     class Keadaan(val siap: Boolean, val memilih: Boolean, val orang: Boolean, val x: Float, val y: Float,
@@ -265,6 +268,7 @@ class Pengenal(private val ctx: Context) {
             try {
                 if (!ada) { samakan(b); tanpaPeta++ } else if (buka()) { Inti.zoom(inti, zoom); Inti.tele(inti, zoomTele); amatiZoom(zoom); proses(b, sudut, dt, sisa) } else kosongkan(b)
                 petaAkhir = b.peta
+                keadaan.let { b.tandaX = if (it.memilih) it.x else -1f; b.tandaY = it.y }
                 if (ada && b.adaPetak) { ketajaman.ukur(b.petak, b.peta, Inti.L, Inti.T, k[5], k[6]); tajam = Tajam(ketajaman.objek, ketajaman.latar, tajam.nomor + 1) }
             } catch (e: Exception) {
                 Log.w(TAG, "Analisis Sinematik", e)
@@ -340,7 +344,7 @@ class Pengenal(private val ctx: Context) {
         } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500)) {
             val rinci = ukuran > 0 && kini - lambatSejak > 20_000 && petaRinci(k[11] > 0f, k[10], kini - sejakTenang)
             // Peta yang rinci berlaku lebih lama; begitu bendanya lepas atau pemandangannya berganti, jaraknya kembali rapat
-            if (kini - mulaiDalam < if (rinci && sedangRinci) jedaRinci(rataRinci, panas) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])) return baca()
+            if (kini - mulaiDalam < if (rinci && sedangRinci) jedaRinci(rataRinci) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])) return baca()
             dalamSibuk = true
             mulaiDalam = kini
             sedangRinci = rinci

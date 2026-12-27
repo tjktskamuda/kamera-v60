@@ -80,7 +80,12 @@ constexpr double RATA_GESER = 0.55;       // lebar loncengnya dibanding jendelan
 constexpr double DEKAT = 5;               // geseran HP: setengah jendelanya, dalam 1/30 detik
 constexpr double LEBAR_DEKAT = 0.1;       // putaran HP: lebar loncengnya (detik)
 constexpr double LTAU = 0.004;
-constexpr double LAMPAU = 0.30;           // layar: seberapa jauh rata-rata melihat ke belakang (detik)
+constexpr double LAMPAU = 0.30;           // tanpa gerakan berikutnya: seberapa jauh rata-rata melihat ke belakang (detik)
+// Layar, lihat [Stabil::ikutiLayar]. Gambarnya baru tampil lebih dari 0,1 detik sesudah dipotret, jadi gerakan HP sesudah saat itu sudah diketahui
+constexpr double DEPAN_LAYAR = 0.13;      // sejauh ini gerakan berikutnya ikut dirata-rata (detik)
+constexpr double PENDEK_LAYAR = 0.10;     // sependek-pendeknya jendela ke belakang, bila gerakan berikutnya belum sampai
+constexpr double LAJU_LAYAR = 4;          // HP dipegang diam: sisa selisihnya disusul dengan laju ini (per detik)
+constexpr double IKUT_LAYAR = 40;         // HP diarahkan: tertinggal paling banyak 1/40 setengah lebar gambar, secepat apa pun gerakannya
 
 /** Satu bingkai kamera. Semua ukuran dalam tangen, setengah lebar dan setengah tinggi. */
 struct Bingkai {
@@ -368,14 +373,14 @@ struct Stabil {
         return yakin >= 1 ? d : antara(bebas, d, yakin);
     }
 
-    /** Rata-rata arah di sekitar t, berbobot lonceng. [depan] = seberapa jauh boleh melihat ke depan (detik). */
-    Q rata(double t, double depan, double lebar, bool horizon, double miring) const {
+    /** Rata-rata arah di sekitar t, berbobot lonceng. [depan] = seberapa jauh boleh melihat ke depan (detik). [layar] = lihat [PENDEK_LAYAR]. */
+    Q rata(double t, double depan, double lebar, bool horizon, double miring, bool layar = false) const {
         double ujung = std::min(t + depan, terbaru()), jauh = lebar * 2.2, langkah = 1 / 60.0;
         Q acuan = arahJalur(std::min(t, terbaru()), horizon, miring);
         V3 s;
         double n = 0;
         // Bila masa depan terpotong, sisi lampau dipotong sama panjang supaya rata-ratanya tidak tertinggal
-        double kanan = std::min(jauh, std::max(0.0, ujung - t)), kiri = std::min(jauh, kanan + (depan > 0.2 ? 0 : LAMPAU));
+        double kanan = std::min(jauh, std::max(0.0, ujung - t)), kiri = layar ? std::max(kanan, PENDEK_LAYAR) : std::min(jauh, kanan + (depan > 0.2 ? 0 : LAMPAU));
         for (double d = -kiri; d <= kanan + 1e-9; d += langkah) {
             double w = std::exp(-0.5 * d * d / (lebar * lebar));
             V3 r = keputaran(acuan.konj() * arahJalur(t + d, horizon, miring));
@@ -478,8 +483,10 @@ struct Stabil {
             j.miring += e * (1 - std::exp(-dt / 0.13));
         }
 
-        double lebar = rekam ? 0.24 : 0.12;
-        Q s = rata(tj, depan, lebar, horizon, j.miring);
+        const double lebar = rekam ? 0.24 : 0.12;
+        // Layar: yang dilihat ke depan hanya sampai gerakan HP yang sudah terbaca
+        auto rataan = [&](double s) { return rekam ? rata(s, depan, lebar, horizon, j.miring) : rata(s, DEPAN_LAYAR, lebar, horizon, j.miring, true); };
+        Q s = rataan(tj);
         // Geseran HP dihaluskan dengan cara yang sama. Dulu ia hanya dilawan menurut yang sudah lewat, sehingga selama HP digeser terus
         // seluruh ruangnya habis untuk melawan geserannya sendiri, dan getarannya lolos (video 7.6: 2 sampai 12 piksel pada 1,5-3 Hz).
         JejakGeser jejak;
@@ -506,8 +513,9 @@ struct Stabil {
         else {
             const int banyak = std::max(1, (int) std::lround(dt * 30));
             for (int i = 1; i <= banyak; i++) {
-                const Q dari = j.halus, ke = i == banyak ? s : rata(tj - (banyak - i) * dt / banyak, depan, lebar, horizon, j.miring);
-                for (int n = 1; n <= PECAH; n++) ikuti(b, j, antara(dari, ke, n / double(PECAH)), dt / banyak / PECAH, horizon, putarMiring, ax, ay);
+                const Q dari = j.halus, ke = i == banyak ? s : rataan(tj - (banyak - i) * dt / banyak);
+                if (!rekam) ikutiLayar(j, dari, ke, dt / banyak, horizon, ax);
+                else for (int n = 1; n <= PECAH; n++) ikuti(b, j, antara(dari, ke, n / double(PECAH)), dt / banyak / PECAH, horizon, putarMiring, ax, ay);
                 j.halus = ke;
                 if (!rekam) continue;
                 double x = sX, y = sY;
@@ -691,6 +699,17 @@ struct Stabil {
         float n = jepit((kini - dasar) / std::max(0.02f, 1 - dasar), 0.f, 1.f);
         double k = std::min(0.9995, 0.012 + 0.988 * std::pow(halus(0.02f, 0.85f, n), 1.6));
         j.v = antara(j.v, s, 1 - std::pow(1 - k, dt * 30));
+        if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
+    }
+
+    /**
+     * Untuk layar: gambar yang ditahan seperti di tripod terasa macet di tangan. Selama HP diarahkan pelan pada 3x, dulu ia tertinggal 0,1 sampai
+     * 0,26 detik di belakang gambarnya sendiri, ditambah umur gambarnya. Sekarang hanya getarannya yang dibuang: selagi HP dipegang diam
+     * selisihnya disusul pelan, dan makin cepat HP-nya diarahkan makin rapat ia diikuti. [dari], [ke] = arah halusnya pada langkah ini.
+     */
+    static void ikutiLayar(Jalur& j, const Q& dari, const Q& ke, double dt, bool horizon, float ax) {
+        const double laju = panjang(keputaran(dari.konj() * ke)) / dt / std::max(ax, 0.01f), a = 1 - std::exp(-(LAJU_LAYAR + IKUT_LAYAR * laju) * dt / PECAH);
+        for (int n = 1; n <= PECAH; n++) j.v = antara(j.v, antara(dari, ke, n / double(PECAH)), a);
         if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
     }
 

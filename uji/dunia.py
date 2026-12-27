@@ -140,7 +140,7 @@ if 'cepat' not in sys.argv[1]: ed('Kamera.kt',[('            aktif = null\n     
 if 'sinema' in sys.argv[1]:
     ed('Sinematik.kt',[('Kanvas(1216, 2160, tingkat = 5)','Kanvas(304, 540, tingkat = 5)',1)])
     ed('Logika.kt',[('    val t = if (sinema) 2160f else','    val t = if (sinema) 540f else',1)])
-    P=open(J+'Pengenal.kt').read(); A='if (rinci && sedangRinci) jedaRinci(rataRinci, panas) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])'; assert P.count(A)==1; P=P.replace(A,'maxOf(6000f, rataDalam * 1.35f + panas)'); open(J+'Pengenal.kt','w').write(P)
+    P=open(J+'Pengenal.kt').read(); A='if (rinci && sedangRinci) jedaRinci(rataRinci) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])'; assert P.count(A)==1; P=P.replace(A,'maxOf(6000f, rataDalam * 1.35f + panas)'); open(J+'Pengenal.kt','w').write(P)
     if 'hanyut' in sys.argv[1]: # peta rinci tetap dipakai walau lambat, dan fokusnya selalu dianggap meleset
         P=open(J+'Pengenal.kt').read(); assert P.count('LAMBAT_RINCI = 1100f')==1; open(J+'Pengenal.kt','w').write(P.replace('LAMBAT_RINCI = 1100f','LAMBAT_RINCI = 60000f'))
     # Inti emulator setara semua; anggap inti 2 dan 3 yang cepat supaya pemindahannya ikut teruji

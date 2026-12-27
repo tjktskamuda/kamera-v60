@@ -27,17 +27,19 @@ import kotlin.math.abs
 class UtasLayar(private val induk: Egl, private val utama: Handler, private val inti: Long, private val gerak: GerakZoom, private val jam: (Long) -> Double, private val catatan: CatatanLayar, private val tulis: (String) -> Unit) {
     /**
      * Satu bingkai jadi. [h] = hasil [IntiStabil.hitung] untuk layar, [tampil] = zoomnya, [terlebar] = zoom terlebar yang masih tertutup
-     * gambarnya, [waktu] = saat dipotret, [pagar] = tanda GPU selesai mengisinya. [usai] dipanggil di utas gambar.
+     * gambarnya, [waktu] = saat dipotret, [pagar] = tanda GPU selesai mengisinya, [tanda] = tanda objek yang diikuti fokus. [usai] dipanggil
+     * di utas gambar.
      */
     class Bahan(
         val salinan: Penstabil.Salinan, val id: Long, val h: FloatArray, val tampil: Float, val terlebar: Float, val waktu: Long, val pagar: Long,
-        val filter: Filter, val kuat: Float, val detik: Float, val usai: () -> Unit,
+        val filter: Filter, val kuat: Float, val detik: Float, val tanda: Tanda?, val usai: () -> Unit,
     )
 
     private val utas = HandlerThread("layar", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
     private var egl: Egl? = null
     private lateinit var pelukis: PelukisStabil
+    private lateinit var pelukisTanda: PelukisTanda
     private val zoom = ZoomLayar()
     private val hasil = FloatArray(IntiStabil.HASIL)
 
@@ -78,7 +80,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
 
     init {
         h.post {
-            try { egl = Egl(induk, true); pelukis = PelukisStabil() } catch (e: RuntimeException) { Log.w("KameraPro", "Konteks GPU layar", e); bisa = false }
+            try { egl = Egl(induk, true); pelukis = PelukisStabil(); pelukisTanda = PelukisTanda() } catch (e: RuntimeException) { Log.w("KameraPro", "Konteks GPU layar", e); bisa = false }
         }
     }
 
@@ -95,8 +97,17 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         }
         buang?.usai?.invoke()
         if (!aktif) { aktif = true; h.post { tempatkan(); zoom.lupakan() } }
-        h.post(::jadwalkan)
+        h.post(::segera)
         return true
+    }
+
+    /**
+     * Gambar yang baru jadi langsung dilukis. Dulu ia menunggu detak layar berikutnya dulu, dan baru tampil satu detak sesudah itu lagi: di layar
+     * 60 Hz terlambat sampai 17 ms tanpa guna. Selama zoom bergerak detaknya tetap diikuti, supaya langkahnya rata.
+     */
+    private fun segera() {
+        if (synchronized(kunci) { berikut } == null) return // sudah dilukis bersama kiriman sebelumnya
+        if (dijadwalkan || !aktif || zoom.bergerak || !lukis(System.nanoTime())) jadwalkan()
     }
 
     /** Zoom baru saja diminta: mulai menggambar tanpa menunggu bingkai berikutnya. */
@@ -141,6 +152,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
             e.pakaiKosong()
             tunggu(b)
             pelukis.gambar(b.salinan, b.h, Arah.LAYAR, 64, 64, 0, b.filter, b.kuat, b.detik, false)
+            pelukisTanda.gambar(Tanda(0.5f, 0.5f, 0.1f), 1f, 64, 64)
             GLES30.glFinish()
             hangat = true
         } catch (e: RuntimeException) { Log.w("KameraPro", "Pemanasan layar", e); bisa = false } finally { utama.post(b.usai) }
@@ -170,9 +182,13 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
 
     private val detak: Choreographer.FrameCallback = Choreographer.FrameCallback { saat ->
         dijadwalkan = false
-        if (!aktif) return@FrameCallback
+        if (aktif && !lukis(saat)) jadwalkan()
+    }
+
+    /** False bila gambar sebelumnya baru saja dilukis: tunggu detak berikutnya. */
+    private fun lukis(saat: Long): Boolean {
         // Layar 120 Hz cukup digambar 60 kali per detik. Bila GPU-nya sedang penuh, lebih jarang lagi, supaya rekamannya tidak ikut tertahan
-        if (lalu != 0L && saat - lalu < maxOf(11_000_000L, lama * 3 / 2)) { jadwalkan(); return@FrameCallback }
+        if (lalu != 0L && saat - lalu < maxOf(11_000_000L, lama * 3 / 2)) return false
         val mulai = System.nanoTime()
         val antreMula = antre()
         menunggu = 0L
@@ -184,6 +200,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         lama += (minOf(System.nanoTime() - mulai - menunggu - (antre() - antreMula), 200_000_000L).coerceAtLeast(0L) - lama) / 4
         timbangInti()
         if (zoom.bergerak || synchronized(kunci) { berikut != null }) jadwalkan()
+        return true
     }
 
     private fun gambar(saat: Long) {
@@ -207,6 +224,7 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
         val m = if (abs(r - 1f) < 0.0005f) b.h else { IntiStabil.zoomkan(inti, b.id, r, b.h, hasil); hasil }
         if (baru != null) tunggu(b)
         pelukis.gambar(b.salinan, m, Arah.LAYAR, l, t, 0, b.filter, b.kuat, b.detik, false)
+        b.tanda?.let { pelukisTanda.gambar(it, r, l, t) }
         if (pagarKini != 0L) GLES30.glDeleteSync(pagarKini)
         pagarKini = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         e.tampilkan(tujuan)
@@ -223,5 +241,49 @@ class UtasLayar(private val induk: Egl, private val utama: Handler, private val 
             GLES30.glDeleteSync(pagar)
         }
         if (b != null) utama.post(b.usai)
+    }
+}
+
+/** Tanda objek yang diikuti fokus Sinematik: letaknya di layar (0..1 dari kiri atas) dan setengah sisinya dibanding lebar layar. */
+class Tanda(val x: Float, val y: Float, val sisi: Float)
+
+/**
+ * Empat siku di sekeliling objeknya. Dulu tanda ini View biasa: setiap kali objeknya bergeser seluruh tampilan aplikasi digambar ulang 30 kali
+ * per detik, seperenam dari beban prosesornya (log 7.9), dan tandanya selalu tertinggal di belakang gambarnya. Di sini ia dilukis bersama
+ * gambarnya sendiri. Dipakai dari satu konteks GPU saja.
+ */
+class PelukisTanda {
+    private val program = Program(TANDA)
+
+    /** [r] = berapa kali lebih besar zoomnya sekarang dibanding saat letak tandanya dihitung. */
+    fun gambar(t: Tanda, r: Float, lebar: Int, tinggi: Int) {
+        val x = (0.5f + (t.x - 0.5f) * r).coerceIn(0f, 1f) * lebar
+        val y = (1f - (0.5f + (t.y - 0.5f) * r).coerceIn(0f, 1f)) * tinggi
+        val s = t.sisi * lebar
+        val luar = (s * 1.2f + 2f).toInt()
+        program.mulai(lebar, tinggi, Arah.LAYAR)
+        GLES30.glUniform4f(program.u("uTanda"), x, y, s, lebar.toFloat())
+        GLES30.glUniform1f(program.u("uTinggi"), tinggi.toFloat())
+        // Hanya petak di sekeliling tandanya yang disentuh
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(x.toInt() - luar, y.toInt() - luar, 2 * luar, 2 * luar)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        program.lukis()
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+    }
+
+    private companion object {
+        /** uTanda = titik tengah (piksel, dari kiri bawah), setengah sisi, lebar layar. Garis tepinya gelap supaya terlihat di gambar yang terang. */
+        const val TANDA = """#version 300 es
+precision highp float; in vec2 vP; out vec4 o; uniform vec4 uTanda; uniform float uTinggi;
+void main(){
+  vec2 p = abs(vP*vec2(uTanda.w, uTinggi) - uTanda.xy);
+  float s = uTanda.z, k = s*0.65, tebal = max(s*0.035, 0.7);
+  float d = min(length(vec2(p.x - clamp(p.x, k, s), p.y - s)), length(vec2(p.x - s, p.y - clamp(p.y, k, s))));
+  float terang = 1.0 - smoothstep(tebal - 0.5, tebal + 0.5, d), gelap = 0.4*(1.0 - smoothstep(tebal*1.9 - 0.5, tebal*1.9 + 0.5, d));
+  o = vec4(vec3(1.0, 0.784, 0.29)*terang, terang + gelap*(1.0 - terang));
+}"""
     }
 }
