@@ -1310,6 +1310,17 @@ class PilihanInti {
 }
 
 /**
+ * Apakah peta kedalaman berikutnya sebaiknya yang rinci. Peta kecil yang cepat sering keliru pada benda dekat di tempat redup: mikrofon dan
+ * lemari di belakangnya mendapat jarak yang sama, sehingga latarnya tetap tajam dan lensanya berfokus ke lemari (video 7.6). Peta rinci
+ * jarang keliru, tetapi lebih dari dua kali lebih lama. Karena itu ia dipakai begitu bendanya sudah dipegang ([objek]) dan pemandangannya
+ * itu-itu saja; selagi mencari, zoom, atau pindah tempat ([asing] = bagian gambar yang belum pernah dilihat) yang dipakai tetap yang cepat.
+ */
+fun petaRinci(objek: Boolean, asing: Float, tenang: Long): Boolean = objek && asing <= 0.1f && tenang >= 1000
+
+/** Jarak antara dua peta rinci (milidetik), lihat [jedaKedalaman]. */
+fun jedaRinci(rata: Float, panas: Int): Float = maxOf(if (panas >= 3) 1700f else 1300f, rata * 1.9f)
+
+/**
  * Jarak antara dua hitungan peta kedalaman (milidetik). [rata] = lama sekali hitung, [panas] = tingkat panas HP menurut Android, [tenang] =
  * sudah berapa lama zoom dan lensanya tidak berubah, [asing] = bagian gambar yang belum pernah dilihat modelnya. Pekerjaan ini separuh dari
  * seluruh beban prosesor aplikasi, dan selama ia berjalan telefoto V60 kehilangan gambar lima kali lebih sering: hampir satu untuk tiap

@@ -1701,6 +1701,8 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
 
     /** Titik di layar menjadi titik pada gambar utuh dari lensa, atau null bila penstabil mati. */
     fun keLensa(x: Float, y: Float): Pair<Float, Float>? = penstabil?.takeIf { penstabilJalan }?.keLensa(x, y)
+    /** Keadaan pengenal Sinematik untuk [PengaturFokus], atau null di luar mode itu. */
+    val pengenalSinema get() = if (modeSinema && pengenal.keadaan.siap) pengenal else null
     /** Arah (tangen) bagian objek Sinematik yang polanya paling jelas, dilihat dari [lensa]; [tele] = lensa itu telefoto. Null di luar Sinematik atau sebelum objeknya dikenal. */
     fun arahObjek(lensa: String, tele: Boolean): Pair<Float, Float>? {
         val k = pengenal.keadaan

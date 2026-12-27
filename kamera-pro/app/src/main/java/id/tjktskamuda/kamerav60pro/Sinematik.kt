@@ -181,6 +181,19 @@ void main(){
   o = keluar(c, 1.0);
 }"""
 
+/** Lihat [Ketajaman]. Tiap petak diwakili 16 titik di tengahnya; jaraknya dalam titik video 1080 x 1920, tidak bergantung ukuran gambarnya. */
+private const val TAJAM = KEPALA + SATU + "uniform sampler2D uGambar;\n" + """
+float a(vec2 q, float t){ return dot(textureLod(uGambar, q, t).rgb, vec3(0.299, 0.587, 0.114)); }
+void main(){
+  vec2 px = 1.0/vec2(1080.0, 1920.0), x = vec2(px.x, 0.0), y = vec2(0.0, px.y); float dekat = 0.0, jauh = 0.0;
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec2 q = vP + (vec2(float(i), float(j))*2.0 - 3.0)*px;
+    dekat = max(dekat, max(abs(a(q + 1.5*x, 0.0) - a(q - 1.5*x, 0.0)), abs(a(q + 1.5*y, 0.0) - a(q - 1.5*y, 0.0))));
+    jauh = max(jauh, max(abs(a(q + 5.0*x, 2.0) - a(q - 5.0*x, 2.0)), abs(a(q + 5.0*y, 2.0) - a(q - 5.0*y, 2.0))));
+  }
+  o = vec4(dekat*KUAT, jauh*KUAT, 0.0, 1.0);
+}"""
+
 private fun <T> malas(buat: () -> T) = lazy(LazyThreadSafetyMode.NONE, buat)
 
 /**
@@ -211,7 +224,7 @@ class Sinematik {
         @Volatile var kecilAda = false
         @Volatile var kecilSibuk = false
         val kecil: ByteBuffer = ByteBuffer.allocateDirect(IntiStabil.L * IntiStabil.T * 4)
-        /** Kedua gambar kecil dibaca sekaligus: untuk penstabil di atas, untuk analisis di bawahnya. */
+        /** Kedua gambar kecil dibaca sekaligus: untuk penstabil di atas, untuk analisis di bawahnya. Di kanan gambar penstabil ada petak [Ketajaman]. */
         val bacaan: ByteBuffer = ByteBuffer.allocateDirect(Inti.L * (Inti.T + IntiStabil.T) * 4)
 
         fun pisahkan(adaKecil: Boolean) {
@@ -221,8 +234,12 @@ class Sinematik {
             salin(IntiStabil.T * baris, Inti.T * baris, analisis.rgba)
             analisis.rgba.clear()
             if (adaKecil) { kecil.clear(); for (y in 0 until IntiStabil.T) salin(y * baris, IntiStabil.L * 4, kecil); kecil.clear() }
+            analisis.petak.clear()
+            for (y in 0 until Ketajaman.T) salin((IntiStabil.T - Ketajaman.T + y) * baris + IntiStabil.L * 4, Ketajaman.L * 4, analisis.petak)
+            analisis.petak.clear()
             bacaan.clear()
             kecilAda = adaKecil
+            analisis.adaPetak = true
         }
     }
 
@@ -259,6 +276,7 @@ class Sinematik {
     private val pBokeh by malas { Program(BOKEH) }
     private val pRata by malas { Program(RATA) }
     private val pGabung by malas { Program(GABUNG) }
+    private val pTajam by malas { Program(TAJAM.replace("KUAT", Ketajaman.KUAT.toString())) }
     /** Pengali terang linear tiap warna, lihat [PenjagaWarna]. */
     var jaga = floatArrayOf(1f, 1f, 1f)
     private var jari = 0f
@@ -269,7 +287,7 @@ class Sinematik {
     private val persiapan = ArrayDeque<() -> Any>().apply {
         slot.forEach { s -> add { s.gambar } }
         addAll(listOf({ penyalin }, { listOf(kMasuk, kRentangX, kRentang) }, { listOf(kStat, kAB, kLembut) }, { listOf(kKasar, kDekatX, kDekat, kBokeh, kRata) }))
-        addAll(listOf({ pMasuk }, { pRentangX }, { pRentangY }, { pStatX }, { pStatY }, { pLembut }, { pKasar }, { pDekat }, { pBokeh }, { pRata }, { pGabung }))
+        addAll(listOf({ pMasuk }, { pRentangX }, { pRentangY }, { pStatX }, { pStatY }, { pLembut }, { pKasar }, { pDekat }, { pBokeh }, { pRata }, { pGabung }, { pTajam }))
     }
 
     /** Kerjakan satu bagian persiapan; true bila sudah siap dipakai. */
@@ -311,9 +329,14 @@ class Sinematik {
     fun siapkan(s: Slot, kirim: KanvasKirim, kecil: (() -> Unit)?, selesai: (Boolean) -> Unit): Boolean {
         s.gambar.mip()
         s.kecilAda = false
+        s.analisis.adaPetak = false
         return kirim.kirim(s.bacaan, { ada -> if (ada) s.pisahkan(kecil != null); selesai(ada) }) {
             penyalin.gambar(s.gambar.tekstur, identitas, Arah.LAYAR, Inti.L, Inti.T, 1f to 1f, 0, DAFTAR_FILTER[0], 0f, 0f)
             kecil?.invoke()
+            pTajam.mulai(Ketajaman.L, Ketajaman.T, Arah.LAYAR)
+            GLES30.glViewport(IntiStabil.L, Inti.T, Ketajaman.L, Ketajaman.T)
+            pTajam.tekstur(0, s.gambar.tekstur, "uGambar")
+            pTajam.lukis()
         }
     }
 

@@ -43,7 +43,7 @@ for j in range(90):
     if j > 25:
         tajam = np.abs(keluar[..., 0].astype(int) - 128) < 30
         salah.append(np.mean(tajam != m) * 100)
-        k = np.zeros(11, np.float32)
+        k = np.zeros(12, np.float32)
         lib.fokus_keadaan(f, P(k))
         meleset.append(np.hypot((k[3] - pusat[0]) * L, (k[4] - pusat[1]) * T))
 print(f"salah tajam/blur: rata-rata {np.mean(salah):.1f}%, terburuk {np.max(salah):.1f}% | titik fokus meleset paling jauh {np.max(meleset):.0f} dari lebar {L}")
@@ -214,7 +214,7 @@ for j in range(150):
     if not minta:
         lib.fokus_mulai(f)
         minta = (j, d)
-    k = np.zeros(11, np.float32)
+    k = np.zeros(12, np.float32)
     lib.fokus_keadaan(f, P(k))
     H[j] = [(q - 0.5) * 2.9 / z + 0.5 for q in k[7:9]] + [m[int(k[8] * T), int(k[7] * L)]] # dalam gambar telefoto
 v = np.array([H[j] for j in range(50, 150)])
@@ -306,4 +306,55 @@ for j in range(180):
 print(f"gorden di sebelah kipas: kipasnya kabur paling banyak {max(kabur):.0f} dari 127; benda yang datang di depannya kabur {max(tangan):.0f}")
 assert max(kabur) < 14, "fokusnya pindah ke gorden"
 assert max(tangan) < 14, "fokusnya tidak mau pindah ke benda yang baru"
+
+# HP mengitari mikrofon berbusa: mikrofonnya diam di tengah gambar dan hampir polos, latarnya meluncur kurang dari satu titik tiap bingkai.
+# Sampai peta berikutnya datang topengnya harus tetap di mikrofonnya. Di video 7.7 (detik 35) topengnya terseret latarnya keluar dari bendanya.
+acak = np.random.default_rng(5)
+def ratakan(a, s):
+    k = np.exp(-np.arange(-int(4 * s), int(4 * s) + 1) ** 2 / (2 * s * s)); k /= k.sum()
+    for sumbu in (0, 1): a = np.apply_along_axis(np.convolve, sumbu, a, k, "same")
+    return a
+def ambil(a, x, y):
+    u, v = x.astype(int), y.astype(int); p, q = x - u, y - v
+    return (a[v, u] * (1 - p) + a[v, u + 1] * p) * (1 - q) + (a[v + 1, u] * (1 - p) + a[v + 1, u + 1] * p) * q
+def lonjong(besar): return ((xx - L * 0.5) / (L * 0.2)) ** 2 + ((yy - T * 0.52) / (T * 0.19)) ** 2 < besar ** 2
+lapang = ratakan(acak.normal(0, 1, (T + 160, 520)), 5); lapang = 120 + lapang / lapang.std() * 45
+for nama, laju in (("pelan", 0.9), ("sedang", 1.7), ("cepat", 3.0)):
+    m = lonjong(1)
+    busa = 48 + 26 * np.clip(1 - np.hypot((xx - L * 0.42) / (L * 0.3), (yy - T * 0.42) / (T * 0.3)), 0, 1) + ratakan(acak.normal(0, 1, (T, L)), 1.5) * 4
+    halus = ratakan(m.astype(float), 1)
+    lib.fokus_ulang(f); lib.fokus_zoom(f, 3.)
+    minta, kabur, terlewat = None, [], []
+    for j in range(150):
+        geser = max(0, j - 60) * laju
+        latar = ambil(lapang, xx + 20 + geser, yy + 20 + 0.15 * geser)
+        g = np.clip(latar * (1 - halus) + busa * halus + acak.normal(0, 2, (T, L)), 0, 255).astype(np.uint8)
+        keluar = np.zeros((T, L, 2), np.uint8)
+        lib.fokus_bingkai(f, P(np.ascontiguousarray(np.dstack([g, g, g, np.full_like(g, 255)]))), None, 256, 0, C.c_float(0.033), P(keluar))
+        if minta and j - minta >= 8: lib.fokus_terima(f, P(np.where(m, 6., 1.).astype(np.float32)), L, T, 0); minta = None
+        if j in (0, 12, 24, 36, 48): lib.fokus_mulai(f); minta = j
+        k = np.abs(keluar[..., 0].astype(int) - 128)
+        if 60 < j <= 96: kabur.append((k[lonjong(0.88)] > 45).mean() * 100); terlewat.append((k[~lonjong(1.4)] < 45).mean() * 100)
+    print(f"mengitari benda polos, {nama}: 1,2 detik tanpa peta baru, bendanya ikut kabur paling banyak {max(kabur):.0f}%, latarnya ikut tajam {max(terlewat):.0f}%")
+    assert max(kabur) < 8 and max(terlewat) < 8, "topengnya terseret latarnya"
+
+# HP diayun menjauh dari bendanya. Begitu bendanya keluar dari gambar, sisanya semua latar; gambarnya tidak boleh kabur seluruhnya sampai peta
+# berikutnya datang (detik 68 di video 7.7: satu detik penuh).
+lib.fokus_ulang(f); lib.fokus_zoom(f, 3.)
+minta, kabur, sebelum = None, [], []
+for j in range(110):
+    geser = max(0, j - 60) * 9.
+    latar = ambil(lapang, np.clip(xx + 20 + geser * 0.6, 0, 510), yy + 20.)
+    busa = 90 + 50 * ambil(np.clip((lapang - 120) / 45, -2, 2), np.clip(xx + 200 + geser, 0, 510), yy + 90.)
+    m = ((xx - L * 0.5 + geser) / (L * 0.2)) ** 2 + ((yy - T * 0.52) / (T * 0.19)) ** 2 < 1
+    g = np.where(m, busa, latar).clip(0, 255).astype(np.uint8)
+    keluar = np.zeros((T, L, 2), np.uint8)
+    lib.fokus_bingkai(f, P(np.ascontiguousarray(np.dstack([g, g, g, np.full_like(g, 255)]))), None, 256, 0, C.c_float(0.033), P(keluar))
+    if minta and j - minta >= 8: lib.fokus_terima(f, P(np.where(m, 6., 1.).astype(np.float32)), L, T, 0); minta = None
+    if j in (0, 12, 24, 36, 48): lib.fokus_mulai(f); minta = j
+    k = np.abs(keluar[..., 0].astype(int) - 128)
+    if j == 58: sebelum = k[~lonjong(1.3)].mean()
+    if not m.any(): kabur.append(k.mean())
+print(f"benda keluar dari gambar: kabur latarnya {sebelum:.0f} selagi bendanya ada; sesudahnya memudar menjadi {kabur[4]:.0f} dalam 5 bingkai, lalu {kabur[-1]:.0f} dari 127")
+assert sebelum > 100 and kabur[4] < 40 and kabur[-1] < 10, "gambarnya kabur seluruhnya"
 print("lulus")
