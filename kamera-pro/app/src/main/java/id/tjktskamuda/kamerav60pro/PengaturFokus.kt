@@ -5,7 +5,10 @@ import java.nio.ByteBuffer
 /**
  * Seberapa tajam objek dan latarnya menurut gambar kecil dari GPU. Tiap petak berisi beda terang terbesar antara dua titik yang berdekatan
  * (merah) dan yang agak berjauhan (hijau). Pada tepi yang tajam keduanya hampir sama besar; makin kabur tepinya, makin kecil yang pertama.
- * Di video 7.6 dan 7.7 nilainya 0,65 sampai 0,80 bila lensanya berfokus tepat dan 0,44 sampai 0,50 bila meleset, juga di tempat redup.
+ * Di video 7.6 sampai 7.8 nilainya 0,65 sampai 0,80 bila lensanya berfokus tepat dan 0,44 sampai 0,53 bila meleset, juga di tempat redup.
+ *
+ * Yang dinilai hanya kotak kecil di bagian objek yang dibidik lensanya. Dulu daerahnya sepertiga lebar gambar, sehingga meja di sekitar kotaknya ikut
+ * dinilai; meja itu justru makin tajam saat fokusnya meleset ke belakang, dan kesalahannya tidak terlihat (video 7.8).
  */
 class Ketajaman {
     /** -1 bila tidak cukup banyak tepi yang jelas untuk dinilai. */
@@ -24,8 +27,8 @@ class Ketajaman {
         for (j in 0 until T) for (i in 0 until L) {
             val u = (i + 0.5f) / L; val v = (j + 0.5f) / T
             val kabur = kotlin.math.abs((peta.get(2 * ((v * tinggi).toInt() * lebar + (u * lebar).toInt())).toInt() and 255) - 128)
-            val dx = u - x; val dy = (v - y) * T / L
-            val milik = if (kabur < 20 && dx * dx + dy * dy < 0.09f) 0 else if (kabur > 70) 1 else -1
+            val dx = kotlin.math.abs(u - x); val dy = kotlin.math.abs(v - y) * T / L
+            val milik = if (kabur < 20 && dx < DEKAT && dy < DEKAT) 0 else if (kabur > 70) 1 else -1
             lapis[j * L + i] = milik.toByte()
             if (milik >= 0) { banyak[milik][petak.get((j * L + i) * 4 + 1).toInt() and 255]++; jumlah[milik]++ }
         }
@@ -36,7 +39,7 @@ class Ketajaman {
     private fun nilai(petak: ByteBuffer, milik: Int, jumlah: Int): Float {
         if (jumlah < SEDIKIT) return -1f
         var batas = 255; var n = banyak[milik][255]
-        while (batas > 0 && n < jumlah * 0.08f) n += banyak[milik][--batas]
+        while (batas > 0 && n < jumlah * 0.15f) n += banyak[milik][--batas]
         if (batas < TEPI) return -1f
         n = 0
         for (i in 0 until L * T) if (lapis[i].toInt() == milik) {
@@ -52,156 +55,179 @@ class Ketajaman {
         const val T = 85
         /** Pengali beda terangnya, supaya tepi yang lemah pun masih terbaca dalam satu bita. */
         const val KUAT = 1.5f
-        private const val SEDIKIT = 100
+        private const val SEDIKIT = 30
+        /** Setengah sisi kotak yang dinilai, dibanding lebar gambar; sedikit lebih luas daripada daerah fokus lensanya. */
+        private const val DEKAT = 0.12f
         private const val TEPI = 36
     }
 }
 
 /**
- * Mengatur fokus lensa selama Sinematik. Fokus otomatis kameranya punya dua kelemahan yang terlihat di video: sesudah tajam ia sesekali
- * mencari lagi tanpa perlu, sehingga gambarnya kabur setengah detik (dua kali di video 7.7); dan bila sempat berfokus ke latarnya, ia
- * merasa sudah tajam dan tetap di sana (28 detik di video 7.6). Karena itu fokusnya dikunci begitu objeknya tajam, dilepas begitu objeknya
- * berganti atau mulai kabur, dan disuruh mencari di objeknya bila objeknya kabur padahal kameranya merasa sudah selesai.
+ * Mengatur fokus lensa selama Sinematik, dengan objek berupa benda. Fokus otomatis V60 yang terus berjalan ("terus") paling teliti, tetapi
+ * tidak bisa dibiarkan sendiri: ia kadang melompat ke latarnya, lalu merasa sudah tajam di sana (28 detik di video 7.6). Perintah kunci tidak
+ * menolong: V60 melaporkan fokusnya terkunci, tetapi lensanya tetap melompat ke latar di tengah kunci, dan kotak di video 7.8 kabur 10 detik.
+ *
+ * Yang terbukti di video 7.8 saat layarnya diketuk: fokus sekali jalan langsung kena dalam 0,1 detik, lensanya diam selama cara itu dipakai,
+ * dan begitu dikembalikan ke "terus" fokusnya dihaluskan seketika. Maka urutannya:
+ * 1. "terus" berjalan di daerah bendanya sampai ketajaman yang diukur aplikasi sendiri ([Ketajaman]) baik;
+ * 2. kameranya dipindah ke cara sekali jalan tanpa disuruh mencari, sehingga lensanya berhenti di tempat itu;
+ * 3. bila tajamnya turun, "terus" dijalankan lagi sebentar; bila bendanya tetap kabur, lensanya disuruh mencari sekali di bendanya.
  *
  * Hanya menghitung; yang mengirim perintahnya [Kamera]. Semua waktu dalam milidetik.
  */
 class PengaturFokus(private val catat: (String) -> Unit = {}) {
-    /** KUNCI dan LEPAS = tahan atau lepaskan fokus otomatis yang sedang berjalan; CARI = cari sekali di objeknya lalu diam; TERUS = kembali ke fokus otomatis. */
-    enum class Perintah { TIDAK, KUNCI, LEPAS, CARI, TERUS }
-    private enum class Tahap { BEBAS, MENGUNCI, TERKUNCI, MENCARI, MENILAI }
+    /** TAHAN = lensanya diam di tempatnya; CARI = cari sekali di bendanya; TERUS = fokus otomatis yang terus berjalan. */
+    enum class Perintah { TIDAK, TAHAN, CARI, TERUS }
+    private enum class Tahap { TERUS, MENCARI, MENAHAN }
 
-    private var tahap = Tahap.BEBAS
+    private var tahap = Tahap.TERUS
     private var sejak = 0L
+    /** Benda yang sedang dipegang. [BELUM] = baru diketuk, nomornya menyusul. */
     private var nomor = 0
     private var sejakObjek = 0L
     private var lainSejak = 0L
-    private var sejakTajam = 0L
     private var sejakDiam = 0L
-    private var lamaKabur = 0L
     private var lamaTurun = 0L
+    private var lamaKabur = 0L
     private var terbaik = 0f
-    private var sebelum = 0f
+    /** Tajamnya saat ditahan terakhir dilepas, atau sebelum dicari; -1 = tidak ada yang dibandingkan. */
+    private var sebelum = -1f
     private var cobaan = 0
     private var bolehCari = 0L
-    private var gagalKunci = 0
+    private var bolehTahan = 0L
+    private var bolehLepas = 0L
+    private var istirahatCari = JEDA
+    private var istirahatLepas = JEDA
+    /** Berapa kali lensanya ternyata bergerak saat diminta diam; tiga kali berturut-turut berarti cara itu tidak bisa dipakai di HP ini. */
+    private var gagalTahan = 0
+    private var gagalCari = 0
     private var sudahMulai = false
-    private var istirahat = 15_000L
     private var laluT = 0L
-    /** Fokusnya ditahan dengan CARI, bukan dengan KUNCI. */
-    private var sekali = false
+    private val pelepasan = ArrayDeque<Long>()
     private val waktu = LongArray(48)
     private val isi = FloatArray(48)
-    private val isiLatar = FloatArray(48)
     private var banyak = 0
     private var sampelLalu = 0L
+    private var latarKini = -1f
 
-    /** Fokusnya sedang ditahan atau sedang dicari atas perintah pengatur ini, jadi daerahnya tidak boleh diubah. */
-    val menahan get() = tahap != Tahap.BEBAS
-    /** Kameranya harus memakai fokus sekali jalan, bukan yang terus-menerus. */
-    val sekaliJalan get() = sekali
+    /** Kameranya harus memakai fokus sekali jalan, bukan yang terus berjalan. Selama itu daerahnya juga tidak diubah. */
+    val sekaliJalan get() = tahap != Tahap.TERUS
     /** Seberapa kecil daerah fokusnya dibanding biasanya: percobaan kedua lebih teliti. */
     val sempit get() = if (cobaan >= 2) 0.6f else 1f
 
-    fun ulang() { tahap = Tahap.BEBAS; nomor = 0; sejakObjek = 0; lainSejak = 0; sejakTajam = 0; sejakDiam = 0; lamaKabur = 0; lamaTurun = 0; cobaan = 0; sekali = false; banyak = 0; laluT = 0; bolehCari = 0 }
+    fun ulang() {
+        tahap = Tahap.TERUS; laluT = 0; bolehCari = 0; bolehTahan = 0; pelepasan.clear()
+        kosongkan(0)
+    }
+
+    private fun kosongkan(t: Long) {
+        nomor = 0; sejakObjek = t; lainSejak = 0; sejakDiam = 0; lamaTurun = 0; lamaKabur = 0; terbaik = 0f; sebelum = -1f; cobaan = 0; banyak = 0
+        bolehLepas = 0; istirahatCari = JEDA; istirahatLepas = JEDA
+    }
+
+    /** Pengguna mengetuk objeknya, dan perintah carinya sudah dikirim. */
+    fun diketuk(t: Long) {
+        ulang(); ke(Tahap.MENCARI, t); nomor = BELUM; sejakObjek = t; cobaan = 1; sudahMulai = false; laluT = t
+        catat("fokus dicari di ketukan")
+    }
 
     /**
-     * Laporan tiap gambar kamera. [af] = CONTROL_AF_STATE, [objek] = nomor benda yang dipegang (0 = tidak ada), [tajam] dan [latar] =
-     * [Ketajaman] yang diukur pada [sampel], [tenang] = zoomnya sedang tidak berubah, [asing] = bagian gambar yang belum pernah dilihat.
+     * Laporan tiap gambar kamera. [af] = CONTROL_AF_STATE, [objek] = nomor benda yang dipegang (0 = tidak ada, atau orang), [tajam] dan
+     * [latar] = [Ketajaman] yang diukur pada [sampel], [tenang] = zoomnya sedang tidak berubah, [asing] = bagian gambar yang belum pernah dilihat.
      */
     fun lapor(t: Long, af: Int, objek: Int, tajam: Float, latar: Float, sampel: Long, tenang: Boolean, asing: Float = 0f): Perintah {
         val dt = if (laluT == 0L) 0L else (t - laluT).coerceIn(0, 200)
         laluT = t
-        if (!tenang) { banyak = 0; terbaik = 0f; lamaKabur = 0; lamaTurun = 0 } // zoom digital mengubah tajamnya tepi
-        else if (sampel != sampelLalu && tajam >= 0) { val i = banyak++ % waktu.size; waktu[i] = t; isi[i] = tajam; isiLatar[i] = latar }
-        sampelLalu = sampel
+        if (!tenang) { banyak = 0; terbaik = 0f; lamaTurun = 0; lamaKabur = 0 } // zoom digital mengubah tajamnya tepi
+        else if (sampel != sampelLalu && tajam >= 0) { val i = banyak++ % waktu.size; waktu[i] = t; isi[i] = tajam }
+        sampelLalu = sampel; latarKini = latar
 
-        if (tahap == Tahap.BEBAS) { if (objek != nomor) { nomor = objek; sejakObjek = t; cobaan = 0; banyak = 0; lamaKabur = 0 } }
+        if (nomor == BELUM && objek != 0) { nomor = objek; lainSejak = 0L }
+        if (tahap == Tahap.TERUS) { if (objek != nomor && !(nomor == BELUM && t - sejakObjek < 2500)) kosongkan(t).also { nomor = objek } }
         else if (objek == nomor) lainSejak = 0L else if (lainSejak == 0L) lainSejak = t
-        sejakTajam = if (af != TAJAM) 0L else if (sejakTajam == 0L) t else sejakTajam
         sejakDiam = if (af == MENCARI_SENDIRI || af == MENCARI_DISURUH) 0L else if (sejakDiam == 0L) t else sejakDiam
 
-        val kini = pucuk(t, isi)
-        val kabur = kini >= 0 && (kini < KABUR || kini < AGAK_KABUR && pucuk(t, isiLatar) > kini + 0.15f)
-        lamaKabur = if (kabur) lamaKabur + dt else 0
+        val kini = pucuk(t)
+        lamaKabur = if (kini >= 0 && kini < KABUR) lamaKabur + dt else 0
+        if (tahap != Tahap.TERUS) {
+            // HP diarahkan ke tempat lain: fokus otomatisnya harus bebas sejak awal, bukan menunggu objek barunya dikenali
+            val sebab = if (asing > 0.5f) "pemandangannya berganti" else if (lainSejak != 0L && t - lainSejak >= (if (objek == 0) 1200 else 400)) "objeknya berganti" else null
+            if (sebab != null) { terus(t, sebab); kosongkan(t); return Perintah.TERUS }
+        }
         when (tahap) {
-            Tahap.BEBAS -> {
-                if (nomor == 0 || !tenang || sejakDiam == 0L) return Perintah.TIDAK
+            Tahap.TERUS -> {
                 val pegang = t - sejakObjek
-                if (lamaKabur >= 500 && pegang >= 700 && t - sejakDiam >= 500 && t >= bolehCari) return cari(t, kini)
-                if (gagalKunci < 2 && kini >= CUKUP && pegang >= 1000 && sejakTajam != 0L && t - sejakTajam >= 500) {
-                    ke(Tahap.MENGUNCI, t); sekali = false
-                    return Perintah.KUNCI
+                if (nomor <= 0 || !tenang || asing > 0.3f || pegang < 700 || t - sejak < 500 || kini < 0) return Perintah.TIDAK
+                if (lamaKabur >= 400 && t >= bolehCari && gagalCari < 2) {
+                    catat("fokus dicari di bendanya, tajam %.2f latar %.2f".format(java.util.Locale.ROOT, kini, latar))
+                    ke(Tahap.MENCARI, t); sudahMulai = false; cobaan++; sebelum = kini
+                    return Perintah.CARI
                 }
-            }
-            Tahap.MENGUNCI -> {
-                if (af == TERKUNCI) { ke(Tahap.TERKUNCI, t); terbaik = kini; lamaTurun = 0; catat("fokus dikunci, tajam %.2f".format(java.util.Locale.ROOT, kini)) }
-                else if (af == MENCARI_DISURUH || af == TERKUNCI_KABUR || t - sejak > 1000) {
-                    gagalKunci++
-                    catat("fokus tidak mau dikunci (keadaan $af)")
-                    return lepas(t)
+                if (kini >= CUKUP && t >= bolehTahan && gagalTahan < 3 && sejakDiam != 0L && t - sejakDiam >= 400) {
+                    // Menjalankan "terus" tidak menambah tajamnya: memang segitu, jadi berikutnya jangan terlalu cepat dilepas
+                    istirahatLepas = if (sebelum >= 0 && kini < sebelum * 1.06f) minOf(istirahatLepas * 2, 30_000L) else JEDA
+                    istirahatCari = JEDA; cobaan = 0; bolehLepas = t + istirahatLepas; terbaik = kini; lamaTurun = 0
+                    ke(Tahap.MENAHAN, t); catat("fokus ditahan, tajam %.2f".format(java.util.Locale.ROOT, kini))
+                    return Perintah.TAHAN
                 }
-            }
-            Tahap.TERKUNCI -> {
-                // HP diarahkan ke tempat lain: fokus otomatisnya harus bebas sejak awal, bukan menunggu objek barunya dikenali
-                if (asing > 0.5f) { catat("fokus dilepas, pemandangannya berganti"); return lepas(t) }
-                if (lainSejak != 0L && t - lainSejak >= (if (objek == 0) 1200 else 400)) { catat("fokus dilepas, objeknya berganti"); return lepas(t) }
-                if (af != TERKUNCI && af != TERKUNCI_KABUR && t - sejak > 500) { catat("kunci fokusnya hilang (keadaan $af)"); return lepas(t) }
-                if (kini < 0) return Perintah.TIDAK
-                if (terbaik == 0f || kini > terbaik) terbaik = kini else terbaik -= dt * 0.000004f
-                lamaTurun = if (kini < terbaik * 0.8f) lamaTurun + dt else 0
-                if (lamaKabur >= 500 && t >= bolehCari) return cari(t, kini)
-                if (lamaTurun >= 700) { catat("fokus dilepas, objeknya mulai kabur: %.2f dari %.2f".format(java.util.Locale.ROOT, kini, terbaik)); return lepas(t) }
             }
             Tahap.MENCARI -> {
                 // Laporan yang datang pertama masih tentang gambar sebelum perintahnya
                 if (af != TERKUNCI && af != TERKUNCI_KABUR && af != TAJAM) sudahMulai = true
-                val selesai = af == TERKUNCI || af == TERKUNCI_KABUR
-                if (selesai && (sudahMulai || t - sejak > 1200) || t - sejak > 3000) { ke(Tahap.MENILAI, t); banyak = 0 }
+                val selesai = (af == TERKUNCI || af == TERKUNCI_KABUR) && (sudahMulai || t - sejak > 1200)
+                if (selesai) gagalCari = 0 else if (t - sejak > 3000) gagalCari++ else return Perintah.TIDAK
+                // Satu kali lagi dengan daerah yang lebih kecil; sesudah itu makin jarang, misalnya karena objeknya lebih dekat daripada jangkauan lensanya
+                if (cobaan >= 2) { bolehCari = t + istirahatCari * 6; istirahatCari = minOf(istirahatCari * 2, 20_000L); cobaan = 0 }
+                terus(t, if (selesai) "pencariannya selesai" else "pencariannya tidak selesai (keadaan $af)")
+                return Perintah.TERUS
             }
-            Tahap.MENILAI -> {
-                if (lainSejak != 0L && t - lainSejak >= 400) return lepas(t)
-                if (t - sejak < 700) return Perintah.TIDAK
-                val hasil = "fokus dicari di objeknya, tajam %.2f menjadi %.2f".format(java.util.Locale.ROOT, sebelum, kini)
-                bolehCari = t + 4000
-                if (kini >= CUKUP || kini > sebelum + 0.1f) { catat(hasil); istirahat = 15_000L; ke(Tahap.TERKUNCI, t); terbaik = kini; lamaTurun = 0; lamaKabur = 0; cobaan = 0; return Perintah.TIDAK }
-                if (cobaan < 2) { catat("$hasil, dicoba lagi"); return cari(t, kini) }
-                catat("$hasil, dibiarkan")
-                bolehCari = t + istirahat // misalnya objeknya lebih dekat daripada yang bisa dijangkau lensanya
-                istirahat = minOf(istirahat * 2, 120_000L)
-                return lepas(t)
+            Tahap.MENAHAN -> {
+                if (kini < 0) return Perintah.TIDAK
+                if (kini > terbaik) terbaik = kini else terbaik -= dt * 0.000008f
+                lamaTurun = if (kini < terbaik * TURUN) lamaTurun + dt else 0
+                if (lamaTurun < 250 || t < bolehLepas && kini >= KABUR) return Perintah.TIDAK
+                if (t - lamaTurun - sejak < 700) { gagalTahan++; if (gagalTahan == 3) catat("lensanya tidak mau diam, fokusnya tidak ditahan lagi") } else gagalTahan = 0
+                while (pelepasan.isNotEmpty() && t - pelepasan.first() > 9000) pelepasan.removeFirst()
+                pelepasan.addLast(t)
+                // Benda yang terus maju mundur lebih baik dikejar daripada dibetulkan sedikit-sedikit
+                if (pelepasan.size >= 3) { bolehTahan = t + 8000; pelepasan.clear() }
+                sebelum = kini
+                terus(t, "tajamnya turun dari %.2f menjadi %.2f".format(java.util.Locale.ROOT, terbaik, kini))
+                return Perintah.TERUS
             }
         }
         return Perintah.TIDAK
     }
 
-    private fun ke(x: Tahap, t: Long) { tahap = x; sejak = t; if (x == Tahap.MENGUNCI || x == Tahap.MENCARI) lainSejak = 0L }
+    private fun ke(x: Tahap, t: Long) { tahap = x; sejak = t }
 
-    private fun cari(t: Long, kini: Float): Perintah {
-        ke(Tahap.MENCARI, t); sudahMulai = false; cobaan++; sebelum = kini; sekali = true; lamaKabur = 0
-        return Perintah.CARI
+    private fun terus(t: Long, sebab: String) {
+        catat("fokus terus berjalan lagi, $sebab")
+        ke(Tahap.TERUS, t); banyak = 0; lamaKabur = 0; lamaTurun = 0; sejakDiam = 0; lainSejak = 0
     }
 
-    private fun lepas(t: Long): Perintah {
-        val p = if (sekali) Perintah.TERUS else Perintah.LEPAS
-        ke(Tahap.BEBAS, t); sekali = false; nomor = 0; sejakObjek = t; cobaan = 0; banyak = 0; lamaKabur = 0; sejakTajam = 0; lainSejak = 0
-        return p
-    }
-
-    /** Nilai yang dicapai seperlima gambar tertajam dalam sedetik terakhir: gambar yang kabur karena tangannya bergerak tidak ikut dinilai. -1 = belum cukup. */
-    private fun pucuk(t: Long, dari: FloatArray): Float {
+    /** Nilai yang dicapai seperempat gambar tertajam belakangan ini: gambar yang kabur karena tangannya bergerak tidak ikut dinilai. -1 = belum cukup. */
+    private fun pucuk(t: Long): Float {
         var n = 0
-        for (i in 0 until minOf(banyak, waktu.size)) if (t - waktu[i] <= 1000) urut[n++] = dari[i]
-        if (n < 8) return -1f
+        for (i in 0 until minOf(banyak, waktu.size)) if (t - waktu[i] <= 600) urut[n++] = isi[i]
+        if (n < 6) return -1f
         urut.sort(0, n)
-        return urut[n * 4 / 5]
+        return urut[n * 3 / 4]
     }
     private val urut = FloatArray(48)
 
     /** Untuk catatan rekaman. */
-    fun ringkas(t: Long): String = "tajam objek %.2f latar %.2f, %s".format(java.util.Locale.ROOT, pucuk(t, isi), pucuk(t, isiLatar), tahap.name.lowercase())
+    fun ringkas(t: Long): String = "tajam objek %.2f latar %.2f, %s".format(java.util.Locale.ROOT, pucuk(t), latarKini, tahap.name.lowercase())
 
     private companion object {
+        const val BELUM = -1
+        const val JEDA = 1500L
         const val MENCARI_SENDIRI = 1; const val TAJAM = 2; const val MENCARI_DISURUH = 3; const val TERKUNCI = 4; const val TERKUNCI_KABUR = 5
-        const val KABUR = 0.5f; const val AGAK_KABUR = 0.6f; const val CUKUP = 0.62f
+        /** Di bawah ini lensanya meleset; lihat [Ketajaman]. */
+        const val KABUR = 0.54f
+        /** Mulai dari sini lensanya boleh ditahan di tempatnya. */
+        const val CUKUP = 0.62f
+        /** Turun sejauh ini dari yang terbaik berarti fokusnya sudah bergeser. */
+        const val TURUN = 0.86f
     }
 }

@@ -143,7 +143,6 @@ if 'sinema' in sys.argv[1]:
     P=open(J+'Pengenal.kt').read(); A='if (rinci && sedangRinci) jedaRinci(rataRinci, panas) else jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])'; assert P.count(A)==1; P=P.replace(A,'maxOf(6000f, rataDalam * 1.35f + panas)'); open(J+'Pengenal.kt','w').write(P)
     if 'hanyut' in sys.argv[1]: # peta rinci tetap dipakai walau lambat, dan fokusnya selalu dianggap meleset
         P=open(J+'Pengenal.kt').read(); assert P.count('LAMBAT_RINCI = 1100f')==1; open(J+'Pengenal.kt','w').write(P.replace('LAMBAT_RINCI = 1100f','LAMBAT_RINCI = 60000f'))
-        P=open(J+'PengaturFokus.kt').read(); assert P.count('const val KABUR = 0.5f')==1; open(J+'PengaturFokus.kt','w').write(P.replace('const val KABUR = 0.5f','const val KABUR = 2f'))
     # Inti emulator setara semua; anggap inti 2 dan 3 yang cepat supaya pemindahannya ikut teruji
     C='kamera-pro/app/src/main/cpp/prosesor.cpp'
     if __import__("os").path.exists(C):

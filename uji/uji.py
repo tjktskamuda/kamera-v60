@@ -224,7 +224,10 @@ elif MODE.startswith('stabil') or MODE.startswith('salin'):
     ketuk('Penstabil',2); foto('61-panel')
     if MODE=='stabilputar': ketuk('Kunci horizon',5); foto('62-horizon')
     if MODE=='stabilmati': ketuk('Mati',4); foto('62-mati')
-    s('input keyevent 4'); time.sleep(2); rana(45 if MODE!='stabilsinema' else 120); foto('63-merekam'); rana(8); foto('64-selesai')
+    s('input keyevent 4'); time.sleep(2); rana(45 if MODE!='stabilsinema' else 40)
+    if MODE=='stabilsinema':
+        for x,y,ms,tunggu in ((540,1000,60,15),(300,1200,60,15),(540,1000,1200,12),(700,900,60,30)): print('ketuk layar',x,y,ms); s(f'input swipe {x} {y} {x} {y} {ms}'); time.sleep(tunggu); foto(f'62-ketuk-{x}-{ms}')
+    foto('63-merekam'); rana(8); foto('64-selesai')
     ketuk('Pengaturan',2); foto('65-setelan'); s('input keyevent 4')
 elif MODE in ('orang','benda','anjing','kucing'):
     ketuk('Sinematik',3); foto('80-awal'); time.sleep(20); foto('81-otomatis')

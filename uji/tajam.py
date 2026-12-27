@@ -1,5 +1,5 @@
 # Emulator hanya sanggup satu sampai dua gambar per detik, jadi pengatur fokusnya tidak pernah punya cukup ukuran. Jendela waktunya diperlebar supaya
-# perintah kunci, cari, dan lepas benar-benar dikirim ke kamera tiruannya. Sekalian diperiksa apakah petak ketajamannya tidak terbalik.
+# perintah tahan, cari, dan terus benar-benar dikirim ke kamera tiruannya. Sekalian diperiksa apakah petak ketajamannya tidak terbalik.
 import sys
 m=sys.argv[1]; J='kamera-pro/app/src/main/java/id/tjktskamuda/kamerav60pro/'
 def ed(p,ps):
@@ -7,8 +7,7 @@ def ed(p,ps):
     for a,b in ps: assert s.count(a)==1,(p,s.count(a),a); s=s.replace(a,b)
     open(J+p,'w').write(s)
 cari='hanyut' in m or m=='baliksinema'
-ed('PengaturFokus.kt',[('t - waktu[i] <= 1000','t - waktu[i] <= 30000'),('if (n < 8) return -1f','if (n < 2) return -1f'),('CUKUP = 0.62f','CUKUP = '+('9f' if cari else '0f')),('t - sejak < 700','t - sejak < 5000')])
-P=open(J+'PengaturFokus.kt').read(); import re; P,n=re.subn(r'const val KABUR = [0-9.]+f','const val KABUR = '+('2f' if cari else '-1f'),P); assert n==1; P=P.replace('AGAK_KABUR = 0.6f','AGAK_KABUR = -1f'); open(J+'PengaturFokus.kt','w').write(P)
+ed('PengaturFokus.kt',[('t - waktu[i] <= 600','t - waktu[i] <= 30000'),('if (n < 6) return -1f','if (n < 2) return -1f'),('CUKUP = 0.62f','CUKUP = '+('9f' if cari else '0f')),('KABUR = 0.54f','KABUR = '+('2f' if cari else '-1f'))])
 ed('Kamera.kt',[('fokusSinema.lapor(kini, af, o.objek,','fokusSinema.lapor(kini, af, (kini / 60000).toInt() + 1,'),('kini - zoomSejak > 600, o.asing)','kini - zoomSejak > 600, 0f)')])
 ed('Pengenal.kt',[('                if (ada && b.adaPetak) {','''                if (ada && b.adaPetak && bingkaiKe % 6 == 0) {
                     val a = Array(4) { FloatArray(Ketajaman.L * Ketajaman.T) }; val c = FloatArray(Ketajaman.L * Ketajaman.T)
