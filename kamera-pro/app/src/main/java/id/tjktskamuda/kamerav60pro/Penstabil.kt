@@ -30,6 +30,8 @@ object IntiStabil {
     external fun percepatan(a: Long, t: Long, x: Float, y: Float, z: Float)
     external fun bingkai(a: Long, id: Long, waktu: DoubleArray, luas: FloatArray, lensa: Int, kecil: ByteBuffer?, cx: Float, cy: Float)
     external fun ukur(a: Long, id: Long, kecil: ByteBuffer, cx: Float, cy: Float)
+    /** Sama, dengan [peta] fokus Sinematik bingkai itu ([l] x [t]), supaya benda yang difokuskan yang dibuat diam. */
+    external fun ukurFokus(a: Long, id: Long, kecil: ByteBuffer, cx: Float, cy: Float, peta: ByteBuffer, l: Int, t: Int)
     external fun hitung(a: Long, jalur: Int, id: Long, cara: Int, miring: Float, depan: Float, ax: Float, ay: Float, o: FloatArray): Boolean
     /** Gambar cadangan untuk bingkai pengisi [id]. */
     external fun ganti(a: Long, id: Long, waktu: Double, hx: Float, hy: Float, lx: Float, ly: Float)
@@ -41,6 +43,8 @@ object IntiStabil {
     external fun petakan(a: Long, p: FloatArray, balik: Boolean)
     external fun ingat(a: Long, lensa: Int, jam: Float, skala: Float)
     external fun keadaan(a: Long, lensa: Int, k: FloatArray)
+    /** Rangkuman rekaman sejak dipanggil terakhir kali, lihat stabil_rangkum. */
+    external fun rangkum(a: Long, k: FloatArray)
 }
 
 /** Membaca giroskop dan akselerometer selama mode video, lalu meneruskannya ke [IntiStabil]. */
@@ -520,9 +524,9 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     fun lukisKecil(tekstur: Int, matriks: FloatArray, potongX: Float, potongY: Float, bawah: Int) = lukisKecil(tekstur, matriks, potongX, potongY, Arah.LAYAR, bawah)
 
     /** Ukur sisa goyangan bingkai yang terakhir diterima dari gambar kecilnya sendiri. */
-    fun ukurBacaan(isi: ByteBuffer, cx: Float, cy: Float, selesai: () -> Unit) {
+    fun ukurBacaan(isi: ByteBuffer, cx: Float, cy: Float, peta: ByteBuffer, selesai: () -> Unit) {
         val id = terakhir?.id ?: return selesai()
-        try { pengukur.execute { try { IntiStabil.ukur(gerak.inti, id, isi, cx, cy) } finally { selesai() } } } catch (e: RejectedExecutionException) { selesai() }
+        try { pengukur.execute { try { IntiStabil.ukurFokus(gerak.inti, id, isi, cx, cy, peta, Inti.L, Inti.T) } finally { selesai() } } } catch (e: RejectedExecutionException) { selesai() }
     }
 
     fun tutup() { pengukur.shutdown(); if (kirimKecil.isInitialized()) kirimKecil.value.tutup() }
@@ -654,6 +658,15 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
             antre.removeFirst()
             lepas(s)
         }
+    }
+
+    private var rangkumKe = 0
+    /** Seberapa banyak ruang penstabilnya terpakai selama lima detik terakhir, untuk catatan rekaman; null bila belum waktunya. */
+    fun rangkuman(): String? {
+        if (!gerak.ada || ++rangkumKe % 150 != 0) return null
+        val k = FloatArray(9); IntiStabil.rangkum(gerak.inti, k)
+        return if (k[0] < 1f) null else "penstabil: ruang geser terpakai %.0f%% (paling banyak %.0f%%), tertarik geser %.2f putar %.2f, objek diikuti %.2f (%.1f kali latar, serupa %.2f), tidak terukur %.0f dari %.0f"
+            .format(java.util.Locale.ROOT, k[1] * 100, k[2] * 100, k[3], k[4], k[5], k[6], k[7], k[8], k[0])
     }
 
     /** Kamera berganti arah: jalur lama tidak dilanjutkan. */

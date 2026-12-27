@@ -1048,7 +1048,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (n in 2..fps) {
                 hilang += n - 1
                 buku.tulis("L${m.lensa} hilang ${n - 1}, dipotret ${dipotret(m.lensa, stempelLalu, m.stempel)}, pegang ${m.sumber?.dipegang}/${m.sumber?.maks}, antre ${m.sumber?.menunggu}, diolah ${(m.tiba - m.datang) / 1_000_000} ms sesudah datang, rana ${"%.1f".format(java.util.Locale.ROOT, catatan(m.lensa).pajanan / 1e6)} ms" +
-                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else lensaSiaga?.let { ", L${it.lensa} siaga" } ?: ""))
+                    (if (baru != null) ", membuka lensa" else if (calon != null) ", dua lensa" else if (pensiun.isNotEmpty()) ", menutup lensa" else lensaSiaga?.let { ", L${it.lensa} siaga" } ?: "") + (if (modeSinema) ", kedalaman ${pengenal.saatIni()}" else ""))
             }
             // Sekitar pergantian lensa kameranya memang berat; itu bukan ukuran kesanggupan lensa ini
             if (calon == null && baru == null && SystemClock.elapsedRealtime() - m.sendiri > 3000)
@@ -1637,6 +1637,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             if (beku?.tahap == 2 && terlaluDini(b.waktu)) return@keluarkan false
             waktuTerakhir = maxOf(b.waktu, waktuTerakhir + 1_000_000L)
             jamTerakhir = System.nanoTime()
+            if (fpsHitung > 0) p.rangkuman()?.let(buku::tulis)
             val detik = (SystemClock.elapsedRealtime() % 9973) / 7.31f
             // Selama kamera depan dan belakang bertukar, gambarnya ditindih gambar beku milik utas ini
             if (beku == null && utasRekam.bisa) {
@@ -1851,7 +1852,7 @@ class MesinGambar(private val pengenal: Pengenal, private val gerak: Gerak, priv
             val masuk = rincianSinema.ukur("simpan") { st.terima(l, slot.waktu, pengisi) { yuv, lebar, tinggi -> s.gambar(Arah.LAYAR, lebar, tinggi, 0, DAFTAR_FILTER[0], 0f, 0f, yuv) } }
             if (masuk && slot.kecilAda && !slot.kecilSibuk) {
                 slot.kecilSibuk = true
-                st.ukurBacaan(slot.kecil, l.cx, l.cy) { slot.kecilSibuk = false; pompa.bangunkan() }
+                st.ukurBacaan(slot.kecil, l.cx, l.cy, slot.analisis.peta) { slot.kecilSibuk = false; pompa.bangunkan() }
             }
             if (masuk) { jejakSinema = JejakSinema(l, slot.tampil, slot.waktu); diisi += pengisi.size } else lewatSinema++
             masukLayar = masuk

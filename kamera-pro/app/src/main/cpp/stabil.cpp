@@ -72,7 +72,13 @@ constexpr int CL = 120, CT = 160, CN = CL * CT; // gambar kecil untuk mengukur s
 constexpr int NTAU = 11;
 constexpr float BAGIAN_SISA = 0.35f;     // bagian tepi yang boleh dipakai sisa goyangan; selebihnya untuk putaran HP
 constexpr float DUGAAN = 8;               // dugaan geseran terjauh, dalam titik gambar kecil
+constexpr float RAGU = 8;                 // lihat [Stabil::geseran]
 constexpr double LAJU_SURUT = 12;        // lihat [surutkan]
+constexpr float BAGIAN_REKAM = 0.65f;     // sama dengan BAGIAN_SISA, tetapi untuk rekaman, yang sudah tahu gerakan berikutnya
+constexpr double RATA_GESER = 0.55;       // lebar loncengnya dibanding jendelanya, lihat [JejakGeser::rata]
+// Bila jalur yang sangat halus tidak muat, kamera khayalnya ditarik ke jalur yang hanya kehilangan getarannya:
+constexpr double DEKAT = 5;               // geseran HP: setengah jendelanya, dalam 1/30 detik
+constexpr double LEBAR_DEKAT = 0.1;       // putaran HP: lebar loncengnya (detik)
 constexpr double LTAU = 0.004;
 constexpr double LAMPAU = 0.30;           // layar: seberapa jauh rata-rata melihat ke belakang (detik)
 
@@ -88,7 +94,7 @@ struct Bingkai {
     float sensorAsli = 0.4f; // sebelum dikoreksi panjang fokusnya
     float fokus = 1;       // koreksi panjang fokus yang sudah dikalikan ke semua luas di atas
     float sisi = -1;
-    float ox = 0, oy = 0;  // geseran gambar yang tidak terbaca giroskop (penstabil lensa, langkah kaki)
+    float ox = 0, oy = 0;  // geseran yang dipakai untuk melawan gerak gambar yang tidak terbaca giroskop; diisi [hitung]
     float sisa = 1;        // bagian dari geseran itu yang dipakai; dikurangi hanya bila tepi gambarnya akan terlihat
     int lensa = 0;
     // Bingkai pengisi: gambar tetangga satunya, dipakai bila gambar utamanya tidak memuat bagian yang harus tampil
@@ -101,10 +107,15 @@ struct Bingkai {
     bool pengisi = false;
     int asal = 0;          // gambarnya milik bingkai sekian nomor sesudah ini, 0 = sebelumnya
     int asalGanti = 0;     // demikian juga gambar cadangannya
-    float oxGanti = 0, oyGanti = 0; // geseran gambar cadangan yang tidak terbaca giroskop
-    // Geseran yang akan dimiliki bingkai asli pada saat tayangnya. Untuk bingkai asli sama dengan (ox, oy); pengisi berada di antara
-    // kedua tetangganya. Kamera khayal memakai ini, supaya jalurnya sama dengan rekaman yang lengkap.
-    float jx = 0, jy = 0;
+    float oxGanti = 0, oyGanti = 0; // geseran untuk gambar cadangannya
+    // Gerak gambar yang tidak terbaca giroskop (HP digeser di depan benda dekat, penstabil lensa, langkah kaki), dijumlahkan sejak awal:
+    // geseran yang melawannya sepenuhnya. (px, py) untuk gambarnya sendiri, (jx, jy) untuk bingkai asli pada saat tayangnya. Untuk
+    // bingkai asli keduanya sama; pengisi berada di antara kedua tetangganya. Kamera khayal memakai (jx, jy), supaya jalurnya sama
+    // dengan rekaman yang lengkap.
+    double px = 0, py = 0, pxGanti = 0, pyGanti = 0, jx = 0, jy = 0;
+    double mx = 0, my = 0; // jalur halusnya untuk layar, yang tidak bisa melihat ke depan
+    bool terukur = false;  // semua di atas sudah pasti, bukan perkiraan dari bingkai sebelumnya
+    float jalurX = 0, jalurY = 0; // geseran bingkai asli pada saat tayangnya, sesudah dibatasi; diisi [hitung] untuk rekaman
     float keluar = 0;      // setengah tinggi keluarannya, sebelum dikoreksi panjang fokusnya; 0 = sebanding dengan penampungnya
     // Letak kamera khayal terakhir untuk layar, lihat [zoomkan]
     Q layar;
@@ -125,23 +136,62 @@ struct Jalur {
     Q lampau[LAMPAUNYA];   // letak kamera khayal pada bingkai-bingkai sebelumnya
     double saat[LAMPAUNYA];
     int banyak = 0, akhir = 0;
+    // Sama, untuk geseran HP: letak kamera khayal pada jalur (jx, jy), lihat [JejakGeser]
+    double gx = 0, gy = 0, halusX = 0, halusY = 0, lampauX[LAMPAUNYA], lampauY[LAMPAUNYA];
 
     void simpan(double t, bool baru) {
         if (baru) banyak = 0;
         akhir = (akhir + 1) % LAMPAUNYA;
         lampau[akhir] = v;
+        lampauX[akhir] = gx; lampauY[akhir] = gy;
         saat[akhir] = t;
         banyak = std::min(banyak + 1, LAMPAUNYA);
     }
     /** Letak kamera khayal di sekitar saat [t] yang sudah lewat. */
-    bool pada(double t, Q& q) const {
+    bool pada(double t, Q& q, double& x, double& y) const {
         double dekat = 0.04;
         for (int n = 0, i = akhir; n < banyak; n++, i = (i + LAMPAUNYA - 1) % LAMPAUNYA) {
             const double e = std::fabs(saat[i] - t);
-            if (e < dekat) { dekat = e; q = lampau[i]; }
+            if (e < dekat) { dekat = e; q = lampau[i]; x = lampauX[i]; y = lampauY[i]; }
             if (saat[i] < t) break;
         }
         return dekat < 0.04;
+    }
+};
+
+/** Gerak gambar yang tidak terbaca giroskop di sekitar satu bingkai, menurut waktu tayang. Lihat [Bingkai::jx]. */
+struct JejakGeser {
+    static constexpr int N = 64;
+    double t[N], x[N], y[N], lajuX = 0, lajuY = 0;
+    int n = 0;
+
+    void tambah(double s, double a, double b) { if (n < N && (n == 0 || s > t[n - 1] + 1e-4)) { t[n] = s; x[n] = a; y[n] = b; n++; } }
+    /** Yang belum terukur diperkirakan bergerak terus dengan laju terakhirnya. */
+    void siap() {
+        const int k = std::max(0, n - 4);
+        if (n > 1 && t[n - 1] - t[k] < 0.3) { lajuX = (x[n - 1] - x[k]) / (t[n - 1] - t[k]); lajuY = (y[n - 1] - y[k]) / (t[n - 1] - t[k]); }
+    }
+    void pada(double s, double& a, double& b) const {
+        if (!n) { a = b = 0; return; }
+        if (s <= t[0]) { a = x[0]; b = y[0]; return; }
+        if (s >= t[n - 1]) { const double e = std::min(s - t[n - 1], 0.4); a = x[n - 1] + lajuX * e; b = y[n - 1] + lajuY * e; return; }
+        int i = n - 2;
+        while (i > 0 && t[i] > s) i--;
+        const double f = (s - t[i]) / (t[i + 1] - t[i]);
+        a = x[i] + (x[i + 1] - x[i]) * f; b = y[i] + (y[i + 1] - y[i]) * f;
+    }
+    /** Rata-rata di sekitar [s], sama jauh ke depan dan ke belakang: HP yang digeser dengan laju tetap tidak dilawan sama sekali. */
+    void rata(double s, double jauh, double& a, double& b) const {
+        double n = 0;
+        a = b = 0;
+        const int K = (int) std::ceil(jauh) * 2;
+        for (int k = -K; k <= K; k++) {
+            const double e = k / double(K + 1), w = std::exp(-0.5 * e * e / (RATA_GESER * RATA_GESER));
+            double u, v;
+            pada(s + e * jauh / 30.0, u, v);
+            a += u * w; b += v * w; n += w;
+        }
+        a /= n; b /= n;
     }
 };
 
@@ -236,6 +286,8 @@ struct Stabil {
 
     double geserWaktu = 0;          // selisih jam kamera dan giroskop, dipelajari dari gambar
     float skala[16];                // koreksi panjang fokus tiap lensa, dipelajari dari gambar
+    /** Untuk catatan rekaman, lihat [stabil_rangkum]. */
+    struct Rangkum { float n = 0, ruang = 0, ruangMaks = 0, geser = 0, putar = 0, gagal = 0, kunci = 0, nisbah = 0, serupa = 0; } rangkum;
     int caraKini = 1;               // cara terakhir pada [hitung], untuk [batasSisa]
 
     Stabil() { std::fill(skala, skala + 16, 1.f); kosongkanUkur(); }
@@ -246,32 +298,43 @@ struct Stabil {
         b.sensorAsli = b.sensor;
         b.fokus = s;
         b.hx *= s; b.hy *= s; b.lx *= s; b.ly *= s; b.sensor *= s;
-        b.ox = b.oxGanti = b.jx = sisaX; b.oy = b.oyGanti = b.jy = sisaY;
+        perkirakan(b);
         cincin[b.id % NB] = b;
         akhirId = b.id;
     }
 
+    /** Bingkai yang belum diukur: gambarnya dianggap diam sejak yang terakhir terukur. */
+    void perkirakan(Bingkai& b) const {
+        b.px = b.pxGanti = b.jx = letakX; b.py = b.pyGanti = b.jy = letakY;
+        b.mx = letakX - sisaX; b.my = letakY - sisaY;
+    }
+
     /**
-     * Geseran bingkai [id] baru saja diukur; bagikan ke pengisi di depannya. Selama HP digeser, gambarnya bergerak sejauh (surutX, surutY)
-     * dari bingkai asli sebelumnya ke bingkai ini. Pengisi harus berada di antaranya menurut waktunya, bukan di tempat gambar yang
+     * Bingkai [id] baru saja diukur; bagikan ke bingkai di depannya yang belum pasti letaknya. Selama HP digeser, isi gambarnya bergerak
+     * dari bingkai terukur sebelumnya ke bingkai ini. Pengisi harus berada di antaranya menurut waktunya, bukan di tempat gambar yang
      * dipinjamnya: di video 7.5 ia meleset 7 sampai 13 piksel, dan tiap gambar yang tidak dikirim telefoto terlihat sebagai sentakan.
      */
     void bagikan(int64_t id) {
         Bingkai* q = const_cast<Bingkai*>(cari(id));
         if (!q || q->pengisi) return;
-        q->ox = q->oxGanti = q->jx = sisaX; q->oy = q->oyGanti = q->jy = sisaY;
+        perkirakan(*q);
+        q->terukur = true;
         int64_t i = id - 1;
-        while (cari(i) && cari(i)->pengisi && id - i < NB / 2) i--;
+        while (cari(i) && !cari(i)->terukur && id - i < NB / 2) i--;
         const Bingkai* p = cari(i);
-        if (!p || p->pengisi || p->lensa != q->lensa || q->tampil - p->tampil < 1e-3) return;
+        if (!p || !p->terukur || p->sisi != q->sisi || q->tampil - p->tampil < 1e-3) return;
         for (i++; i < id; i++) {
             Bingkai& b = cincin[i % NB];
-            if (b.lensa != q->lensa) continue;
-            const float f = jepit(float((b.tampil - p->tampil) / (q->tampil - p->tampil)), 0.f, 1.f);
-            const float lamaX = p->ox + surutX * f, lamaY = p->oy + surutY * f, baruX = q->ox - surutX * (1 - f), baruY = q->oy - surutY * (1 - f);
-            b.ox = b.asal > 0 ? baruX : lamaX; b.oy = b.asal > 0 ? baruY : lamaY;
-            b.oxGanti = b.asalGanti > 0 ? baruX : lamaX; b.oyGanti = b.asalGanti > 0 ? baruY : lamaY;
-            b.jx = p->ox + (q->ox - p->ox) * f; b.jy = p->oy + (q->oy - p->oy) * f;
+            const double f = std::min(1.0, std::max(0.0, (b.tampil - p->tampil) / (q->tampil - p->tampil)));
+            b.jx = p->jx + (q->jx - p->jx) * f; b.jy = p->jy + (q->jy - p->jy) * f;
+            b.mx = p->mx + (q->mx - p->mx) * f; b.my = p->my + (q->my - p->my) * f;
+            // Yang sengaja tidak dilawan pun ikut dihitung: gambar pinjamannya memang belum, atau sudah, bergerak sejauh itu
+            const double lamaX = p->px + lepasX * f, lamaY = p->py + lepasY * f, baruX = q->px - lepasX * (1 - f), baruY = q->py - lepasY * (1 - f);
+            if (b.pengisi) {
+                b.px = b.asal > 0 ? baruX : lamaX; b.py = b.asal > 0 ? baruY : lamaY;
+                b.pxGanti = b.asalGanti > 0 ? baruX : lamaX; b.pyGanti = b.asalGanti > 0 ? baruY : lamaY;
+            } else { b.px = b.pxGanti = b.jx; b.py = b.pyGanti = b.jy; }
+            b.terukur = true;
         }
     }
 
@@ -347,18 +410,20 @@ struct Stabil {
         const Bingkai *p = cari(b.id - 1), *q = cari(b.id + 1);
         if (p && (p->lensa != b.lensa || b.t - p->t > 0.1)) p = nullptr;
         if (q && (q->lensa != b.lensa || q->t - b.t > 0.1)) q = nullptr;
-        if (penstabilLensa > 0.5f) { // OIS bergerak cepat: ikuti sampai ke tiap baris
-            const Bingkai* c = e < 0 ? p : q;
-            float f = c && std::fabs(c->t - b.t) > 0.005 ? float(e / (c->t - b.t)) : 0;
-            x = (b.ox + (c ? (c->jx - b.jx) * f : 0)) * b.sisa + b.gx;
-            y = (b.oy + (c ? (c->jy - b.jy) * f : 0)) * b.sisa + b.gy;
-            return;
+        // Gerakannya diikuti sampai ke tiap baris
+        const Bingkai* c = e < 0 ? p : q;
+        const float f = c && std::fabs(c->t - b.t) > 0.005 ? float(e / (c->t - b.t)) : 0;
+        x = b.ox + (c ? float(c->jx - b.jx) * f : 0);
+        y = b.oy + (c ? float(c->jy - b.jy) * f : 0);
+        // Bila gerakannya sekecil derau ukurnya, rata-rata beberapa bingkai membuang derau itu. Kalau tidak, rata-ratanya malah membuang
+        // sebagian getaran yang harus dilawan.
+        const float ragu = penstabilLensa > 0.5f ? 0.f : jepit(RAGU * derau / std::max(ragam, 1e-6f), 0.f, 1.f);
+        if (ragu > 0) {
+            float n = 2, u = 2 * b.ox, v = 2 * b.oy;
+            for (const Bingkai* a : {p, q}) if (a) { u += b.ox + float(a->jx - b.jx); v += b.oy + float(a->jy - b.jy); n++; }
+            x += (u / n - x) * ragu; y += (v / n - y) * ragu;
         }
-        // Tanpa OIS sisanya berubah pelan, jadi rata-rata beberapa bingkai membuang derau ukurnya
-        float n = 2;
-        x = 2 * b.ox; y = 2 * b.oy;
-        for (const Bingkai* c : {p, q}) if (c) { x += b.ox + c->jx - b.jx; y += b.oy + c->jy - b.jy; n++; }
-        x = x / n * b.sisa + b.gx; y = y / n * b.sisa + b.gy;
+        x = x * b.sisa + b.gx; y = y * b.sisa + b.gy;
     }
 
     void isi(const Bingkai& b, const Q& v, float ax, float ay, Hasil& h) const {
@@ -395,8 +460,9 @@ struct Stabil {
         std::lock_guard<std::mutex> kk(kunci);
         const Bingkai* pb = cari(id);
         if (!pb || !jumlah) return false;
-        const Bingkai& b = *pb;
+        Bingkai b = *pb;
         caraKini = cara;
+        const bool rekam = depan > 0.2;
         // Luas keluaran ikut koreksi fokus lensanya. Kalau tidak, ukuran gambar melompat setiap kali lensa berganti.
         const float axAsli = ax, ayAsli = ay;
         ax *= b.fokus; ay *= b.fokus;
@@ -412,11 +478,28 @@ struct Stabil {
             j.miring += e * (1 - std::exp(-dt / 0.13));
         }
 
-        double lebar = depan > 0.2 ? 0.24 : 0.12;
+        double lebar = rekam ? 0.24 : 0.12;
         Q s = rata(tj, depan, lebar, horizon, j.miring);
+        // Geseran HP dihaluskan dengan cara yang sama. Dulu ia hanya dilawan menurut yang sudah lewat, sehingga selama HP digeser terus
+        // seluruh ruangnya habis untuk melawan geserannya sendiri, dan getarannya lolos (video 7.6: 2 sampai 12 piksel pada 1,5-3 Hz).
+        JejakGeser jejak;
+        const int jauh = jepit((float) std::lround((depan - 0.1) * 30), 3.f, 14.f);
+        float batasX = 0, batasY = 0;
+        double sX = 0, sY = 0;
+        if (rekam) {
+            for (int64_t i = std::max<int64_t>(0, id - NB / 2); i <= akhirId && i < id + NB / 2; i++) {
+                const Bingkai* c = cari(i);
+                if (!c || !c->terukur) continue;
+                if (c->sisi != b.sisi) { if (i > id) break; jejak.n = 0; continue; } // kamera depan dan belakang bertukar
+                jejak.tambah(c->tampil, c->jx, c->jy);
+            }
+            jejak.siap();
+            batasSisa(b, b.fokus, BAGIAN_REKAM, batasX, batasY);
+            jejak.rata(b.tampil, jauh, sX, sY);
+        }
         Q putarMiring = dariPutaran({0, 0, j.miring});
         auto khayal = [&](const Q& q) { return horizon ? (q * putarMiring).normal() : q; };
-        if (baru) j.v = j.halus = s;
+        if (baru) { j.v = j.halus = s; j.gx = j.halusX = sX; j.gy = j.halusY = sY; }
         // Jalurnya ditempuh dengan langkah kecil, bukan sekali per bingkai. Kalau sekali saja, saat HP menoleh cepat kamera
         // khayal bergantian diam lalu melompat, dan videonya patah-patah walau semua bingkainya ada. Dengan begitu pula
         // bingkai yang hilang tidak mengubah jalurnya.
@@ -426,6 +509,10 @@ struct Stabil {
                 const Q dari = j.halus, ke = i == banyak ? s : rata(tj - (banyak - i) * dt / banyak, depan, lebar, horizon, j.miring);
                 for (int n = 1; n <= PECAH; n++) ikuti(b, j, antara(dari, ke, n / double(PECAH)), dt / banyak / PECAH, horizon, putarMiring, ax, ay);
                 j.halus = ke;
+                if (!rekam) continue;
+                double x = sX, y = sY;
+                if (i < banyak) jejak.rata(b.tampil - (banyak - i) * dt / banyak, jauh, x, y);
+                ikutiGeser(j, x, y, dt / banyak, batasX, batasY);
             }
         }
         if (baru && horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
@@ -433,13 +520,43 @@ struct Stabil {
         // Goyangan yang lebih besar daripada ruang geraknya: ikutkan sebagian gerakan asli secara merata, bukan
         // dipotong di puncaknya. Untuk rekaman, kebutuhannya sudah terlihat sebelum terjadi.
         float ikut;
-        if (depan > 0.2) {
+        if (rekam) {
             // Kamera khayal dijalankan dulu sampai ujung yang sudah terlihat, supaya kebutuhan tiap saat diukur dari letaknya yang
             // sebenarnya nanti. Jendelanya setengah dari yang terlihat, jadi kebutuhan baru selalu masuk sedikit demi sedikit.
             // Langkahnya 1/30 detik, bukan bingkai, supaya bingkai yang hilang tidak menggeser jendelanya.
             const int W = jepit(int(depan * 15), 2, WMAKS);
             float perlu[4 * WMAKS + 1];
+            auto ratakan = [&] {
+                float r = 0;
+                for (int k = -W; k <= W; k++) r += *std::max_element(perlu + k + W, perlu + k + 3 * W + 1);
+                return r / (2 * W + 1);
+            };
             Jalur maju = j;
+            // Geseran HP lebih dulu, karena ruang yang tersisa untuk putarannya bergantung padanya
+            double gX[4 * WMAKS + 1], gY[4 * WMAKS + 1], hX[4 * WMAKS + 1], hY[4 * WMAKS + 1];
+            auto geserKe = [&](double jauhnya, double dekatnya, float z, float batas) { return jepit(float(z < 1 ? jauhnya + (dekatnya - jauhnya) * z : dekatnya * (2 - z)), -batas, batas); };
+            for (int k = 0; k <= 4 * W; k++) {
+                const int n = k - 2 * W;
+                double x = j.gx, y = j.gy, u, v;
+                Q q;
+                if (n > 0) { jejak.rata(b.tampil + n / 30.0, jauh, u, v); ikutiGeser(maju, u, v, 1 / 30.0, batasX, batasY); x = maju.gx; y = maju.gy; }
+                perlu[k] = gX[k] = gY[k] = hX[k] = hY[k] = 0;
+                if (n < 0 && !j.pada(tj + n / 30.0, q, x, y)) continue;
+                double p, l;
+                jejak.pada(b.tampil + n / 30.0, p, l);
+                jejak.rata(b.tampil + n / 30.0, DEKAT, u, v);
+                gX[k] = p - x; gY[k] = l - y; hX[k] = p - u; hY[k] = l - v;
+                auto lewat = [&](float z) { return std::fabs(geserKe(gX[k], hX[k], z, 1e9f)) > batasX || std::fabs(geserKe(gY[k], hY[k], z, 1e9f)) > batasY; };
+                if (!lewat(0)) continue;
+                float lo = 0, hi = 2;
+                for (int i = 0; i < 8; i++) { const float z = (lo + hi) / 2; if (lewat(z)) lo = z; else hi = z; }
+                perlu[k] = hi;
+            }
+            // [muat] mengecilkan jalurnya, bukan letak gambar pinjaman: selisih pengisi dengan bingkai asli di saat itu harus tetap utuh
+            const float muat = ratakan(), jX = geserKe(gX[2 * W], hX[2 * W], muat, batasX), jY = geserKe(gY[2 * W], hY[2 * W], muat, batasY);
+            b.ox = jX + float(b.px - b.jx); b.oy = jY + float(b.py - b.jy);
+            b.oxGanti = jX + float(b.pxGanti - b.jx); b.oyGanti = jY + float(b.pyGanti - b.jy);
+            b.jalurX = jX; b.jalurY = jY;
             for (int k = 0; k <= 4 * W; k++) {
                 const int n = k - 2 * W;
                 const double x = b.tampil + n / 30.0;
@@ -452,7 +569,7 @@ struct Stabil {
                 if (!c || std::fabs(c->tampil - x) > 0.12) continue;
                 Bingkai d = *c; // luas gambar bingkai terdekat, pada saat yang diminta
                 d.id = -9; // tanpa tetangga
-                d.ox = d.jx; d.oy = d.jy; d.gx = d.gy = 0;
+                d.ox = geserKe(gX[k], hX[k], muat, batasX); d.oy = geserKe(gY[k], hY[k], muat, batasY); d.gx = d.gy = 0;
                 // Bingkai pengisi pun dianggap dipotret pada saat tayangnya, supaya jalurnya sama dengan rekaman yang lengkap
                 d.t = d.tampil = x;
                 // Selama zoom berjalan, luas keluaran bingkai itu berbeda dari bingkai ini. Kalau luas bingkai ini yang dipakai, tetangganya
@@ -460,7 +577,8 @@ struct Stabil {
                 const float zoom = d.keluar > 0 && b.keluar > 0 ? d.keluar / b.keluar : (d.hx / d.fokus) / (b.hx / b.fokus), kx = axAsli * zoom * d.fokus, ky = ayAsli * zoom * d.fokus;
                 const double tx = d.t + geserWaktu;
                 Q v = j.v;
-                if (n < 0) { if (!j.pada(tj + n / 30.0, v)) continue; }
+                double x0, y0;
+                if (n < 0) { if (!j.pada(tj + n / 30.0, v, x0, y0)) continue; }
                 else if (n > 0) {
                     const Q ke = rata(tj + n / 30.0, std::max(0.0, depan - n / 30.0), lebar, horizon, j.miring), dari = maju.halus;
                     for (int q = 1; q <= PECAH; q++) ikuti(d, maju, antara(dari, ke, q / double(PECAH)), 1 / 30.0 / PECAH, horizon, putarMiring, kx, ky);
@@ -469,12 +587,18 @@ struct Stabil {
                 }
                 Hasil u;
                 isi(d, khayal(v), kx, ky, u);
-                if (pakai(u, d) > 0.97f) perlu[k] = cariIkut(d, v, arahJalur(std::min(tx, terbaru()), horizon, j.miring), putarMiring, horizon, kx, ky, u);
+                if (pakai(u, d) <= 0.97f) continue;
+                const Q dekat = rata(tx, LEBAR_DEKAT * 2.2, LEBAR_DEKAT, horizon, j.miring);
+                isi(d, khayal(dekat), kx, ky, u);
+                if (pakai(u, d) <= 0.985f) perlu[k] = cariIkut(d, v, dekat, putarMiring, horizon, kx, ky, u);
+                else perlu[k] = 1 + cariIkut(d, dekat, arahJalur(std::min(tx, terbaru()), horizon, j.miring), putarMiring, horizon, kx, ky, u);
             }
-            ikut = 0;
-            for (int k = -W; k <= W; k++) ikut += *std::max_element(perlu + k + W, perlu + k + 3 * W + 1);
-            ikut /= 2 * W + 1;
+            ikut = ratakan();
+            const float terpakai = std::max(std::fabs(jX) / std::max(batasX, 1e-5f), std::fabs(jY) / std::max(batasY, 1e-5f));
+            rangkum.n++; rangkum.ruang += terpakai; rangkum.ruangMaks = std::max(rangkum.ruangMaks, terpakai);
+            rangkum.geser += muat; rangkum.putar += ikut; rangkum.gagal += !b.terukur;
         } else {
+            b.ox = float(b.px - b.mx); b.oy = float(b.py - b.my); b.oxGanti = float(b.pxGanti - b.mx); b.oyGanti = float(b.pyGanti - b.my);
             float p = 0;
             isi(b, khayal(j.v), ax, ay, h);
             if (pakai(h, b) > 0.985f) p = cariIkut(b, j.v, arahJalur(t, horizon, j.miring), putarMiring, horizon, ax, ay, h);
@@ -483,13 +607,18 @@ struct Stabil {
         }
         // Yang diikuti adalah arah HP pada saat bingkai ini tayang. Bagi bingkai pengisi itu berbeda dari saat gambarnya
         // dipotret; kalau yang dipakai saat potretnya, pengisi nyaris diam ketika HP menoleh cepat.
-        Q akhir = antara(j.v, arahJalur(std::min(tj, terbaru()), horizon, j.miring), ikut);
-        if (depan > 0.2 && b.tampil != b.t) {
+        // Rekaman lebih dulu ditarik ke arah yang getarannya sudah dibuang; baru bila itu pun tidak muat, ke arah HP yang sebenarnya.
+        const Q asliKini = arahJalur(std::min(tj, terbaru()), horizon, j.miring);
+        Q akhir;
+        if (!rekam) akhir = antara(j.v, asliKini, ikut);
+        else if (ikut <= 0) akhir = j.v;
+        else { const Q dekat = rata(tj, LEBAR_DEKAT * 2.2, LEBAR_DEKAT, horizon, j.miring); akhir = ikut < 1 ? antara(j.v, dekat, ikut) : antara(dekat, asliKini, ikut - 1); }
+        if (rekam && b.tampil != b.t) {
             // Bingkai pengisi ditahan di tepi yang sama dengan bingkai asli yang seharusnya ada pada saat itu. Kalau tidak,
             // letaknya berbeda dari tetangganya setiap kali HP berhenti menoleh dan kamera khayal menyentuh tepi.
             Bingkai d = b;
             d.id = -9;
-            d.ox = d.jx; d.oy = d.jy; d.gx = d.gy = 0;
+            d.ox = d.jalurX; d.oy = d.jalurY; d.gx = d.gy = 0;
             d.t = std::min(b.tampil, terbaru() - geserWaktu);
             const Q asli = arahJalur(d.t + geserWaktu, horizon, j.miring);
             Hasil x;
@@ -517,7 +646,7 @@ struct Stabil {
         j.cara = cara;
         j.t = tj;
         j.simpan(tj, baru);
-        if (depan <= 0.2) { Bingkai& c = cincin[id % NB]; c.layar = akhir; c.miringLayar = j.miring; c.caraLayar = cara; }
+        if (!rekam) { Bingkai& c = cincin[id % NB]; c.layar = akhir; c.miringLayar = j.miring; c.caraLayar = cara; c.ox = b.ox; c.oy = b.oy; }
         return true;
     }
 
@@ -565,6 +694,18 @@ struct Stabil {
         if (horizon) { double y; Q d = datar(j.v, y); j.v = antara(j.v, d, y); }
     }
 
+    /** Sama dengan [ikuti], untuk geseran HP: kamera khayalnya nyaris diam, dan makin mengikuti makin jauh ia tertinggal. */
+    static void ikutiGeser(Jalur& j, double x, double y, double dt, float batasX, float batasY) {
+        const double dariX = j.halusX, dariY = j.halusY;
+        for (int n = 1; n <= PECAH; n++) {
+            const double f = n / double(PECAH), u = dariX + (x - dariX) * f - j.gx, v = dariY + (y - dariY) * f - j.gy;
+            const float jauh = (float) std::hypot(u / std::max(batasX, 1e-5f), v / std::max(batasY, 1e-5f));
+            const double k = std::min(0.9995, 0.012 + 0.988 * std::pow(halus(0.02f, 0.85f, jauh), 1.6)), a = 1 - std::pow(1 - k, dt * 30 / PECAH);
+            j.gx += u * a; j.gy += v * a;
+        }
+        j.halusX = x; j.halusY = y;
+    }
+
     /** Mengikuti HP sepenuhnya pun tepinya masih terlihat: yang berlebihan sisa goyangannya. Pakai sebanyak yang muat saja. */
     void kurangiSisa(Bingkai b, const Q& aman, float ax, float ay, Hasil& h) const {
         if (pakai(h, b) <= 0.999f) return;
@@ -610,11 +751,15 @@ struct Stabil {
     double tLalu = 0;
     float cxLalu = 0, cyLalu = 0;
     float lajuX = 0, lajuY = 0;     // laju geseran yang terakhir terukur (tangen per detik)
-    float surutX = 0, surutY = 0;   // gerak gambar di antara dua bingkai terakhir yang diukur, karena [surutkan]
-    float sisaX = 0, sisaY = 0;
+    double letakX = 0, letakY = 0;  // jumlah semua geserannya sejak awal, lihat [Bingkai::px]
+    double lepasX = 0, lepasY = 0;  // bagian dari geseran terakhir yang tidak cukup pasti untuk dilawan
+    float sisaX = 0, sisaY = 0;     // yang sedang dilawan di layar
     float ragam = 0, derau = 0.001f;
     int lensaLalu = -1;
     float sisiLalu = 0;
+    /** Hubungan antara gerak bagian yang tajam dan gerak gambar pada umumnya, lihat [ikutObjek]. */
+    struct Objek { double ss = 0, sb = 0, bb = 0; float rx = 0, ry = 0, ux = 0, uy = 0; } objek; // (rx, ry) dan (ux, uy) = rata-rata geraknya
+    float kunciObjek = 0;           // 1 = yang dibuat diam benda yang difokuskan, 0 = gambar pada umumnya
     double sxx[NTAU], sxy[NTAU], syy = 0;
     float cocok = 0;
     float penstabilLensa = 0; // 1 = gambar jelas bergerak berbeda dari giroskop, jadi OIS masih bekerja
@@ -642,7 +787,7 @@ struct Stabil {
      * Ukur bingkai yang sudah masuk lewat [tambah]. Boleh terlambat dan dari utas lain: rekaman baru
      * memakainya beberapa bingkai kemudian.
      */
-    void ukurNanti(int64_t id, const uint8_t* rgba, float cx, float cy) {
+    void ukurNanti(int64_t id, const uint8_t* rgba, float cx, float cy, const uint8_t* peta = nullptr, int pl = 0, int pt = 0) {
         Bingkai b;
         {
             std::lock_guard<std::mutex> k(kunci);
@@ -651,20 +796,38 @@ struct Stabil {
             b = *p;
             b.sensor = p->sensorAsli;
         }
-        ukur(rgba, b, cx, cy);
+        float bobot[CN];
+        const bool ada = peta && bobotFokus(peta, pl, pt, cx * b.fokus / b.hx, cy * b.fokus / b.hy, bobot);
+        ukur(rgba, b, cx, cy, ada ? bobot : nullptr);
         std::lock_guard<std::mutex> k(kunci);
         bagikan(id);
         for (int64_t i = std::max(id + 1, akhirId - NB + 1); i <= akhirId; i++) {
             Bingkai& p = cincin[i % NB];
-            if (p.id == i && p.lensa == b.lensa) { p.ox = p.oxGanti = p.jx = sisaX; p.oy = p.oyGanti = p.jy = sisaY; } // yang lebih baru memakai ini sampai diukur sendiri
+            if (p.id == i && p.lensa == b.lensa) perkirakan(p); // yang lebih baru memakai ini sampai diukur sendiri
         }
     }
 
     /**
-     * Gambar kecil CL x CT (baris pertama = atas) seluas (cx, cy) tangen. Dipanggil sebelum [tambah] untuk
-     * bingkai yang sama; [b] berisi waktu dan arah bacanya.
+     * Bagian yang tajam menurut peta fokus Sinematik ([pl] x [pt], dua bita tiap titik, 128 = tajam). [rx], [ry] = luas gambar kecil
+     * dibanding penampungnya, yang ditempati peta itu. Mengembalikan false bila yang tajam terlalu sedikit, atau hampir semuanya.
      */
-    void ukur(const uint8_t* rgba, const Bingkai& asal, float cx, float cy) {
+    static bool bobotFokus(const uint8_t* peta, int pl, int pt, float rx, float ry, float* o) {
+        float jumlah = 0;
+        for (int y = 0; y < CT; y++) for (int x = 0; x < CL; x++) {
+            const float u = (((x + 0.5f) * 2 / CL - 1) * rx + 1) * 0.5f * pl, v = (((y + 0.5f) * 2 / CT - 1) * ry + 1) * 0.5f * pt;
+            const bool dalam = u >= 0 && v >= 0 && u < pl && v < pt;
+            const float w = dalam ? jepit(1.5f - std::fabs(float(peta[2 * (int(v) * pl + int(u))]) - 128) / 24, 0.f, 1.f) : 0;
+            o[y * CL + x] = w;
+            jumlah += w;
+        }
+        return jumlah > CN * 0.04f && jumlah < CN * 0.8f;
+    }
+
+    /**
+     * Gambar kecil CL x CT (baris pertama = atas) seluas (cx, cy) tangen. Dipanggil sebelum [tambah] untuk
+     * bingkai yang sama; [b] berisi waktu dan arah bacanya. [fokus] = bobot bagian yang tajam, atau null.
+     */
+    void ukur(const uint8_t* rgba, const Bingkai& asal, float cx, float cy, const float* fokus = nullptr) {
         std::lock_guard<std::mutex> ku(kunciUkur);
         std::swap(kini, lalu);
         tajamkan(rgba, kini);
@@ -673,8 +836,7 @@ struct Stabil {
         float s = 1 / skala[b.lensa & 15];
         cx *= s; cy *= s; b.sensor *= s;
         double t = b.t + geserWaktu, dt = b.t - tLalu;
-        const float laluX = sisaX, laluY = sisaY;
-        float geserX = 0, geserY = 0;
+        lepasX = lepasY = 0;
         bool bisa = lensaLalu == b.lensa && dt > 0.005 && dt < 0.15 && std::fabs(cx / cxLalu - 1) < 0.1f && jumlah > 8;
         if (bisa) {
             // Ke mana tiap titik seharusnya berada pada gambar sebelumnya menurut giroskop, dihitung pada kisi jarang
@@ -701,7 +863,14 @@ struct Stabil {
             kk.unlock(); // bagian terlama
             cariGeseran(gu, gv, GX, GY, dx, dy, yakin, bintik, setuju);
             if (yakin <= 0 && std::hypot(dugaX, dugaY) > 0.3f) { dx = dy = 0; cariGeseran(gu, gv, GX, GY, dx, dy, yakin, bintik, setuju); } // berhenti mendadak
+            if (yakin <= 0 && cariKasar(gu, gv, dx, dy)) cariGeseran(gu, gv, GX, GY, dx, dy, yakin, bintik, setuju); // disentak
+            const float ox = dx, oy = dy, yakinSemua = yakin;
+            if (fokus) ikutObjek(gu, gv, GX, GY, fokus, float(dt), dx, dy, yakin, bintik);
+            else kunciObjek *= std::exp(float(-dt / 0.5));
             kk.lock();
+            rangkum.kunci = kunciObjek;
+            rangkum.nisbah = objek.bb > 1e-6 ? float(objek.sb / objek.bb) : 0;
+            rangkum.serupa = objek.ss * objek.bb > 1e-12 ? float(objek.sb / std::sqrt(objek.ss * objek.bb)) : 0;
             // Pakai hasilnya hanya sejauh ia lebih besar daripada kesalahan ukurnya sendiri. Bila giroskop
             // sudah menjelaskan semuanya, yang tersisa hanyalah derau dan sebaiknya diabaikan.
             float f = 1 - std::exp(-dt / 0.6f);
@@ -709,24 +878,25 @@ struct Stabil {
             derau += (2 * bintik + 0.0006f - derau) * f * yakin;
             float pakai = yakin * jepit(1 - 1.6f * derau / std::max(ragam, 1e-6f), 0.f, 1.f);
             float tx = dx * 2 * cxLalu / CL, ty = -dy * 2 * cyLalu / CT;
-            lajuX = yakin > 0.5f ? float(tx / dt) : lajuX * 0.5f;
-            lajuY = yakin > 0.5f ? float(ty / dt) : lajuY * 0.5f;
+            lajuX = yakinSemua > 0.5f ? float(ox * 2 * cxLalu / CL / dt) : lajuX * 0.5f;
+            lajuY = yakinSemua > 0.5f ? float(-oy * 2 * cyLalu / CT / dt) : lajuY * 0.5f;
             // Gambar lama ditemukan bergeser (tx, ty): geseran baru = geseran lama - itu, dan perlahan kembali ke nol
             float bx, by;
-            batasSisa(asal, s, bx, by);
-            geserX = tx * yakin; geserY = ty * yakin;
+            batasSisa(asal, s, BAGIAN_SISA, bx, by);
+            letakX -= tx * pakai; letakY -= ty * pakai;
+            lepasX = tx * (yakin - pakai); lepasY = ty * (yakin - pakai);
             sisaX = surutkan(sisaX, bx, dt, tx * pakai);
             sisaY = surutkan(sisaY, by, dt, ty * pakai);
-            belajar(b, t, dt, (gu[GY / 2][GX / 2] + dx + 0.5f) / CL * 2 * cxLalu - cxLalu, cyLalu - (gv[GY / 2][GX / 2] + dy + 0.5f) / CT * 2 * cyLalu, setuju > 0.7f ? yakin : 0);
+            belajar(b, t, dt, (gu[GY / 2][GX / 2] + ox + 0.5f) / CL * 2 * cxLalu - cxLalu, cyLalu - (gv[GY / 2][GX / 2] + oy + 0.5f) / CT * 2 * cyLalu, setuju > 0.7f ? yakinSemua : 0);
         } else if (lensaLalu != b.lensa) {
             // Gambarnya sedang digeser sebanyak ini. Kalau dibuang sekaligus, seluruh gambar melompat tepat saat lensa berganti.
             const float tersisa = sisiLalu == b.sisi && std::fabs(dt) < 0.5 ? (float) std::exp(-std::fabs(dt) / 0.7) : 0.f;
             sisaX *= tersisa; sisaY *= tersisa;
             kosongkanUkur();
             lajuX = lajuY = 0;
+            objek = Objek();
         }
         else { sisaX *= 0.5f; sisaY *= 0.5f; lajuX = lajuY = 0; }
-        surutX = sisaX - laluX + geserX; surutY = sisaY - laluY + geserY;
         tLalu = b.t; cxLalu = cx; cyLalu = cy; lensaLalu = b.lensa; sisiLalu = b.sisi;
     }
 
@@ -735,14 +905,14 @@ struct Stabil {
      * 3x Sinematik tepinya hanya 0,018. Selama HP digeser di depan benda yang dekat, tepi gambarnya lalu tertarik menjadi garis, dan
      * penstabilnya lepas karena tidak ada arah yang memuat seluruh keluarannya (video 7.4). [s] = 1 / koreksi panjang fokusnya.
      */
-    void batasSisa(const Bingkai& b, float s, float& x, float& y) const {
+    void batasSisa(const Bingkai& b, float s, float bagian, float& x, float& y) const {
         x = y = 0.03f;
         if (b.keluar <= 0) return;
         const float wx = std::min(b.hx, b.lx) / b.fokus, wy = std::min(b.hy, b.ly) / b.fokus, ay = b.keluar, ax = ay * 9 / 16;
         // Kunci horizon memutar keluarannya di dalam lingkaran, jadi yang tersisa hanya di luar lingkaran itu
         const float jari = std::sqrt(ax * ax + ay * ay), rx = caraKini == 2 ? wx - jari : wx - ax, ry = caraKini == 2 ? wy - jari : wy - ay;
-        x = jepit(rx * s * BAGIAN_SISA, 0.f, 0.03f);
-        y = jepit(ry * s * BAGIAN_SISA, 0.f, 0.03f);
+        x = jepit(rx * s * bagian, 0.f, 0.03f);
+        y = jepit(ry * s * bagian, 0.f, 0.03f);
     }
 
     /**
@@ -767,7 +937,7 @@ struct Stabil {
      * laju geseran sebelumnya: selama HP digeser di depan benda dekat pada 3x, satu gambar yang hilang sudah menggandakan geserannya, dan
      * tanpa dugaan pengukurnya menyerah.
      */
-    void cariGeseran(const float gu[][7], const float gv[][7], int gx, int gy, float& dx, float& dy, float& yakin, float& bintik, float& setuju) {
+    void cariGeseran(const float gu[][7], const float gv[][7], int gx, int gy, float& dx, float& dy, float& yakin, float& bintik, float& setuju, const float* bobot = nullptr) {
         const float dugaX = dx, dugaY = dy;
         constexpr double KORELASI = 12; // titik yang bertetangga tidak saling bebas
         constexpr int PX = 6, PY = 8, P = PX * PY;
@@ -779,6 +949,7 @@ struct Stabil {
                 int j = std::min((int) fy, gy - 2);
                 fy -= j;
                 for (int x = 3; x < CL - 3; x++) {
+                    if (bobot && bobot[y * CL + x] < 0.5f) continue;
                     float fx = (x + 0.5f) / CL * (gx - 1);
                     int i = std::min((int) fx, gx - 2);
                     fx -= i;
@@ -787,6 +958,7 @@ struct Stabil {
                     if (u < 1.5f || v < 1.5f || u > CL - 3.5f || v > CT - 3.5f) continue;
                     float ix = (contoh(lalu, u + 1, v) - contoh(lalu, u - 1, v)) * 0.5f, iy = (contoh(lalu, u, v + 1) - contoh(lalu, u, v - 1)) * 0.5f;
                     float e = kini[y * CL + x] - contoh(lalu, u, v), w = 1 / (1 + e * e * 0.004f);
+                    if (bobot) w *= bobot[y * CL + x];
                     int q = y * PY / CT * PX + x * PX / CL;
                     hxx[q] += w * ix * ix; hxy[q] += w * ix * iy; hyy[q] += w * iy * iy;
                     bx[q] += w * ix * e; by[q] += w * iy * e; galat[q] += w * e * e; n[q]++;
@@ -803,7 +975,7 @@ struct Stabil {
                     double jauh = ulang ? std::hypot(ux - X, uy - Y) : std::hypot(ux + dx - dugaX, uy + dy - dugaY) * 0.5;
                     double w = jauh > 0.9 ? 0 : (1 - jauh * jauh / 0.81) * (1 - jauh * jauh / 0.81);
                     int kx = k % PX, ky = k / PX;
-                    if (kx == 0 || kx == PX - 1 || ky == 0 || ky == PY - 1) w *= 1.6;
+                    if (!bobot && (kx == 0 || kx == PX - 1 || ky == 0 || ky == PY - 1)) w *= 1.6;
                     a += w * hxx[k]; b += w * hxy[k]; c += w * hyy[k]; p += w * bx[k]; q += w * by[k];
                     sisa += w * galat[k]; banyak += w * n[k]; semua += n[k];
                     cocokPetak += jauh < 0.35 ? n[k] : 0;
@@ -824,6 +996,81 @@ struct Stabil {
         }
         if (std::fabs(dx - dugaX) > 2.8f || std::fabs(dy - dugaY) > 2.8f) yakin = 0;
         yakin = halus(0.15f, 0.5f, yakin);
+    }
+
+    /**
+     * Di Sinematik yang dilihat orang adalah benda yang difokuskan. Pada 3x, benda dekat bergerak beberapa kali lebih jauh daripada latarnya
+     * setiap kali HP bergeser, sedangkan suara terbanyak di [cariGeseran] biasanya milik latar: latarnya diam dan bendanya bergoyang. Jadi
+     * bila bendanya memang diam di tempatnya, yang dilawan geraknya sendiri. Tandanya, getarannya selalu sebanding dengan getaran latarnya.
+     * Orang yang bergerak sendiri tidak begitu; mengikutinya akan membuat latarnya yang bergoyang.
+     */
+    void ikutObjek(const float gu[][7], const float gv[][7], int gx, int gy, const float* fokus, float dt, float& dx, float& dy, float& yakin, float& bintik) {
+        const float nisbah = objek.bb > 1e-6 ? jepit(float(objek.sb / objek.bb), 0.2f, 8.f) : 1.f;
+        const float kali = 1 + (nisbah - 1) * kunciObjek, langkah = dt * 30; // geraknya dibandingkan sebagai laju, supaya bingkai yang hilang tidak mengacaukannya
+        float ox = dx * kali, oy = dy * kali, y = 0, d = bintik, setuju = 0;
+        cariGeseran(gu, gv, gx, gy, ox, oy, y, d, setuju, fokus);
+        if (y <= 0) { ox = objek.ux * langkah; oy = objek.uy * langkah; cariGeseran(gu, gv, gx, gy, ox, oy, y, d, setuju, fokus); }
+        const float lupa = std::exp(-dt / 1.2f), f = 1 - std::exp(-dt / 0.3f);
+        objek.ss *= lupa; objek.sb *= lupa; objek.bb *= lupa;
+        if (y > 0.5f && yakin > 0.5f) {
+            // Hanya getarannya yang dibandingkan: HP yang digeser terus membuat keduanya tampak sejalan walau bendanya bergerak sendiri
+            const float ax = ox / langkah, ay = oy / langkah, cx = dx / langkah, cy = dy / langkah;
+            objek.ux += (ax - objek.ux) * f; objek.uy += (ay - objek.uy) * f;
+            objek.rx += (cx - objek.rx) * f; objek.ry += (cy - objek.ry) * f;
+            const double sx = ax - objek.ux, sy = ay - objek.uy, bx = cx - objek.rx, by = cy - objek.ry;
+            objek.ss += sx * sx + sy * sy; objek.sb += sx * bx + sy * by; objek.bb += bx * bx + by * by;
+        }
+        if (objek.ss + objek.bb > 0.05) { // di bawah itu tidak ada yang bisa dibandingkan
+            const float serupa = objek.sb > 0 ? float(objek.sb / std::sqrt(objek.ss * objek.bb + 1e-9)) : 0;
+            kunciObjek += (halus(0.86f, 0.95f, serupa) - kunciObjek) * (1 - std::exp(-dt / 0.5f));
+        }
+        if (kunciObjek < 0.01f) return;
+        if (y <= 0.5f) { ox = dx * nisbah; oy = dy * nisbah; y = yakin; d = bintik * nisbah * nisbah; } // sekali ini tidak terukur sendiri
+        else if (yakin <= 0) { dx = ox; dy = oy; }
+        dx += (ox - dx) * kunciObjek; dy += (oy - dy) * kunciObjek; yakin += (y - yakin) * kunciObjek; bintik += (d - bintik) * kunciObjek;
+    }
+
+    /**
+     * Dugaan geseran (dx, dy) dengan mencoba semuanya sampai 16 titik pada gambar seperempat ukuran. Dipakai bila dugaan dari laju
+     * sebelumnya gagal: HP yang disentak di depan benda dekat pada 3x bergerak 50 piksel per bingkai, dan sekali jejaknya hilang,
+     * pengukurnya tidak pernah menemukannya lagi sampai HP melambat.
+     */
+    bool cariKasar(const float gu[][7], const float gv[][7], float& dx, float& dy) const {
+        constexpr int K = 4, L = CL / K, T = CT / K, R = 4;
+        float a[L * T], b[L * T], nilai[2 * R + 1][2 * R + 1];
+        auto kecilkan = [&](const std::vector<float>& s, float* o) {
+            for (int y = 0; y < T; y++) for (int x = 0; x < L; x++) {
+                float j = 0;
+                for (int v = 0; v < K; v++) for (int u = 0; u < K; u++) j += s[(y * K + v) * CL + x * K + u];
+                o[y * L + x] = j / (K * K);
+            }
+        };
+        kecilkan(kini, a); kecilkan(lalu, b);
+        int bx = 0, by = 0;
+        float baik = -2;
+        for (int j = -R; j <= R; j++) for (int i = -R; i <= R; i++) {
+            double ab = 0, aa = 1e-3, bb = 1e-3;
+            int n = 0;
+            for (int y = 1; y < T - 1; y++) for (int x = 1; x < L - 1; x++) {
+                const float fx = (x + 0.5f) / L * 6, fy = (y + 0.5f) / T * 8;
+                const int p = std::min((int) fx, 5), q = std::min((int) fy, 7);
+                const float s = fx - p, t = fy - q;
+                const float u = ((gu[q][p] * (1 - s) + gu[q][p + 1] * s) * (1 - t) + (gu[q + 1][p] * (1 - s) + gu[q + 1][p + 1] * s) * t + 0.5f) / K - 0.5f + i;
+                const float v = ((gv[q][p] * (1 - s) + gv[q][p + 1] * s) * (1 - t) + (gv[q + 1][p] * (1 - s) + gv[q + 1][p + 1] * s) * t + 0.5f) / K - 0.5f + j;
+                if (u < 0 || v < 0 || u >= L - 1 || v >= T - 1) continue;
+                const int x0 = (int) u, y0 = (int) v;
+                const float c = u - x0, d = v - y0, *w = b + y0 * L + x0;
+                const float m = (w[0] * (1 - c) + w[1] * c) * (1 - d) + (w[L] * (1 - c) + w[L + 1] * c) * d, k = a[y * L + x];
+                ab += k * m; aa += k * k; bb += m * m; n++;
+            }
+            const float r = nilai[j + R][i + R] = n < L * T / 4 ? -1.f : float(ab / std::sqrt(aa * bb));
+            if (r > baik) { baik = r; bx = i; by = j; }
+        }
+        if (baik < 0.4f || std::abs(bx) == R || std::abs(by) == R) return false;
+        auto puncak = [](float p, float q, float r) { const float m = p + r - 2 * q; return m < -1e-6f ? jepit((p - r) / (2 * m), -0.5f, 0.5f) : 0.f; };
+        dx = K * (bx + puncak(nilai[by + R][bx + R - 1], baik, nilai[by + R][bx + R + 1]));
+        dy = K * (by + puncak(nilai[by + R - 1][bx + R], baik, nilai[by + R + 1][bx + R]));
+        return true;
     }
 
     /** Bandingkan gerakan gambar dengan giroskop untuk mengetahui selisih jam dan panjang fokus sebenarnya. */
@@ -881,6 +1128,8 @@ void stabil_bingkai(void* a, int64_t id, const double* d, const float* f, int le
 }
 
 void stabil_ukur(void* a, int64_t id, const uint8_t* kecil, float cx, float cy) { ((Alat*) a)->s.ukurNanti(id, kecil, cx, cy); }
+/** [peta] = peta fokus Sinematik bingkai itu ([l] x [t], baris pertama = atas), lihat [Stabil::ikutObjek]. */
+void stabil_ukur_fokus(void* a, int64_t id, const uint8_t* kecil, float cx, float cy, const uint8_t* peta, int l, int t) { ((Alat*) a)->s.ukurNanti(id, kecil, cx, cy, peta, l, t); }
 
 /** Gambar cadangan untuk bingkai pengisi: waktu potretnya dan {hx, hy, lx, ly}. */
 void stabil_ganti(void* a, int64_t id, double waktu, const float* f) {
@@ -927,6 +1176,21 @@ bool stabil_zoomkan(void* a, int64_t id, float r, const float* dari, float* o) {
     const float x[7] = {h.sapu, h.hx, h.hy, h.sisi, h.ax, h.ay, e[6]};
     memcpy(o + 9 * BARIS, x, sizeof x);
     return ada;
+}
+/**
+ * Keadaan jalur rekaman sejak dipanggil terakhir kali: {bingkai, ruang geser yang terpakai rata-rata dan paling banyak, seberapa jauh jalurnya
+ * ditarik karena tidak muat (0..2, geseran lalu putaran), seberapa kuat benda yang difokuskan yang diikuti, geraknya dibanding latarnya,
+ * keserupaannya, bingkai yang geserannya belum terukur}.
+ */
+void stabil_rangkum(void* a, float* k) {
+    Stabil& s = ((Alat*) a)->s;
+    std::lock_guard<std::mutex> kk(s.kunci);
+    const auto r = s.rangkum;
+    const float n = std::max(1.f, r.n);
+    const float h[9] = {r.n, r.ruang / n, r.ruangMaks, r.geser / n, r.putar / n, r.kunci, r.nisbah, r.serupa, r.gagal};
+    memcpy(k, h, sizeof h);
+    s.rangkum = Stabil::Rangkum();
+    s.rangkum.kunci = r.kunci; s.rangkum.nisbah = r.nisbah; s.rangkum.serupa = r.serupa;
 }
 void stabil_ulang(void* a, int jalur) { ((Alat*) a)->jalur[jalur].ada = false; }
 
@@ -976,6 +1240,10 @@ JNIEXPORT void JNICALL FN(bingkai)(JNIEnv* env, jobject, jlong a, jlong id, jdou
     stabil_bingkai((void*) a, id, dd, ff, lensa, kecil ? (const uint8_t*) env->GetDirectBufferAddress(kecil) : nullptr, cx, cy);
 }
 JNIEXPORT void JNICALL FN(ukur)(JNIEnv* env, jobject, jlong a, jlong id, jobject kecil, jfloat cx, jfloat cy) { stabil_ukur((void*) a, id, (const uint8_t*) env->GetDirectBufferAddress(kecil), cx, cy); }
+JNIEXPORT void JNICALL FN(ukurFokus)(JNIEnv* env, jobject, jlong a, jlong id, jobject kecil, jfloat cx, jfloat cy, jobject peta, jint l, jint t) {
+    const auto* p = (const uint8_t*) env->GetDirectBufferAddress(peta);
+    stabil_ukur_fokus((void*) a, id, (const uint8_t*) env->GetDirectBufferAddress(kecil), cx, cy, env->GetDirectBufferCapacity(peta) >= 2LL * l * t ? p : nullptr, l, t);
+}
 JNIEXPORT jboolean JNICALL FN(hitung)(JNIEnv* env, jobject, jlong a, jint jalur, jlong id, jint cara, jfloat miring, jfloat depan, jfloat ax, jfloat ay, jfloatArray o) {
     float r[9 * BARIS + 7];
     if (!stabil_hitung((void*) a, jalur, id, cara, miring, depan, ax, ay, r)) return false;
@@ -1001,6 +1269,7 @@ JNIEXPORT void JNICALL FN(petakan)(JNIEnv* env, jobject, jlong a, jfloatArray p,
     env->SetFloatArrayRegion(p, 0, 2, t);
 }
 JNIEXPORT void JNICALL FN(ingat)(JNIEnv*, jobject, jlong a, jint lensa, jfloat jam, jfloat skala) { stabil_ingat((void*) a, lensa, jam, skala); }
+JNIEXPORT void JNICALL FN(rangkum)(JNIEnv* env, jobject, jlong a, jfloatArray k) { float t[9]; stabil_rangkum((void*) a, t); env->SetFloatArrayRegion(k, 0, 9, t); }
 JNIEXPORT void JNICALL FN(keadaan)(JNIEnv* env, jobject, jlong a, jint lensa, jfloatArray k) { float t[6]; stabil_keadaan((void*) a, lensa, t); env->SetFloatArrayRegion(k, 0, 6, t); }
 }
 #endif

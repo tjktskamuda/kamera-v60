@@ -74,7 +74,10 @@ class Pengenal(private val ctx: Context) {
 
     private val utas = HandlerThread("sinematik", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val h = Handler(utas.looper)
-    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
+    // Prioritasnya diwarisi utas-utas milik modelnya. Lebih rendah daripada yang lain, supaya kamera Android yang juga memakai inti prosesor
+    // ini tidak menunggu: selama model berjalan, telefoto V60 kehilangan gambar lima kali lebih sering (log 7.6). Mulai 10,
+    // Android memindahkannya ke inti kecil.
+    private val utasDalam = HandlerThread("kedalaman", Process.THREAD_PRIORITY_DEFAULT + 8).apply { start() }
     private val hDalam = Handler(utasDalam.looper)
     private val utasOrang = HandlerThread("orang", Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     private val hOrang = Handler(utasOrang.looper)
@@ -116,7 +119,7 @@ class Pengenal(private val ctx: Context) {
     /** Bingkai yang gambar kecilnya tidak pernah sampai, untuk catatan rekaman. */
     @Volatile var tanpaPeta = 0
     private var rataMs = 0f
-    private val k = FloatArray(10)
+    private val k = FloatArray(11)
     private var generasi = 0
 
     // Kedalaman
@@ -177,7 +180,8 @@ class Pengenal(private val ctx: Context) {
             sisihkan(null)
             val dulu = utasKini()
             sesi = lingkungan.createSession(m, OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(3)
+                // Utas ketiga hanya mempercepatnya sedikit (di V60 rata-rata 1,6 inti yang terpakai), tetapi menyisakan satu inti saja untuk kamera
+                setIntraOpNumThreads(2)
                 // Utas yang berputar menunggu kerjaan menghabiskan inti prosesor yang dibutuhkan setiap bingkai. Tetapi utas yang sering
                 // tidur dianggap ringan oleh Android dan ditaruh di inti yang kecil: di V60 model ini jadi 441 ms. Karena itu ia hanya
                 // boleh tidur bila Android bisa diberi tahu lewat [pacuDalam] bahwa pekerjaannya berat.
@@ -310,7 +314,7 @@ class Pengenal(private val ctx: Context) {
         if (dalamGagal) {
             // Tanpa model kedalaman, siluet orang dipakai sebagai pengganti: orang dekat, sisanya jauh.
             if (orang != null) { Inti.mulaiKedalaman(inti); Inti.terimaKedalaman(inti, orang, SISI, SISI, sudut) }
-        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= jedaKedalaman(rataDalam, panas, kini - sejakTenang)) {
+        } else if (!dalamSibuk && sisa < 3 && (kini >= tunda || kini - mulaiDalam > 1500) && kini - mulaiDalam >= jedaKedalaman(rataDalam, panas, kini - sejakTenang, k[10])) {
             dalamSibuk = true
             mulaiDalam = kini
             val (sisiPendek, sisiPanjang) = UKURAN[ukuran]
@@ -325,10 +329,13 @@ class Pengenal(private val ctx: Context) {
     }
 
     /**
-     * Lensa mulai berganti: hentikan hitungan jarak yang telanjur berjalan. Ia memakai tiga inti cepat, dan selagi kamera lain dibuka
+     * Lensa mulai berganti: hentikan hitungan jarak yang telanjur berjalan. Ia memakai dua inti cepat, dan selagi kamera lain dibuka
      * lamanya menjadi hampir satu detik; selama itu layarnya tersendat sampai 148 ms (log 7.5). Peta yang ada tetap mengikuti gerakan.
      */
     fun hentikanKedalaman() = synchronized(kunciHenti) { pilihanJalan?.let { dihentikan = true; try { it.setTerminate(true) } catch (e: Exception) { Log.w(TAG, "Menghentikan kedalaman", e) } }; Unit }
+
+    /** Untuk catatan rekaman: apakah modelnya sedang berjalan, dan sudah berapa lama. */
+    fun saatIni(): String = (SystemClock.elapsedRealtime() - mulaiDalam).let { if (dalamSibuk) "berjalan $it ms" else "diam" }
 
     private fun hindariYangPenuh(tunggu: Float) {
         val di = Prosesor.kini()

@@ -32,7 +32,7 @@ unsigned long long prosesor_cepat(const char* akar, long* laju) {
 }
 
 /**
- * Inti cepat untuk hitungan panjang yang tidak dikejar waktu (model kedalaman: 3 utas, setengah detik sekali jalan). Inti yang tercepat
+ * Inti cepat untuk hitungan panjang yang tidak dikejar waktu (model kedalaman: 2 utas, seperempat detik sekali jalan). Inti yang tercepat
  * disisakan untuk pekerjaan tiap bingkai: di V60 pelacak Sinematik yang hitungannya 7 ms sempat menunggu inti sampai 77 ms.
  */
 unsigned long long prosesor_berat(const char* akar) {
