@@ -665,7 +665,7 @@ class Penstabil(private val gerak: Gerak, private val pengembalian: Pengembalian
     fun rangkuman(): String? {
         if (!gerak.ada || ++rangkumKe % 150 != 0) return null
         val k = FloatArray(9); IntiStabil.rangkum(gerak.inti, k)
-        return if (k[0] < 1f) null else "penstabil: ruang geser terpakai %.0f%% (paling banyak %.0f%%), tertarik geser %.2f putar %.2f, objek diikuti %.2f (%.1f kali latar, serupa %.2f), tidak terukur %.0f dari %.0f"
+        return if (k[0] < 1f) null else "penstabil: ruang geser terpakai %.0f%% (paling banyak %.0f%%), perubahan laju gambar rata-rata %.1f dan paling besar %.0f piksel, objek diikuti %.2f (%.1f kali latar, serupa %.2f), tidak terukur %.0f dari %.0f"
             .format(java.util.Locale.ROOT, k[1] * 100, k[2] * 100, k[3], k[4], k[5], k[6], k[7], k[8], k[0])
     }
 
